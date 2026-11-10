@@ -1,0 +1,179 @@
+import type {
+  IActivityCategory,
+  IAllUserData,
+  ICalendarEntry,
+  IChatMessage,
+  IRowData,
+  IUserPreferences,
+  IUserSettings,
+} from '../../shared/types.ts';
+import type { DB } from '../db.ts';
+
+import { Hono } from 'hono';
+
+import * as repo from '../repository.ts';
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** REST CRUD for the app data, all scoped to one person: `/api/people/:personId/...`. */
+export const createDataRoutes = (db: DB) => {
+  const app = new Hono();
+
+  app.get('/preferences', (c) => c.json(repo.getPreferences(db)));
+
+  app.put('/preferences', async (c) => {
+    const prefs = await c.req.json<IUserPreferences>();
+    if (!prefs || typeof prefs !== 'object' || Array.isArray(prefs)) {
+      return c.json({ error: 'Invalid preferences' }, 400);
+    }
+    repo.savePreferences(db, prefs);
+
+    return c.body(null, 204);
+  });
+
+  const person = new Hono<{ Variables: { personId: string } }>();
+
+  person.use('*', async (c, next) => {
+    const personId = c.req.param('personId');
+    if (!personId || !repo.personExists(db, personId)) {
+      return c.json({ error: 'Person not found' }, 404);
+    }
+    c.set('personId', personId);
+    await next();
+  });
+
+  // Settings (profile)
+  person.get('/settings', (c) =>
+    c.json(repo.getSettings(db, c.get('personId'))),
+  );
+  person.put('/settings', async (c) => {
+    repo.saveSettings(db, c.get('personId'), await c.req.json<IUserSettings>());
+
+    return c.body(null, 204);
+  });
+
+  // Diary
+  person.get('/diary', (c) => c.json(repo.getDiary(db, c.get('personId'))));
+  person.put('/diary', async (c) => {
+    const rows = await c.req.json<IRowData[]>();
+    if (!Array.isArray(rows)) {
+      return c.json({ error: 'Expected an array of rows' }, 400);
+    }
+    repo.replaceDiary(db, c.get('personId'), rows);
+
+    return c.body(null, 204);
+  });
+
+  // Activity categories
+  person.get('/categories', (c) =>
+    c.json(repo.getCategories(db, c.get('personId'))),
+  );
+  person.put('/categories', async (c) => {
+    const categories = await c.req.json<IActivityCategory[]>();
+    if (!Array.isArray(categories)) {
+      return c.json({ error: 'Expected an array of categories' }, 400);
+    }
+    repo.replaceCategories(db, c.get('personId'), categories);
+
+    return c.body(null, 204);
+  });
+
+  // Calendar entries
+  person.get('/calendar/entries', (c) =>
+    c.json(repo.getCalendarEntries(db, c.get('personId'))),
+  );
+  person.post('/calendar/entries', async (c) => {
+    const { date, entry } = await c.req.json<{
+      date: string;
+      entry: Omit<ICalendarEntry, 'id'>;
+    }>();
+    if (!DATE_RE.test(date ?? '') || !entry) {
+      return c.json({ error: 'Invalid entry' }, 400);
+    }
+    if (entry.type !== 'activity' && entry.type !== 'custom') {
+      return c.json({ error: 'Invalid entry type' }, 400);
+    }
+
+    return c.json(
+      repo.createCalendarEntry(db, c.get('personId'), date, entry),
+      201,
+    );
+  });
+  person.patch('/calendar/entries/:entryId', async (c) => {
+    const patch = await c.req.json<{
+      note?: string;
+      time?: string | null;
+      timeEnd?: string | null;
+    }>();
+    const ok = repo.updateCalendarEntry(
+      db,
+      c.get('personId'),
+      c.req.param('entryId'),
+      patch,
+    );
+
+    return ok ? c.body(null, 204) : c.json({ error: 'Entry not found' }, 404);
+  });
+  person.delete('/calendar/entries/:entryId', (c) => {
+    repo.deleteCalendarEntry(db, c.get('personId'), c.req.param('entryId'));
+
+    return c.body(null, 204);
+  });
+
+  // Calendar notes
+  person.get('/calendar/notes', (c) =>
+    c.json(repo.getCalendarNotes(db, c.get('personId'))),
+  );
+  person.put('/calendar/notes/:date', async (c) => {
+    const date = c.req.param('date');
+    const { note } = await c.req.json<{ note: string }>();
+    if (!DATE_RE.test(date) || typeof note !== 'string') {
+      return c.json({ error: 'Invalid note' }, 400);
+    }
+    repo.saveCalendarNote(db, c.get('personId'), date, note);
+
+    return c.body(null, 204);
+  });
+
+  // AI chat history
+  person.get('/messages', (c) =>
+    c.json(repo.getMessages(db, c.get('personId'))),
+  );
+  person.put('/messages', async (c) => {
+    const messages = await c.req.json<IChatMessage[]>();
+    if (!Array.isArray(messages)) {
+      return c.json({ error: 'Expected an array of messages' }, 400);
+    }
+    repo.replaceMessages(db, c.get('personId'), messages);
+
+    return c.body(null, 204);
+  });
+  person.delete('/messages', (c) => {
+    repo.replaceMessages(db, c.get('personId'), []);
+
+    return c.body(null, 204);
+  });
+
+  // Export / import / delete all data of a person
+  person.get('/export', (c) =>
+    c.json(repo.exportPersonData(db, c.get('personId'))),
+  );
+  person.post('/import', async (c) => {
+    const data = await c.req.json<Partial<IAllUserData>>();
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return c.json({ error: 'Invalid import payload' }, 400);
+    }
+    repo.importPersonData(db, c.get('personId'), data);
+
+    return c.body(null, 204);
+  });
+  person.delete('/data', (c) => {
+    repo.deletePersonData(db, c.get('personId'));
+
+    return c.body(null, 204);
+  });
+
+  app.route('/people/:personId', person);
+
+  return app;
+};

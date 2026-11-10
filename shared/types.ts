@@ -1,0 +1,85 @@
+/**
+ * Data shapes shared by the frontend (src/) and the local API server (server/).
+ * Pure types only — no runtime code, no path aliases.
+ */
+
+export interface IUserSettings {
+  name: string;
+  age: string;
+  height: string;
+  sex: 'male' | 'female' | '';
+  avatarUrl?: string;
+}
+
+export interface IUserPreferences {
+  sidebarOpen: boolean;
+  chatPanelOpen: boolean;
+  language: string;
+  defaultCalendarView: 'month' | 'week';
+}
+
+export interface IActivityCategory {
+  id: string;
+  icon: string;
+  name: string;
+  color: string;
+  /** Archived categories still render in calendar history but don't appear in the activity picker */
+  archived?: boolean;
+}
+
+export interface ICalendarNotes {
+  [date: string]: string;
+}
+
+export interface ICalendarEntry {
+  id: string;
+  type: 'activity' | 'custom';
+  /** activityId of a known category; required when type = 'activity' */
+  activityId?: string;
+  /** Display name; required when type = 'custom' */
+  name?: string;
+  /** Icon id for custom entries */
+  icon?: string;
+  /** Color id for custom entries */
+  color?: string;
+  /** HH:mm, or null for all-day */
+  time: string | null;
+  /** HH:mm end time, or null/undefined */
+  timeEnd?: string | null;
+  /** Optional note for this occurrence */
+  note?: string;
+}
+
+export type ICalendarEntries = {
+  [date: string]: { [entryId: string]: ICalendarEntry };
+};
+
+/** Diary row as stored (date as YYYY-MM-DD). */
+export interface IRowData {
+  id: number;
+  date: string;
+  weight: number | null;
+  kcal: number | null;
+  protein: number | null;
+  fat: number | null;
+  carbs: number | null;
+  completed?: boolean;
+}
+
+/** AI chat message as stored. `attachedDataset` keeps the diary rows sent with the message. */
+export interface IChatMessage<TDataset = unknown> {
+  attachedDataset?: TDataset[];
+  parts: { text: string }[];
+  role: string;
+}
+
+/** Full export / import payload of one person's data. */
+export interface IAllUserData {
+  settings: IUserSettings | null;
+  preferences: IUserPreferences | null;
+  messages: IChatMessage[] | null;
+  data: IRowData[] | null;
+  calendarEntries: ICalendarEntries | null;
+  calendarNotes: ICalendarNotes | null;
+  activityCategories: IActivityCategory[] | null;
+}

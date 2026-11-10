@@ -41,3 +41,6 @@ secrets/
 
 # Local owner data export (Firebase backup)
 private-export/
+
+# Local SQLite database
+data/

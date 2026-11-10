@@ -11,6 +11,34 @@ import { dirname } from 'path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
+const baseRules = {
+  '@typescript-eslint/consistent-type-imports': 'warn',
+  curly: ['warn', 'all'],
+  'func-style': ['warn', 'expression'],
+  'padding-line-between-statements': [
+    'warn',
+    { blankLine: 'always', prev: '*', next: 'return' },
+  ],
+  'simple-import-sort/exports': 'warn',
+  'simple-import-sort/imports': [
+    'warn',
+    {
+      groups: [
+        // Type imports first
+        ['^.*\\u0000$'],
+        // External packages
+        ['^@?\\w'],
+        // Internal/absolute imports
+        ['^'],
+        // Relative imports
+        ['^\\.'],
+        // Side-effect imports (css, etc.) last
+        ['^\\u0000'],
+      ],
+    },
+  ],
+};
+
 export default defineConfig([
   {
     files: ['src/**/*.{ts,tsx}'],
@@ -30,14 +58,8 @@ export default defineConfig([
     },
     plugins: { react, 'simple-import-sort': simpleImportSort },
     rules: {
-      '@typescript-eslint/consistent-type-imports': 'warn',
+      ...baseRules,
       'react-hooks/incompatible-library': 'off',
-      curly: ['warn', 'all'],
-      'func-style': ['warn', 'expression'],
-      'padding-line-between-statements': [
-        'warn',
-        { blankLine: 'always', prev: '*', next: 'return' },
-      ],
       'react/jsx-curly-brace-presence': [
         'warn',
         { props: 'always', propElementValues: 'always', children: 'always' },
@@ -54,24 +76,20 @@ export default defineConfig([
         },
       ],
       'react/self-closing-comp': 'warn',
-      'simple-import-sort/exports': 'warn',
-      'simple-import-sort/imports': [
-        'warn',
-        {
-          groups: [
-            // Type imports first
-            ['^.*\\u0000$'],
-            // External packages
-            ['^@?\\w'],
-            // Internal/absolute imports
-            ['^'],
-            // Relative imports
-            ['^\\.'],
-            // Side-effect imports (css, etc.) last
-            ['^\\u0000'],
-          ],
-        },
-      ],
     },
+  },
+  {
+    files: ['server/**/*.ts', 'shared/**/*.ts'],
+    extends: [js.configs.recommended, tseslint.configs.recommended],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      globals: globals.node,
+      parserOptions: {
+        project: './tsconfig.server.json',
+        tsconfigRootDir: __dirname,
+      },
+    },
+    plugins: { 'simple-import-sort': simpleImportSort },
+    rules: baseRules,
   },
 ]);

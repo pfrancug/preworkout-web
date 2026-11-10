@@ -20,7 +20,7 @@ export const calculateCaloriesTool = tool({
     'Calculate daily calorie intake using the Mifflin-St Jeor equation. ' +
     'Returns BMR, maintenance calories (TDEE), and recommended intake at mild (-250), moderate (-500), and extreme (-1000) deficit levels. ' +
     'Use this tool whenever the user asks about how many calories they should eat, their TDEE, BMR, or daily calorie needs.',
-  parameters: z.object({
+  inputSchema: z.object({
     gender: z
       .enum(['male', 'female'])
       .describe('Biological sex for BMR calculation'),
