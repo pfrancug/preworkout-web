@@ -5,6 +5,8 @@ export type {
   ICalendarEntry,
   ICalendarNotes,
   IChatMessage,
+  IPerson,
+  IPersonInput,
   IRowData,
   IUserPreferences,
   IUserSettings,

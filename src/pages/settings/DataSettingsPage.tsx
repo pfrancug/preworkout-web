@@ -8,7 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@components/ui/card';
-import { OWNER_ID } from '@constants/owner';
+import { useActivePerson } from '@contexts/useActivePerson';
 import {
   deleteAllUserData,
   importAllUserData,
@@ -23,11 +23,12 @@ import { toast } from 'sonner';
 
 export const DataSettingsPage = () => {
   const { t } = useTranslation();
+  const { activePersonId } = useActivePerson();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleDownloadData = async () => {
     try {
-      const allData = await loadAllUserData(OWNER_ID);
+      const allData = await loadAllUserData(activePersonId);
       const blob = new Blob([JSON.stringify(allData, null, 2)], {
         type: 'application/json',
       });
@@ -64,7 +65,7 @@ export const DataSettingsPage = () => {
         return;
       }
 
-      await importAllUserData(OWNER_ID, data);
+      await importAllUserData(activePersonId, data);
       toast.success(t('settings.dataAccount.importSuccess'));
       window.location.reload();
     } catch {
@@ -81,7 +82,7 @@ export const DataSettingsPage = () => {
     }
 
     try {
-      await deleteAllUserData(OWNER_ID);
+      await deleteAllUserData(activePersonId);
       toast.success(t('settings.dataAccount.deleteDataSuccess'));
       window.location.reload();
     } catch {

@@ -12,8 +12,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@components/ui/tooltip';
-import { OWNER_ID } from '@constants/owner';
 import { CHAT_ROLES } from '@constants/storage';
+import { useActivePerson } from '@contexts/useActivePerson';
 import { useSettings } from '@contexts/useSettings';
 import { streamFromGrok } from '@lib/ai';
 import {
@@ -51,6 +51,7 @@ const LoadingDots = () => (
 
 export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
   const { t } = useTranslation();
+  const { activePersonId } = useActivePerson();
   const { settings } = useSettings();
   const navigate = useNavigate();
 
@@ -145,26 +146,29 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
   // Load stored chat history (refreshed after each save)
   useEffect(() => {
     let isFirst = true;
-    const unsubscribe = subscribeToUserMessages(OWNER_ID, (storedMessages) => {
-      if (storedMessages.length > 0) {
-        setMessages(storedMessages);
+    const unsubscribe = subscribeToUserMessages(
+      activePersonId,
+      (storedMessages) => {
+        if (storedMessages.length > 0) {
+          setMessages(storedMessages);
 
-        // On first load, do a slow smooth scroll
-        if (isFirst) {
-          isFirst = false;
-          isAnimating.current = true;
-          setTimeout(() => {
-            smoothScrollToBottom(2000);
+          // On first load, do a slow smooth scroll
+          if (isFirst) {
+            isFirst = false;
+            isAnimating.current = true;
             setTimeout(() => {
-              isAnimating.current = false;
-            }, 2600);
-          }, 100);
+              smoothScrollToBottom(2000);
+              setTimeout(() => {
+                isAnimating.current = false;
+              }, 2600);
+            }, 100);
+          }
         }
-      }
-    });
+      },
+    );
 
     return () => unsubscribe();
-  }, []);
+  }, [activePersonId]);
 
   const isAnimating = useRef(false);
 
@@ -316,7 +320,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
       // Persist chat history after streaming completes
       if (finalMessages.length > 1) {
         try {
-          await saveUserMessages(OWNER_ID, finalMessages);
+          await saveUserMessages(activePersonId, finalMessages);
         } catch {
           toast.error(t('common.saveError'));
         }
@@ -569,7 +573,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
                       )}
                       onClick={() => {
                         setMessages((prev) => [prev[0]]);
-                        clearUserMessages(OWNER_ID).catch(() => {
+                        clearUserMessages(activePersonId).catch(() => {
                           toast.error(t('common.saveError'));
                         });
                       }}

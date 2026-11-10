@@ -1,6 +1,5 @@
 import type { IActivityCategory, ICalendarEntry } from '@lib/api';
 
-import { OWNER_ID } from '@constants/owner';
 import {
   createCalendarEntry,
   deleteCalendarEntry,
@@ -14,10 +13,13 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 interface UseCalendarHandlersParams {
+  /** Person whose calendar is edited */
+  personId: string;
   categories: IActivityCategory[];
 }
 
 export const useCalendarHandlers = ({
+  personId,
   categories,
 }: UseCalendarHandlersParams) => {
   const { t } = useTranslation();
@@ -28,23 +30,23 @@ export const useCalendarHandlers = ({
   const handleAddEntry = useCallback(
     async (entryData: Omit<ICalendarEntry, 'id'>, date: string) => {
       try {
-        await createCalendarEntry(OWNER_ID, date, entryData);
+        await createCalendarEntry(personId, date, entryData);
       } catch {
         toast.error(t('common.saveError'));
       }
     },
-    [t],
+    [personId, t],
   );
 
   const handleDeleteEntry = useCallback(
     async (entryId: string, date: string) => {
       try {
-        await deleteCalendarEntry(OWNER_ID, date, entryId);
+        await deleteCalendarEntry(personId, date, entryId);
       } catch {
         toast.error(t('common.saveError'));
       }
     },
-    [t],
+    [personId, t],
   );
 
   const handleUpdateEntryNote = useCallback(
@@ -57,7 +59,7 @@ export const useCalendarHandlers = ({
         entryId,
         setTimeout(async () => {
           try {
-            await updateCalendarEntryNote(OWNER_ID, date, entryId, value);
+            await updateCalendarEntryNote(personId, date, entryId, value);
           } catch {
             toast.error(t('common.saveError'));
           } finally {
@@ -66,7 +68,7 @@ export const useCalendarHandlers = ({
         }, 500),
       );
     },
-    [t],
+    [personId, t],
   );
 
   const handleUpdateEntryTime = useCallback(
@@ -77,23 +79,23 @@ export const useCalendarHandlers = ({
       timeEnd?: string | null,
     ) => {
       try {
-        await updateCalendarEntryTime(OWNER_ID, date, entryId, time, timeEnd);
+        await updateCalendarEntryTime(personId, date, entryId, time, timeEnd);
       } catch {
         toast.error(t('common.saveError'));
       }
     },
-    [t],
+    [personId, t],
   );
 
   const handleSaveNewCategory = useCallback(
     async (newCategory: IActivityCategory) => {
       try {
-        await saveActivityCategories(OWNER_ID, [...categories, newCategory]);
+        await saveActivityCategories(personId, [...categories, newCategory]);
       } catch {
         toast.error(t('common.saveError'));
       }
     },
-    [categories, t],
+    [personId, categories, t],
   );
 
   const handleNoteChange = useCallback(
@@ -103,13 +105,13 @@ export const useCalendarHandlers = ({
       }
       noteTimerRef.current = setTimeout(async () => {
         try {
-          await saveCalendarNote(OWNER_ID, date, value);
+          await saveCalendarNote(personId, date, value);
         } catch {
           toast.error(t('common.saveError'));
         }
       }, 500);
     },
-    [t],
+    [personId, t],
   );
 
   const clearTimers = useCallback(() => {

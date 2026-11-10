@@ -2,7 +2,6 @@ import type { IRow } from '@app-types/types';
 import type { IRowData } from '@lib/api';
 import type { ReactNode } from 'react';
 
-import { OWNER_ID } from '@constants/owner';
 import { loadUserData, saveUserData } from '@lib/api';
 import { fromStorageFormat } from '@lib/data-format';
 import { ensureTodayAndFillGaps } from '@lib/diary';
@@ -16,6 +15,7 @@ import {
 import { toast } from 'sonner';
 
 import { DataContext } from './DataContext';
+import { useActivePerson } from './useActivePerson';
 
 // Convert IRow to IRowData for storage
 // Format date as YYYY-MM-DD in local timezone to avoid UTC shift
@@ -39,13 +39,14 @@ type DataState =
   | { status: 'loaded'; data: IRow[] | null };
 
 export const DataProvider = ({ children }: { children: ReactNode }) => {
+  const { activePersonId } = useActivePerson();
   const [state, setState] = useState<DataState>({ status: 'loading' });
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const pendingSaveRef = useRef<IRow[] | null>(null);
 
   // Load data once on mount
   useEffect(() => {
-    loadUserData(OWNER_ID)
+    loadUserData(activePersonId)
       .then((data) => {
         startTransition(() => {
           const rows = data ? fromStorageFormat(data) : [];
@@ -62,7 +63,7 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
           'Failed to load data. Is the local API server running (npm run dev:server)?',
         );
       });
-  }, []);
+  }, [activePersonId]);
 
   const dataSet = state.status === 'loaded' ? state.data : null;
   const isLoading = state.status === 'loading';
@@ -88,13 +89,15 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
       saveTimeoutRef.current = setTimeout(() => {
         const dataToSave = pendingSaveRef.current;
         if (dataToSave) {
-          saveUserData(OWNER_ID, toStorageFormat(dataToSave)).catch(() => {
-            toast.error('Failed to save data.');
-          });
+          saveUserData(activePersonId, toStorageFormat(dataToSave)).catch(
+            () => {
+              toast.error('Failed to save data.');
+            },
+          );
         }
       }, 500);
     },
-    [],
+    [activePersonId],
   );
 
   // Flush pending save on unmount to prevent data loss
@@ -107,13 +110,13 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
       const dataToSave = pendingSaveRef.current;
       if (dataToSave) {
         // Fire-and-forget: save pending data before unmount
-        saveUserData(OWNER_ID, toStorageFormat(dataToSave)).catch(() => {
+        saveUserData(activePersonId, toStorageFormat(dataToSave)).catch(() => {
           // Can't show toast during unmount, fail silently
         });
         pendingSaveRef.current = null;
       }
     };
-  }, []);
+  }, [activePersonId]);
 
   return (
     <DataContext.Provider value={{ dataSet, setDataSet, isLoading }}>

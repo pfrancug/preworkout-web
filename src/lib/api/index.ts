@@ -6,5 +6,6 @@ export * from './data-transfer';
 export * from './diary';
 export * from './http';
 export * from './messages';
+export * from './people';
 export * from './settings';
 export * from './types';

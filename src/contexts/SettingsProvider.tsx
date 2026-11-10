@@ -2,7 +2,6 @@ import type { IUserPreferences, IUserSettings } from './SettingsContext';
 import type { ReactNode } from 'react';
 
 import { Loader } from '@components/Loader';
-import { OWNER_ID } from '@constants/owner';
 import {
   loadPreferences,
   loadUserSettings,
@@ -18,6 +17,7 @@ import {
   defaultSettings,
   SettingsContext,
 } from './SettingsContext';
+import { useActivePerson } from './useActivePerson';
 
 const fetchUserSettings = async (userId: string): Promise<IUserSettings> => {
   const storedSettings = await loadUserSettings(userId);
@@ -51,11 +51,12 @@ type SettingsState =
 
 export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   const { i18n } = useTranslation();
+  const { activePersonId, refreshPeople } = useActivePerson();
   const [state, setState] = useState<SettingsState>({ status: 'loading' });
 
-  // Load owner settings once on mount
+  // Load the active person's settings (+ global preferences) once on mount
   useEffect(() => {
-    Promise.all([fetchUserSettings(OWNER_ID), fetchPreferences()])
+    Promise.all([fetchUserSettings(activePersonId), fetchPreferences()])
       .then(([loadedSettings, { preferences, isNew }]) => {
         // For new users, save the detected browser language to preferences
         const loadedPreferences = isNew
@@ -93,7 +94,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
           });
         });
       });
-  }, [i18n]);
+  }, [i18n, activePersonId]);
 
   const updatePreference = useCallback(
     (field: keyof IUserPreferences, value: boolean | string) => {
@@ -125,7 +126,9 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   const saveSettings = useCallback(
     async (newSettings: IUserSettings) => {
       try {
-        await saveUserSettings(OWNER_ID, newSettings);
+        await saveUserSettings(activePersonId, newSettings);
+        // Keep the person switcher / people list in sync
+        refreshPeople().catch(() => {});
         setState((prev) => {
           if (prev.status !== 'loaded') {
             return prev;
@@ -138,7 +141,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
         throw new Error('Save failed');
       }
     },
-    [i18n],
+    [i18n, activePersonId, refreshPeople],
   );
 
   // Don't render children until settings are loaded

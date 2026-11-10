@@ -6,7 +6,7 @@ import type {
 } from '@lib/api';
 
 import { DEFAULT_CATEGORIES } from '@constants/activities';
-import { OWNER_ID } from '@constants/owner';
+import { useActivePerson } from '@contexts/useActivePerson';
 import {
   subscribeToActivityCategories,
   subscribeToCalendarEntries,
@@ -25,7 +25,8 @@ export const useCalendarData = ({
     null,
   );
   const [categories, setCategories] = useState<IActivityCategory[]>([]);
-  const targetUserId = propUserId || OWNER_ID;
+  const { activePersonId } = useActivePerson();
+  const targetUserId = propUserId || activePersonId;
 
   // Calendar data subscriptions
   useEffect(() => {
@@ -83,6 +84,7 @@ export const useCalendarData = ({
   }, [calendarEntries]);
 
   const handlers = useCalendarHandlers({
+    personId: targetUserId,
     categories,
   });
 

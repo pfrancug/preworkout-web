@@ -1,0 +1,183 @@
+import type { PersonFormDialogProps, PersonFormValues } from './types';
+import type { ChangeEvent, FormEvent } from 'react';
+
+import { Button } from '@components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@components/ui/dialog';
+import { Input } from '@components/ui/input';
+import { Label } from '@components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@components/ui/radio-group';
+import { Loader2, Save } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+const emptyValues: PersonFormValues = {
+  name: '',
+  age: '',
+  height: '',
+  sex: '',
+};
+
+/** Create / edit a person's profile (name, sex, age, height). */
+export const PersonFormDialog = ({
+  open,
+  person,
+  onOpenChange,
+  onSubmit,
+}: PersonFormDialogProps) => {
+  const { t } = useTranslation();
+  const [values, setValues] = useState<PersonFormValues>(
+    person
+      ? {
+          name: person.name,
+          age: person.age,
+          height: person.height,
+          sex: person.sex,
+        }
+      : emptyValues,
+  );
+  const [isSaving, setIsSaving] = useState(false);
+
+  const isEdit = !!person;
+  const canSave = values.name.trim().length > 0 && !isSaving;
+
+  const handleChange = (field: keyof PersonFormValues, value: string) => {
+    setValues((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!canSave) {
+      return;
+    }
+    setIsSaving(true);
+    try {
+      await onSubmit({ ...values, name: values.name.trim() });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Dialog onOpenChange={onOpenChange} open={open}>
+      <DialogContent>
+        <form className={'space-y-4'} onSubmit={handleSubmit}>
+          <DialogHeader>
+            <DialogTitle>
+              {isEdit ? t('admin.form.editTitle') : t('admin.form.createTitle')}
+            </DialogTitle>
+
+            <DialogDescription>{t('admin.form.description')}</DialogDescription>
+          </DialogHeader>
+
+          <div className={'space-y-2'}>
+            <Label htmlFor={'person-name'}>{t('settings.fields.name')}</Label>
+
+            <Input
+              autoFocus
+              id={'person-name'}
+              placeholder={t('settings.fields.namePlaceholder')}
+              value={values.name}
+              onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                handleChange('name', e.target.value)
+              }
+            />
+          </div>
+
+          <div className={'space-y-3'}>
+            <Label>{t('settings.fields.sex')}</Label>
+
+            <RadioGroup
+              className={'flex gap-4'}
+              onValueChange={(value: string) => handleChange('sex', value)}
+              value={values.sex}
+            >
+              <div className={'flex items-center space-x-2'}>
+                <RadioGroupItem id={'person-sex-male'} value={'male'} />
+
+                <Label
+                  className={'font-normal cursor-pointer'}
+                  htmlFor={'person-sex-male'}
+                >
+                  {t('settings.fields.male')}
+                </Label>
+              </div>
+
+              <div className={'flex items-center space-x-2'}>
+                <RadioGroupItem id={'person-sex-female'} value={'female'} />
+
+                <Label
+                  className={'font-normal cursor-pointer'}
+                  htmlFor={'person-sex-female'}
+                >
+                  {t('settings.fields.female')}
+                </Label>
+              </div>
+            </RadioGroup>
+          </div>
+
+          <div className={'grid gap-4 sm:grid-cols-2'}>
+            <div className={'space-y-2'}>
+              <Label htmlFor={'person-age'}>{t('settings.fields.age')}</Label>
+
+              <Input
+                id={'person-age'}
+                max={'150'}
+                min={'1'}
+                placeholder={t('settings.fields.agePlaceholder')}
+                type={'number'}
+                value={values.age}
+                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                  handleChange('age', e.target.value)
+                }
+              />
+            </div>
+
+            <div className={'space-y-2'}>
+              <Label htmlFor={'person-height'}>
+                {t('settings.fields.height')}
+              </Label>
+
+              <Input
+                id={'person-height'}
+                max={'300'}
+                min={'50'}
+                placeholder={t('settings.fields.heightPlaceholder')}
+                type={'number'}
+                value={values.height}
+                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                  handleChange('height', e.target.value)
+                }
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              onClick={() => onOpenChange(false)}
+              type={'button'}
+              variant={'outline'}
+            >
+              {t('common.cancel')}
+            </Button>
+
+            <Button disabled={!canSave} type={'submit'}>
+              {isSaving ? (
+                <Loader2 className={'mr-2 h-4 w-4 animate-spin'} />
+              ) : (
+                <Save className={'mr-2 h-4 w-4'} />
+              )}
+              {t('common.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+};

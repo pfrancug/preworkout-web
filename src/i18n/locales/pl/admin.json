@@ -1,7 +1,28 @@
 {
   "admin": {
-    "title": "Panel admina",
-    "description": "Lokalne narzędzia administracyjne.",
-    "placeholder": "Wkrótce pojawi się tu zarządzanie osobami."
+    "title": "Osoby",
+    "description": "Właściciel i osoby, których dane prowadzisz. Aktywna osoba obowiązuje w całej aplikacji.",
+    "add": "Dodaj osobę",
+    "listTitle": "Osoby",
+    "listDescription": "Łącznie: {{count}} (z właścicielem)",
+    "empty": "Brak innych osób. Dodaj pierwszą przyciskiem „Dodaj osobę”.",
+    "createdAt": "Utworzono",
+    "actions": "Akcje",
+    "active": "Aktywna",
+    "switchTo": "Przełącz",
+    "switched": "Pracujesz teraz na danych: {{name}}",
+    "created": "Dodano osobę.",
+    "updated": "Zapisano zmiany.",
+    "deleted": "Usunięto osobę.",
+    "form": {
+      "createTitle": "Nowa osoba",
+      "editTitle": "Edytuj osobę",
+      "description": "Dane profilu używane przez kalkulator i czat AI."
+    },
+    "delete": {
+      "title": "Usunąć {{name}}?",
+      "description": "To trwale usunie tę osobę i wszystkie jej dane (dziennik, kalendarz, aktywności, historię czatu). Tej operacji nie można cofnąć.",
+      "confirm": "Usuń osobę"
+    }
   }
 }

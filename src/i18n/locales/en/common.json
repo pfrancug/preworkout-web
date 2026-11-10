@@ -28,9 +28,14 @@
     "settingsCategories": "Activities",
     "settingsPreferences": "Preferences",
     "settingsData": "Data & Account",
-    "admin": "Admin Panel",
-    "administration": "Administration",
-    "anonymous": "Anonymous"
+    "admin": "People",
+    "administration": "Management",
+    "anonymous": "Anonymous",
+    "activePerson": "Active person",
+    "activePersonOwner": "Active person (owner)",
+    "owner": "Owner",
+    "switchPerson": "Switch person",
+    "managePeople": "Manage people"
   },
   "pwa": {
     "title": "Install PreWorkout",

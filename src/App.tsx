@@ -1,7 +1,7 @@
 import { IOSInstallPrompt } from '@components/IOSInstallPrompt';
 import { Toaster } from '@components/ui/sonner';
-import { DataProvider } from '@contexts/DataProvider';
-import { SettingsProvider } from '@contexts/SettingsProvider';
+import { ActivePersonProvider } from '@contexts/ActivePersonProvider';
+import { PersonScope } from '@contexts/PersonScope';
 import { useEffect } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 
@@ -21,13 +21,14 @@ export const App = () => {
 
   return (
     <BrowserRouter>
-      <SettingsProvider>
-        <DataProvider>
+      <ActivePersonProvider>
+        <PersonScope>
           <AppRoutes />
           <IOSInstallPrompt />
-          <Toaster />
-        </DataProvider>
-      </SettingsProvider>
+        </PersonScope>
+      </ActivePersonProvider>
+
+      <Toaster />
     </BrowserRouter>
   );
 };

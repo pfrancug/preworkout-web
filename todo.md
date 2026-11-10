@@ -178,10 +178,10 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 | `/admin` = konta Auth + limity AI + trainer | `/admin` = CRUD osób w SQLite               |
 | Self-signup użytkowników                    | Tylko właściciel tworzy people i ich dane   |
 
-- [ ] Przepisanie `AdminPage` / `AdminUserRow` / `AdminAnalyticsCard` — bez directory, limit modes, usage stats, set-trainer.
+- [x] Przepisanie `AdminPage` / `AdminUserRow` / `AdminAnalyticsCard` — bez directory, limit modes, usage stats, set-trainer. _(`/admin` = lista osób: dodaj / edytuj / usuń z potwierdzeniem / przełącz; `AdminUserRow` i `AdminAnalyticsCard` usunięte.)_
 - [x] Usunąć `src/firebase/admin.ts`, `message-limits.ts`. _(src/firebase/ usuniete w sekcji 4)_
-- [ ] UI CRUD osoby + edycja jej diary/calendar (UX do doprecyzowania w „Do rozważenia”).
-- [ ] `ProfileSettingsPage` zostaje dla właściciela.
+- [x] UI CRUD osoby + edycja jej diary/calendar (UX do doprecyzowania w „Do rozważenia”). _(Globalny przełącznik aktywnej osoby w nagłówku sidebara; cała aplikacja działa na `/api/people/:personId/...`, wybór w localStorage, fallback do właściciela.)_
+- [x] `ProfileSettingsPage` zostaje dla właściciela. _(Edytuje profil aktywnej osoby — dla właściciela to profil właściciela.)_
 
 ---
 
@@ -255,7 +255,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 Pozostałe otwarte punkty (reszta z poprzedniej listy została zdecydowana i przeniesiona do zadań powyżej):
 
-1. **UX „osób” vs ekrany właściciela** — czy diary/calendar osoby edytuje się tymi samymi stronami co profil właściciela (przełącznik aktywnej osoby), czy tylko z `/admin`? Ustalić przed przepisaniem `DataContext`.
+1. ~~**UX „osób” vs ekrany właściciela** — czy diary/calendar osoby edytuje się tymi samymi stronami co profil właściciela (przełącznik aktywnej osoby), czy tylko z `/admin`? Ustalić przed przepisaniem `DataContext`.~~ **Zdecydowane (właściciel):** globalny przełącznik aktywnej osoby — te same strony dla każdej osoby; preferencje UI (język, layout) globalne. Zrobione w sekcji 7.
 
 2. **Kształt lokalnego API** — jeden proces Node (AI + SQLite CRUD) vs Vite middleware vs dwa procesy; konkretny framework (surowy `node:http` / Express / Hono). Ważne: bez Vercel, bez auth, SQLite na dysku.
 

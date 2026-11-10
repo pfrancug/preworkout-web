@@ -1,3 +1,4 @@
+import { PersonSwitcher } from '@components/PersonSwitcher';
 import { Avatar, AvatarFallback, AvatarImage } from '@components/ui/avatar';
 import {
   Sidebar,
@@ -13,6 +14,7 @@ import {
 } from '@components/ui/sidebar';
 import { useSidebar } from '@components/ui/sidebar-context';
 import { useSettings } from '@contexts/useSettings';
+import { getInitials } from '@lib/person';
 import {
   BookOpen,
   Calculator,
@@ -22,10 +24,10 @@ import {
   Globe,
   Home,
   MessageSquare,
-  ShieldCheck,
   SlidersHorizontal,
   Tags,
   User,
+  Users,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
@@ -88,12 +90,7 @@ export const AppSidebar = () => {
   const { settings, changeLanguage } = useSettings();
 
   const displayName = settings.name || t('nav.anonymous');
-  const initials = displayName
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
+  const initials = getInitials(displayName);
 
   const isActive = (path: string) => {
     if (path === '/dashboard') {
@@ -131,6 +128,10 @@ export const AppSidebar = () => {
                 </div>
               </Link>
             </SidebarMenuButton>
+          </SidebarMenuItem>
+
+          <SidebarMenuItem>
+            <PersonSwitcher />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
@@ -205,7 +206,7 @@ export const AppSidebar = () => {
                     onClick={() => isMobile && setOpenMobile(false)}
                     to={'/admin'}
                   >
-                    <ShieldCheck />
+                    <Users />
 
                     <span>{t('nav.admin')}</span>
                   </Link>

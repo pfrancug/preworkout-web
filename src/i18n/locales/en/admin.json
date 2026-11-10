@@ -1,7 +1,28 @@
 {
   "admin": {
-    "title": "Admin Panel",
-    "description": "Local admin tools.",
-    "placeholder": "People management will be available here soon."
+    "title": "People",
+    "description": "The owner and the people whose data you track. The active person is used across the whole app.",
+    "add": "Add person",
+    "listTitle": "People",
+    "listDescription": "{{count}} in total (including the owner)",
+    "empty": "No other people yet. Add the first one with \"Add person\".",
+    "createdAt": "Created",
+    "actions": "Actions",
+    "active": "Active",
+    "switchTo": "Switch",
+    "switched": "Now working on: {{name}}",
+    "created": "Person added.",
+    "updated": "Changes saved.",
+    "deleted": "Person deleted.",
+    "form": {
+      "createTitle": "New person",
+      "editTitle": "Edit person",
+      "description": "Profile data used by the calculator and the AI chat."
+    },
+    "delete": {
+      "title": "Delete {{name}}?",
+      "description": "This permanently deletes this person and all their data (diary, calendar, activities, chat history). This cannot be undone.",
+      "confirm": "Delete person"
+    }
   }
 }
