@@ -32,12 +32,15 @@ test.describe('Trainee flows', () => {
       await loginAsUser();
       await page.getByRole('link', { name: /diary/i }).click();
 
+      // Today's row is auto-created, so we start with 1
+      const rows = page.locator('table tbody tr');
+      await expect(rows).toHaveCount(1);
+
       // Click add row button
       await page.getByRole('button', { name: /add/i }).click();
 
       // A new row should appear in the table
-      const rows = page.locator('table tbody tr');
-      await expect(rows).toHaveCount(1);
+      await expect(rows).toHaveCount(2);
     });
   });
 

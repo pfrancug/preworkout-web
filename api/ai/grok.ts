@@ -3,6 +3,7 @@ import { createXai } from '@ai-sdk/xai';
 
 import { checkMessageLimit } from '../lib/check-message-limit.js';
 import { verifyFirebaseToken } from '../lib/verify-token.js';
+import { calculateCaloriesTool } from './tools.js';
 
 export const config = { runtime: 'edge' };
 
@@ -75,6 +76,10 @@ const handler = async (req: Request): Promise<Response> => {
       messages,
       temperature: 0.7,
       maxRetries: 0,
+      tools: {
+        calculate_daily_calories: calculateCaloriesTool,
+      },
+      maxSteps: 2,
     });
 
     const encoder = new TextEncoder();

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { loadUserData, saveUserData } from '@firebase-config/database';
 import { fromFirebaseFormat } from '@lib/data-format';
+import { ensureTodayAndFillGaps } from '@lib/diary';
 import {
   startTransition,
   useCallback,
@@ -69,9 +70,11 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
 
     loadUserData(userId).then((data) => {
       startTransition(() => {
+        const rows = data ? fromFirebaseFormat(data) : [];
+
         setState({
           status: 'loaded',
-          data: data ? fromFirebaseFormat(data) : null,
+          data: ensureTodayAndFillGaps(rows),
         });
       });
     });

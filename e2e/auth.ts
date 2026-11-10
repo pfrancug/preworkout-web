@@ -1,4 +1,4 @@
-import { test as base } from '@playwright/test';
+import { type Page, test as base } from '@playwright/test';
 
 import { seedUser, seedUserDirectory } from './fixtures/seed';
 
@@ -161,5 +161,23 @@ export const test = base.extend<{
     await use(loginFn);
   },
 });
+
+/**
+ * Sign in as an existing emulator user on any page.
+ * Useful for switching between users within a single test.
+ */
+export const signInAs = async (page: Page, email: string): Promise<void> => {
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(
+    async ({ email, password }) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const win = globalThis as any;
+      await win.__testSignIn(email, password);
+    },
+    { email, password: TEST_PASSWORD },
+  );
+  await page.waitForURL('**/dashboard', { timeout: 10_000 }).catch(() => {});
+  await page.waitForLoadState('networkidle');
+};
 
 export { expect } from '@playwright/test';

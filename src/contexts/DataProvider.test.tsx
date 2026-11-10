@@ -69,7 +69,8 @@ describe('DataProvider', () => {
     });
 
     expect(mockLoadUserData).toHaveBeenCalledWith('user-1');
-    expect(result.current.dataSet).toHaveLength(1);
+    // Original row + gap-filled days up to today
+    expect(result.current.dataSet!.length).toBeGreaterThanOrEqual(1);
     expect(result.current.dataSet?.[0].kcal).toBe(2000);
   });
 
@@ -87,7 +88,7 @@ describe('DataProvider', () => {
     expect(result.current.dataSet).toBeNull();
   });
 
-  it('returns null dataSet when Firebase returns null', async () => {
+  it('returns today row when Firebase returns null', async () => {
     vi.useRealTimers();
     mockLoadUserData.mockResolvedValue(null);
 
@@ -99,7 +100,10 @@ describe('DataProvider', () => {
       expect(result.current.isLoading).toBe(false);
     });
 
-    expect(result.current.dataSet).toBeNull();
+    // New users get an auto-created today row instead of null
+    expect(result.current.dataSet).toHaveLength(1);
+    expect(result.current.dataSet?.[0].weight).toBeNull();
+    expect(result.current.dataSet?.[0].completed).toBe(false);
   });
 
   it('saves data to Firebase with debounce on setDataSet', async () => {
@@ -152,8 +156,10 @@ describe('DataProvider', () => {
     });
 
     await waitFor(() => {
-      expect(result.current.dataSet).toHaveLength(1);
+      expect(result.current.dataSet!.length).toBeGreaterThanOrEqual(1);
     });
+
+    const initialLength = result.current.dataSet!.length;
 
     act(() => {
       result.current.setDataSet((prev) => {
@@ -165,6 +171,7 @@ describe('DataProvider', () => {
       });
     });
 
+    expect(result.current.dataSet).toHaveLength(initialLength);
     expect(result.current.dataSet?.[0].kcal).toBe(9999);
   });
 });

@@ -1,4 +1,4 @@
-import { expect, test } from './auth';
+import { expect, signInAs, test } from './auth';
 import { seedData } from './fixtures/seed';
 
 test.describe('Sharing preferences', () => {
@@ -146,6 +146,156 @@ test.describe('Sharing preferences', () => {
         'data-state',
         'checked',
       );
+    });
+  });
+
+  test.describe('Trainer view of shared data', () => {
+    const setupConnectionWithSharing = async (
+      traineeUid: string,
+      trainerUid: string,
+      sharing: { shareDiary?: boolean; shareCalendarActivities?: boolean } = {},
+    ) => {
+      const connectionId = `conn-${traineeUid}`;
+      await seedData(`trainerConnections/${connectionId}`, {
+        trainerId: trainerUid,
+        traineeId: traineeUid,
+        status: 'active',
+        inviteCode: 'SHARE1',
+        createdAt: Date.now(),
+      });
+      await seedData(`users/${traineeUid}/trainerId`, trainerUid);
+      await seedData(
+        `users/${traineeUid}/trainerConnectionId`,
+        connectionId,
+      );
+
+      if (Object.keys(sharing).length > 0) {
+        await seedData(
+          `users/${traineeUid}/sharingPreferences`,
+          sharing,
+        );
+      }
+    };
+
+    test('trainer sees diary tab when trainee has shared diary', async ({
+      loginAsUser,
+      page,
+    }) => {
+      test.setTimeout(60_000);
+      const trainer = await loginAsUser({
+        email: 'trainer-share-view@example.com',
+        displayName: 'Share View Trainer',
+        claims: { trainer: true },
+      });
+
+      const trainee = await loginAsUser({
+        email: 'trainee-share-view@example.com',
+        displayName: 'Share View Trainee',
+      });
+
+      await setupConnectionWithSharing(trainee.uid, trainer.uid, {
+        shareDiary: true,
+      });
+
+      // Sign in as trainer
+      await signInAs(page, 'trainer-share-view@example.com');
+
+      // Navigate to trainee view
+      await page.goto(`/trainer/${trainee.uid}`, {
+        waitUntil: 'networkidle',
+      });
+
+      // Diary tab button should be visible in the tab bar
+      await expect(
+        page.getByRole('button', { name: /diary/i }),
+      ).toBeVisible({ timeout: 10_000 });
+    });
+
+    test('trainer does not see diary tab when diary is not shared', async ({
+      loginAsUser,
+      page,
+    }) => {
+      test.setTimeout(60_000);
+      const trainer = await loginAsUser({
+        email: 'trainer-noshare@example.com',
+        displayName: 'NoShare Trainer',
+        claims: { trainer: true },
+      });
+
+      const trainee = await loginAsUser({
+        email: 'trainee-noshare@example.com',
+        displayName: 'NoShare Trainee',
+      });
+
+      // Connection without diary sharing
+      await setupConnectionWithSharing(trainee.uid, trainer.uid);
+
+      await signInAs(page, 'trainer-noshare@example.com');
+      await page.goto(`/trainer/${trainee.uid}`, {
+        waitUntil: 'networkidle',
+      });
+
+      // Calendar tab should be visible but diary tab should not
+      await expect(
+        page.getByRole('button', { name: /calendar/i }),
+      ).toBeVisible({ timeout: 10_000 });
+      await expect(
+        page.getByRole('button', { name: /diary/i }),
+      ).not.toBeVisible();
+    });
+
+    test('trainee sharing changes are reflected in trainer view', async ({
+      loginAsUser,
+      page,
+    }) => {
+      test.setTimeout(60_000);
+      const trainer = await loginAsUser({
+        email: 'trainer-reflect@example.com',
+        displayName: 'Reflect Trainer',
+        claims: { trainer: true },
+      });
+
+      const trainee = await loginAsUser({
+        email: 'trainee-reflect@example.com',
+        displayName: 'Reflect Trainee',
+      });
+
+      const connectionId = `conn-${trainee.uid}`;
+      await seedData(`trainerConnections/${connectionId}`, {
+        trainerId: trainer.uid,
+        traineeId: trainee.uid,
+        status: 'active',
+        inviteCode: 'RFLCT1',
+        createdAt: Date.now(),
+      });
+      await seedData(`users/${trainee.uid}/trainerId`, trainer.uid);
+      await seedData(
+        `users/${trainee.uid}/trainerConnectionId`,
+        connectionId,
+      );
+
+      // As trainee: enable diary sharing via UI
+      await page.goto('/trainer/sharing', { waitUntil: 'networkidle' });
+      await page.getByLabel('Diary').click();
+      await expect(page.getByLabel('Diary')).toHaveAttribute(
+        'data-state',
+        'checked',
+      );
+
+      // Wait for Firebase save
+      await page.waitForTimeout(1000);
+
+      // Switch to trainer
+      await signInAs(page, 'trainer-reflect@example.com');
+
+      // Navigate to trainee view — diary tab should be visible
+      await page.goto(`/trainer/${trainee.uid}`, {
+        waitUntil: 'networkidle',
+      });
+
+      await expect(
+        page.getByRole('button', { name: /diary/i }),
+      ).toBeVisible({ timeout: 10_000 });
     });
   });
 });

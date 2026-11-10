@@ -174,24 +174,7 @@ export const TodayPanel = () => {
         );
 
         if (idx === -1) {
-          // Create new row for today
-          const newRow: IRow = {
-            id: Date.now(),
-            date: new Date(
-              today.getFullYear(),
-              today.getMonth(),
-              today.getDate(),
-            ),
-            weight: null,
-            kcal: null,
-            protein: null,
-            fat: null,
-            carbs: null,
-            completed: false,
-            [field]: value,
-          };
-
-          return [...prev, newRow];
+          return prev;
         }
 
         const updated = [...prev];
@@ -200,7 +183,7 @@ export const TodayPanel = () => {
         return updated;
       });
     },
-    [setDataSet, todayKey, today],
+    [setDataSet, todayKey],
   );
 
   const handleNumericChange = (field: keyof IRow, raw: string) => {

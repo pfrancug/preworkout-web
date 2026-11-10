@@ -115,3 +115,15 @@ export const sampleDiaryData = [
     completed: false,
   },
 ];
+
+/**
+ * Read data from a specific path in the emulator database.
+ * Returns null for non-existent paths.
+ */
+export const readData = async (path: string): Promise<unknown> => {
+  const res = await fetch(
+    `${EMULATOR_DB_URL}/${path}.json?ns=${PROJECT_ID}-default-rtdb&access_token=owner`,
+  );
+
+  return res.json();
+};

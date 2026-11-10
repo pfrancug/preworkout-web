@@ -44,16 +44,19 @@ const fetchUserSettings = async (
 
 const fetchUserPreferences = async (
   userId: string | null,
-): Promise<IUserPreferences> => {
+): Promise<{ preferences: IUserPreferences; isNew: boolean }> => {
   if (!userId) {
-    return defaultPreferences;
+    return { preferences: defaultPreferences, isNew: false };
   }
 
   const firebasePreferences = await loadUserPreferences(userId);
 
   return firebasePreferences
-    ? { ...defaultPreferences, ...firebasePreferences }
-    : defaultPreferences;
+    ? {
+        preferences: { ...defaultPreferences, ...firebasePreferences },
+        isNew: false,
+      }
+    : { preferences: defaultPreferences, isNew: true };
 };
 
 const fetchSharingPreferences = async (
@@ -109,9 +112,20 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
       fetchUserPreferences(currentUserId),
       fetchSharingPreferences(currentUserId),
     ])
-      .then(([loadedSettings, loadedPreferences, loadedSharingPrefs]) => {
-        // Apply saved language preference
+      .then(([loadedSettings, { preferences, isNew }, loadedSharingPrefs]) => {
+        // For new users, save the detected browser language to preferences
+        const loadedPreferences =
+          isNew && currentUserId
+            ? { ...preferences, language: i18n.language }
+            : preferences;
+
+        if (isNew && currentUserId) {
+          saveUserPreferences(currentUserId, loadedPreferences).catch(() => {});
+        }
+
+        // Apply saved language preference (only for authenticated users)
         if (
+          currentUserId &&
           loadedPreferences.language &&
           loadedPreferences.language !== i18n.language
         ) {
