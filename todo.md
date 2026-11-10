@@ -179,7 +179,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 | Self-signup użytkowników                    | Tylko właściciel tworzy people i ich dane   |
 
 - [ ] Przepisanie `AdminPage` / `AdminUserRow` / `AdminAnalyticsCard` — bez directory, limit modes, usage stats, set-trainer.
-- [ ] Usunąć `src/firebase/admin.ts`, `message-limits.ts`.
+- [x] Usunąć `src/firebase/admin.ts`, `message-limits.ts`. _(src/firebase/ usuniete w sekcji 4)_
 - [ ] UI CRUD osoby + edycja jej diary/calendar (UX do doprecyzowania w „Do rozważenia”).
 - [ ] `ProfileSettingsPage` zostaje dla właściciela.
 
@@ -225,7 +225,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 - [ ] `package.json`: `test` / `test:e2e` / `validate` — no-op lub `validate` bez testów.
 - [ ] Husky: `.husky/pre-commit` = lint-staged + typecheck (już bez testów); ewentualnie poluzować typecheck w trakcie pół-migracji.
-- [ ] Nie naprawiać starych e2e / rules tests — i tak znikają z Firebase/Vercel.
+- [x] Nie naprawiać starych e2e / rules tests — i tak znikają z Firebase/Vercel. _(e2e i rules tests usuniete w sekcji 4)_
 - [ ] Brak GitHub Actions workflows do wyłączania (tylko Copilot w `.github/`).
 
 ---
@@ -235,7 +235,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 - [ ] `readme.md` — local-only, bez trainer/Firebase/Vercel/Auth/PWA mobile.
 - [ ] `docs/FEATURES.md`, `docs/setup.md` — stan docelowy.
 - [ ] `.github/instructions/*`, prompts.
-- [ ] Dead deps po cleanup (`firebase*`, `@vercel/node`, `jose`, …).
+- [x] Dead deps po cleanup (`firebase*`, `@vercel/node`, `jose`, …). _(firebase, firebase-admin, @vercel/node, jose, @playwright/test usuniete)_
 
 ---
 
