@@ -1,7 +1,4 @@
-import type {
-  IActivityCategory,
-  ICalendarEntry,
-} from '@firebase-config/database';
+import type { IActivityCategory, ICalendarEntry } from '@lib/api';
 
 export interface IRow {
   id: number;

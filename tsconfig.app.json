@@ -23,7 +23,6 @@
       "@constants/*": ["./src/constants/*"],
       "@contexts/*": ["./src/contexts/*"],
       "@data/*": ["./src/data/*"],
-      "@firebase-config/*": ["./src/firebase/*"],
       "@hooks/*": ["./src/hooks/*"],
       "@i18n": ["./src/i18n"],
       "@i18n/*": ["./src/i18n/*"],
@@ -40,5 +39,5 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src"]
+  "include": ["src", "shared"]
 }

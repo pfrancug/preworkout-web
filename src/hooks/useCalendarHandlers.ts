@@ -1,7 +1,4 @@
-import type {
-  IActivityCategory,
-  ICalendarEntry,
-} from '@firebase-config/database';
+import type { IActivityCategory, ICalendarEntry } from '@lib/api';
 
 import { OWNER_ID } from '@constants/owner';
 import {
@@ -11,7 +8,7 @@ import {
   saveCalendarNote,
   updateCalendarEntryNote,
   updateCalendarEntryTime,
-} from '@firebase-config/database';
+} from '@lib/api';
 import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';

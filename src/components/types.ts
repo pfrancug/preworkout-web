@@ -1,10 +1,7 @@
 import type { ModalView } from './calendar/types';
 import type { IRow } from '@app-types/types';
 import type { ActivityIconId } from '@constants/activities';
-import type {
-  IActivityCategory,
-  ICalendarEntry,
-} from '@firebase-config/database';
+import type { IActivityCategory, ICalendarEntry } from '@lib/api';
 
 export interface ActivityNoteModalProps {
   modalView: ModalView;

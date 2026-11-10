@@ -1,13 +1,13 @@
 import type { IRow } from '@app-types/types';
-import type { IRowData } from '@firebase-config/database';
+import type { IRowData } from '@lib/api';
 
 import { HYPHEN } from '@constants/display';
 
 /**
- * Convert IRowData from Firebase to IRow.
- * Handles both legacy ISO strings and new YYYY-MM-DD format.
+ * Convert stored IRowData to IRow.
+ * Handles both legacy ISO strings and YYYY-MM-DD format.
  */
-export const fromFirebaseFormat = (data: IRowData[]): IRow[] =>
+export const fromStorageFormat = (data: IRowData[]): IRow[] =>
   data.map((row) => {
     let date: Date;
 

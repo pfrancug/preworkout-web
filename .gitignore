@@ -10,19 +10,6 @@ dist-ssr/
 .env
 .env.production
 
-# Firebase
-.firebase/
-firebase-debug.log
-firestore-debug.log
-*-firebase-adminsdk-*.json
-ui-debug.log
-database-debug.log
-
-# Playwright
-test-results/
-playwright-report/
-e2e/.emulator-pid
-
 # Test coverage
 coverage/
 
@@ -39,7 +26,7 @@ secrets/
 .vercel
 .env*.local
 
-# Local owner data export (Firebase backup)
+# Local owner data export (old Firebase backup)
 private-export/
 
 # Local SQLite database

@@ -13,7 +13,7 @@ import {
   deleteAllUserData,
   importAllUserData,
   loadAllUserData,
-} from '@firebase-config/database';
+} from '@lib/api';
 import { validateImportData } from '@lib/validate-import';
 import { Download, Trash2, Upload } from 'lucide-react';
 import { useRef } from 'react';

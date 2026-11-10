@@ -1,19 +1,8 @@
+import type { IUserPreferences, IUserSettings } from '@lib/api';
+
 import { createContext } from 'react';
 
-export interface IUserSettings {
-  name: string;
-  age: string;
-  height: string;
-  sex: 'male' | 'female' | '';
-  avatarUrl?: string;
-}
-
-export interface IUserPreferences {
-  sidebarOpen: boolean;
-  chatPanelOpen: boolean;
-  language: string;
-  defaultCalendarView: 'month' | 'week';
-}
+export type { IUserPreferences, IUserSettings };
 
 export interface SettingsContextValue {
   settings: IUserSettings;

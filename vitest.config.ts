@@ -11,7 +11,7 @@ export default mergeConfig(
         reporter: ['text', 'lcov'],
       },
       environment: 'jsdom',
-      exclude: ['e2e/**', 'node_modules/**', '.vercel/**'],
+      exclude: ['node_modules/**'],
       globals: true,
       setupFiles: ['./src/test/setup.ts'],
     },

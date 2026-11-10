@@ -3,7 +3,7 @@ import type {
   IActivityCategory,
   ICalendarEntries,
   ICalendarNotes,
-} from '@firebase-config/database';
+} from '@lib/api';
 
 import { DEFAULT_CATEGORIES } from '@constants/activities';
 import { OWNER_ID } from '@constants/owner';
@@ -11,7 +11,7 @@ import {
   subscribeToActivityCategories,
   subscribeToCalendarEntries,
   subscribeToCalendarNotes,
-} from '@firebase-config/database';
+} from '@lib/api';
 import { useEffect, useMemo, useState } from 'react';
 
 import { useCalendarHandlers } from './useCalendarHandlers';

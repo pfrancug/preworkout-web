@@ -3,7 +3,7 @@ import type {
   ICalendarEntries,
   ICalendarEntry,
   ICalendarNotes,
-} from '@firebase-config/database';
+} from '@lib/api';
 import type { TFunction } from 'i18next';
 
 export interface TimePreset {

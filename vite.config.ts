@@ -10,7 +10,6 @@ const aliases = {
   '@constants': path.resolve(__dirname, 'src/constants'),
   '@contexts': path.resolve(__dirname, 'src/contexts'),
   '@data': path.resolve(__dirname, 'src/data'),
-  '@firebase-config': path.resolve(__dirname, 'src/firebase'),
   '@hooks': path.resolve(__dirname, 'src/hooks'),
   '@i18n': path.resolve(__dirname, 'src/i18n'),
   '@lib': path.resolve(__dirname, 'src/lib'),
@@ -35,10 +34,6 @@ export default defineConfig({
             id.includes('/react-router/')
           ) {
             return 'react';
-          }
-          // Firebase SDK
-          if (id.includes('/firebase/')) {
-            return 'firebase';
           }
           // Charts (recharts + d3 deps)
           if (id.includes('/recharts/') || id.includes('/d3-')) {

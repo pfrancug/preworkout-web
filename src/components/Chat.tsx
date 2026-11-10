@@ -15,14 +15,12 @@ import {
 import { OWNER_ID } from '@constants/owner';
 import { CHAT_ROLES } from '@constants/storage';
 import { useSettings } from '@contexts/useSettings';
+import { streamFromGrok } from '@lib/ai';
 import {
   clearUserMessages,
-  getRemainingMessages,
-  loadChatLimitStatus,
   saveUserMessages,
   subscribeToUserMessages,
-} from '@firebase-config/database';
-import { streamFromGrok } from '@lib/ai';
+} from '@lib/api';
 import { cn } from '@lib/utils';
 import { BicepsFlexed, Database, Send, Settings, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -113,8 +111,6 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
   const [isAttached, setIsAttached] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [remainingMessages, setRemainingMessages] = useState<number>(0);
-  const [isChatDisabled, setIsChatDisabled] = useState(false);
   const [isAtTop, setIsAtTop] = useState(true);
   const [isAtBottom, setIsAtBottom] = useState(true);
 
@@ -136,20 +132,6 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
     return () => el.removeEventListener('scroll', handleScroll);
   }, [messages.length]);
 
-  const isLimitReached = remainingMessages <= 0;
-  const isUnlimited = remainingMessages === Infinity;
-
-  // Load remaining daily message count
-  useEffect(() => {
-    const load = async () => {
-      const { disabled, remaining } = await loadChatLimitStatus(OWNER_ID);
-      setIsChatDisabled(disabled);
-      setRemainingMessages(remaining);
-    };
-
-    load();
-  }, []);
-
   // Initialize with welcome message on first render
   useEffect(() => {
     setMessages([
@@ -160,29 +142,26 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
     ]);
   }, [t]);
 
-  // Subscribe to messages from Firebase for logged-in user (load only)
+  // Load stored chat history (refreshed after each save)
   useEffect(() => {
     let isFirst = true;
-    const unsubscribe = subscribeToUserMessages(
-      OWNER_ID,
-      (firebaseMessages) => {
-        if (firebaseMessages.length > 0) {
-          setMessages(firebaseMessages);
+    const unsubscribe = subscribeToUserMessages(OWNER_ID, (storedMessages) => {
+      if (storedMessages.length > 0) {
+        setMessages(storedMessages);
 
-          // On first load from Firebase, do a slow smooth scroll
-          if (isFirst) {
-            isFirst = false;
-            isAnimating.current = true;
+        // On first load, do a slow smooth scroll
+        if (isFirst) {
+          isFirst = false;
+          isAnimating.current = true;
+          setTimeout(() => {
+            smoothScrollToBottom(2000);
             setTimeout(() => {
-              smoothScrollToBottom(2000);
-              setTimeout(() => {
-                isAnimating.current = false;
-              }, 2600);
-            }, 100);
-          }
+              isAnimating.current = false;
+            }, 2600);
+          }, 100);
         }
-      },
-    );
+      }
+    });
 
     return () => unsubscribe();
   }, []);
@@ -199,10 +178,6 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
   }, [messages]);
 
   const handleSubmit = async () => {
-    if (isChatDisabled || isLimitReached) {
-      return;
-    }
-
     const trimmedText = input.trim();
     const newUserMessage: Message = {
       role: CHAT_ROLES.USER,
@@ -338,12 +313,10 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
       }
     } finally {
       setIsStreaming(false);
-      // Save to Firebase after streaming completes
+      // Persist chat history after streaming completes
       if (finalMessages.length > 1) {
         try {
           await saveUserMessages(OWNER_ID, finalMessages);
-          const remaining = await getRemainingMessages(OWNER_ID);
-          setRemainingMessages(remaining);
         } catch {
           toast.error(t('common.saveError'));
         }
@@ -515,27 +488,6 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
 
       {/* Input */}
       <div className={'shrink-0 px-4 pt-4 pb-6'}>
-        {!isUnlimited && (
-          <p
-            className={cn(
-              'mb-2 text-center text-xs',
-              isLimitReached
-                ? 'text-destructive'
-                : isPage
-                  ? 'text-muted-foreground'
-                  : 'text-sidebar-foreground/50',
-            )}
-          >
-            {isChatDisabled
-              ? t('chat.chatDisabled')
-              : isLimitReached
-                ? t('chat.limitReached')
-                : t('chat.remainingMessages', {
-                    count: remainingMessages,
-                  })}
-          </p>
-        )}
-
         <div
           className={cn(
             'rounded-2xl border p-3 transition-colors',
@@ -545,7 +497,8 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
           )}
         >
           <Textarea
-            disabled={showSettingsAlert || isChatDisabled || isLimitReached}
+            disabled={showSettingsAlert}
+            placeholder={t('chat.placeholder')}
             rows={1}
             value={input}
             className={cn(
@@ -562,16 +515,12 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
                 input.trim() &&
                 e.key === 'Enter' &&
                 !e.shiftKey &&
-                !isStreaming &&
-                !isLimitReached
+                !isStreaming
               ) {
                 e.preventDefault();
                 handleSubmit();
               }
             }}
-            placeholder={
-              isLimitReached ? t('chat.limitReached') : t('chat.placeholder')
-            }
           />
 
           <div className={'mt-2 flex items-center justify-between'}>
@@ -634,6 +583,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
             </div>
 
             <Button
+              disabled={!input.trim() || isStreaming || showSettingsAlert}
               onClick={handleSubmit}
               size={'sm'}
               className={cn(
@@ -642,12 +592,6 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
                   ? 'bg-primary text-primary-foreground hover:bg-primary/90'
                   : 'bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90',
               )}
-              disabled={
-                !input.trim() ||
-                isStreaming ||
-                showSettingsAlert ||
-                isLimitReached
-              }
             >
               <Send className={'mr-1.5 h-3.5 w-3.5'} />
               {t('chat.send')}

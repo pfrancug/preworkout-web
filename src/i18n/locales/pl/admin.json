@@ -1,34 +1,7 @@
 {
   "admin": {
     "title": "Panel admina",
-    "description": "Zarządzaj kontami użytkowników i limitami.",
-    "users": {
-      "title": "Użytkownicy",
-      "description": "{{count}} zarejestrowanych użytkowników",
-      "empty": "Nie znaleziono użytkowników.",
-      "deleted": "Usunięte konto",
-      "email": "Email",
-      "name": "Imię",
-      "lastLogin": "Ostatnie logowanie",
-      "dailyMessages": "Wiadomości dziennie"
-    },
-    "invalidLimit": "Nieprawidłowy tryb limitu.",
-    "limitSaved": "Limit zapisany pomyślnie.",
-    "limitModes": {
-      "disabled": "Wyłączony",
-      "limited": "Ograniczony",
-      "unlimited": "Bez limitu"
-    },
-    "analytics": {
-      "title": "Analityka użycia (ostatnie 30 dni)",
-      "allTimeTotal": "Łącznie",
-      "last30Days": "Ostatnie 30 dni",
-      "last30d": "Ostatnie 30d",
-      "active30d": "Aktywni (30d)",
-      "avgPerUser": "Śr. na użytk.",
-      "avgDailyUser": "Śr. dziennie/użytk.",
-      "today": "Dziś",
-      "limitMode": "Limit"
-    }
+    "description": "Lokalne narzędzia administracyjne.",
+    "placeholder": "Wkrótce pojawi się tu zarządzanie osobami."
   }
 }

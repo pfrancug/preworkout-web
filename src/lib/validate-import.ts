@@ -1,4 +1,4 @@
-import type { IAllUserData } from '@firebase-config/database';
+import type { IAllUserData } from '@lib/api';
 
 /**
  * Validates the shape of imported AllUserData.
@@ -17,6 +17,7 @@ export const validateImportData = (data: unknown): data is IAllUserData => {
     'preferences',
     'messages',
     'data',
+    // Legacy Firebase exports: accepted but ignored (no message limits locally)
     'limits',
     'calendarEntries',
     'calendarNotes',
@@ -131,20 +132,6 @@ export const validateImportData = (data: unknown): data is IAllUserData => {
       if (row.completed != null && typeof row.completed !== 'boolean') {
         return false;
       }
-    }
-  }
-
-  // Validate limits
-  if (d.limits != null) {
-    if (typeof d.limits !== 'object') {
-      return false;
-    }
-    const l = d.limits as Record<string, unknown>;
-    if (
-      typeof l.mode !== 'string' ||
-      !['disabled', 'limited', 'unlimited'].includes(l.mode)
-    ) {
-      return false;
     }
   }
 

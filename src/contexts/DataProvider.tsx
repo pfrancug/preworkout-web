@@ -1,10 +1,10 @@
 import type { IRow } from '@app-types/types';
-import type { IRowData } from '@firebase-config/database';
+import type { IRowData } from '@lib/api';
 import type { ReactNode } from 'react';
 
 import { OWNER_ID } from '@constants/owner';
-import { loadUserData, saveUserData } from '@firebase-config/database';
-import { fromFirebaseFormat } from '@lib/data-format';
+import { loadUserData, saveUserData } from '@lib/api';
+import { fromStorageFormat } from '@lib/data-format';
 import { ensureTodayAndFillGaps } from '@lib/diary';
 import {
   startTransition,
@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 
 import { DataContext } from './DataContext';
 
-// Convert IRow to IRowData for Firebase storage
+// Convert IRow to IRowData for storage
 // Format date as YYYY-MM-DD in local timezone to avoid UTC shift
 const toLocalDateString = (date: Date): string => {
   const y = date.getFullYear();
@@ -27,7 +27,7 @@ const toLocalDateString = (date: Date): string => {
   return `${y}-${m}-${d}`;
 };
 
-const toFirebaseFormat = (rows: IRow[]): IRowData[] =>
+const toStorageFormat = (rows: IRow[]): IRowData[] =>
   rows.map((row) => ({
     ...row,
     date: toLocalDateString(row.date),
@@ -45,22 +45,29 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
 
   // Load data once on mount
   useEffect(() => {
-    loadUserData(OWNER_ID).then((data) => {
-      startTransition(() => {
-        const rows = data ? fromFirebaseFormat(data) : [];
+    loadUserData(OWNER_ID)
+      .then((data) => {
+        startTransition(() => {
+          const rows = data ? fromStorageFormat(data) : [];
 
-        setState({
-          status: 'loaded',
-          data: ensureTodayAndFillGaps(rows),
+          setState({
+            status: 'loaded',
+            data: ensureTodayAndFillGaps(rows),
+          });
         });
+      })
+      .catch(() => {
+        // Stay in loading state: never autosave a partial diary over the DB
+        toast.error(
+          'Failed to load data. Is the local API server running (npm run dev:server)?',
+        );
       });
-    });
   }, []);
 
   const dataSet = state.status === 'loaded' ? state.data : null;
   const isLoading = state.status === 'loading';
 
-  // State setter that also saves to Firebase (debounced)
+  // State setter that also saves to the local API (debounced)
   const setDataSet = useCallback(
     (data: IRow[] | null | ((prev: IRow[] | null) => IRow[] | null)) => {
       setState((prevState) => {
@@ -81,7 +88,7 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
       saveTimeoutRef.current = setTimeout(() => {
         const dataToSave = pendingSaveRef.current;
         if (dataToSave) {
-          saveUserData(OWNER_ID, toFirebaseFormat(dataToSave)).catch(() => {
+          saveUserData(OWNER_ID, toStorageFormat(dataToSave)).catch(() => {
             toast.error('Failed to save data.');
           });
         }
@@ -100,7 +107,7 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
       const dataToSave = pendingSaveRef.current;
       if (dataToSave) {
         // Fire-and-forget: save pending data before unmount
-        saveUserData(OWNER_ID, toFirebaseFormat(dataToSave)).catch(() => {
+        saveUserData(OWNER_ID, toStorageFormat(dataToSave)).catch(() => {
           // Can't show toast during unmount, fail silently
         });
         pendingSaveRef.current = null;

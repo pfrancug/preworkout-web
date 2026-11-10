@@ -1,7 +1,7 @@
 import type { AddEventFormData } from './schemas';
 import type { AddViewProps } from './types';
 import type { ActivityIconId } from '@constants/activities';
-import type { IActivityCategory } from '@firebase-config/database';
+import type { IActivityCategory } from '@lib/api';
 import type { SubmitHandler } from 'react-hook-form';
 
 import { ActivityIcon } from '@components/ActivityIcon';

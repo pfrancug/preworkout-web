@@ -1,8 +1,8 @@
 import type { GetModalEntriesParams } from './types';
 import type { MapCalendarEventsParams } from './types';
 import type { IFullCalendarEventMeta } from '@app-types/types';
-import type { ICalendarEntry } from '@firebase-config/database';
 import type { EventContentArg, EventInput } from '@fullcalendar/core';
+import type { ICalendarEntry } from '@lib/api';
 
 import { ActivityIcon } from '@components/ActivityIcon';
 import { ACTIVITY_COLOR_MAP } from '@constants/activities';

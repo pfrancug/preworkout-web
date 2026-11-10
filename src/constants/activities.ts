@@ -1,4 +1,4 @@
-import type { IActivityCategory } from '@firebase-config/database';
+import type { IActivityCategory } from '@lib/api';
 
 import {
   Bike,

@@ -4,7 +4,7 @@ import type {
   ICalendarEntries,
   ICalendarEntry,
   ICalendarNotes,
-} from '@firebase-config/database';
+} from '@lib/api';
 
 import { ActivityIcon } from '@components/ActivityIcon';
 import {
@@ -29,7 +29,7 @@ import {
   subscribeToActivityCategories,
   subscribeToCalendarEntries,
   subscribeToCalendarNotes,
-} from '@firebase-config/database';
+} from '@lib/api';
 import { Plus, Settings2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
