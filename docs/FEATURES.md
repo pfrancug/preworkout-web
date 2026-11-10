@@ -80,6 +80,7 @@ Client: `src/lib/api/*` (fetch + a small subscribe/invalidate store; mutations r
 - UI: `ChatPage`, `Chat` component; the diary can be attached as context.
 - History persisted per person in `chat_messages`; no quotas or usage tracking.
 - Only Grok (xAI) is wired; there is no Gemini provider.
+- Planned: a local model via Ollama with an xAI ⇄ local switch — see [LOCAL-AI.md](./LOCAL-AI.md) and `todo.md` section 13.
 
 ---
 

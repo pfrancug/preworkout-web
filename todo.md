@@ -1,6 +1,6 @@
 # TODO — przepisanie na single-user / local-first (SQLite)
 
-> **Status (2026-11-10):** przepisanie zakończone — wszystkie punkty odhaczone (gałąź `feat/single-user-sqlite`). Otwarte zostają tylko „Do rozważenia” #4 (jeden język UI?) i #6 (Gemini) — poza zakresem.
+> **Status (2026-11-10):** przepisanie (sekcje 0–12) zakończone — wszystkie punkty odhaczone (gałąź `feat/single-user-sqlite`). **Sekcja 13 (lokalny model AI) to nowa praca** — plan w [`docs/LOCAL-AI.md`](docs/LOCAL-AI.md).
 
 Plan na podstawie kodu, `docs/FEATURES.md`, `readme.md`, `docs/setup.md` oraz listy właściciela (Piotr, `piotr.francug@gmail.com`), z decyzjami z przeglądu planu.
 
@@ -241,6 +241,64 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ---
 
+## 13. Lokalny model AI (przełącznik xAI ⇄ lokalny)
+
+**Decyzja właściciela:** obok xAI Grok (jedyne zewnętrzne źródło, bez Gemini) lokalny model przez Ollamę do: oceny wyników treningowych, dostosowywania planów, podsumowań cykli, śledzenia wagi / kcal / makro. Research, wybór modeli i pipeline: [`docs/LOCAL-AI.md`](docs/LOCAL-AI.md). Liczby liczy kod, LLM tylko interpretuje.
+
+### 13.0 Przygotowanie (właściciel)
+
+- [ ] `ollama pull qwen3.5:9b` (główny) i `ollama pull qwen3.5:4b-q4_K_M` (fallback); opcjonalnie `SpeakLeash/bielik-11b-v3.0-instruct:Q4_K_M` do porównania PL.
+- [ ] Ollama uruchomiona (`ollama serve` / autostart), `ollama ps` pokazuje `100% GPU` przy `num_ctx` 8192.
+
+### 13.1 Provider + przełącznik
+
+- [ ] `server/ai/provider.ts`: `xai` (`@ai-sdk/xai`) / `local` (`@ai-sdk/openai-compatible`, `OLLAMA_BASE_URL` + `/v1`, `OLLAMA_MODEL`, `OLLAMA_FALLBACK_MODEL`, `OLLAMA_NUM_CTX`).
+- [ ] Ogólny endpoint `POST /api/people/:personId/ai/chat` (SSE jak dziś); `/api/ai/grok` usunąć lub przekierować.
+- [ ] `GET /api/ai/status` — dostępność xAI (klucz) i Ollamy (`/api/tags`, czy model pobrany).
+- [ ] `aiProvider: 'xai' | 'local'` w `app_preferences` (globalnie, domyślnie `xai`).
+- [ ] Przełącznik w nagłówku czatu + w Preferencjach; wyłączona opcja z podpowiedzią, gdy provider niedostępny; bez automatycznego fallbacku na xAI.
+- [ ] Zapisywać provider + model przy odpowiedziach / raportach.
+- [ ] i18n PL+EN, `.env.example`, `docs/setup.md`, `docs/FEATURES.md`.
+
+### 13.2 Analityka deterministyczna
+
+- [ ] `server/analytics/`: waga (średnia 7d, tempo kg/tydz.), kcal i makro (średnie, białko g/kg, % dni w ±10% celu, adherence logowania), treningi (sesje/tydz. wg kategorii, przerwy), raport cyklu z porównaniem do poprzedniego.
+- [ ] Endpointy `GET /api/people/:personId/analytics/...`.
+- [ ] Karty na dashboardzie (trend wagi, średnie makro, adherence, treningi/tydzień).
+
+### 13.3 Narzędzia i kontekst
+
+- [ ] Narzędzia read-only przypięte do `personId` po stronie serwera: `get_profile`, `get_nutrition_summary`, `get_weight_trend`, `get_training_summary`, `get_notes`, `get_cycle_report` (+ istniejące `calculate_daily_calories`).
+- [ ] Blok faktów (profil + analityka 7/28 dni + surowe ~14 dni) zamiast wysyłania całego datasetu z klienta.
+- [ ] Prompty per zadanie (`chat`, `evaluate`, `adjust_plan`, `cycle_summary`), odpowiedź w języku UI; pre-fetch raportu dla zadań raportowych; `stopWhen` maks. 4 kroki.
+
+### 13.4 Ustrukturyzowane dane treningowe
+
+- [ ] Migracja: `workout_logs` (ćwiczenie, serie, powtórzenia / czas utrzymania, obciążenie, RPE, notatka; powiązanie z wpisem kalendarza), `training_plans` + pozycje + cykle (daty od–do).
+- [ ] API + UI do logowania wyników i edycji planu (per aktywna osoba), i18n PL+EN.
+- [ ] Analityka progresu ćwiczeń (max powtórzenia / czas / obciążenie, objętość) w raporcie cyklu.
+
+### 13.5 Raporty (ocena wyników, podsumowanie cyklu)
+
+- [ ] Tabela `ai_reports` (osoba, typ, zakres dat, provider, model, treść, data).
+- [ ] Generowanie oceny tygodnia / cyklu i podsumowania cyklu; widok listy raportów per osoba.
+
+### 13.6 Dostosowanie planu
+
+- [ ] Structured output (schemat zod) z propozycją zmian planu + uzasadnieniem.
+- [ ] Widok różnic, akceptacja / odrzucenie przez trenera, zapis nowej wersji planu (model nic nie zapisuje sam).
+
+### 13.7 Baza wiedzy
+
+- [ ] Import [Martjn/calisthenics_exercises](https://huggingface.co/datasets/Martjn/calisthenics_exercises) (Apache-2.0) i [RafaelJaime/calisthenics_exercises](https://huggingface.co/datasets/RafaelJaime/calisthenics_exercises) (CC0) do `exercise_library` (źródło + licencja), FTS5, narzędzie `search_exercises`.
+- [ ] `docs/coach/*.md` — metodyka trenera (progresje, deload, kryteria przejścia), wczytywana do promptów wg zadania.
+
+### 13.8 Strojenie
+
+- [ ] Ręczne porównanie xAI vs `qwen3.5:9b` vs Bielik na kilku realnych scenariuszach (bez testów automatycznych); wybór domyślnego modelu, `num_ctx`, liczby kroków.
+
+---
+
 ## Kolejność wykonania
 
 1. Gitignore `private-export/` (+ `data/` pod SQLite).
@@ -255,7 +313,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ## Do rozważenia
 
-Pozostałe otwarte punkty (reszta z poprzedniej listy została zdecydowana i przeniesiona do zadań powyżej):
+Wszystkie punkty zostały zdecydowane (reszta z poprzedniej listy przeniesiona do zadań powyżej):
 
 1. ~~**UX „osób” vs ekrany właściciela** — czy diary/calendar osoby edytuje się tymi samymi stronami co profil właściciela (przełącznik aktywnej osoby), czy tylko z `/admin`? Ustalić przed przepisaniem `DataContext`.~~ **Zdecydowane (właściciel):** globalny przełącznik aktywnej osoby — te same strony dla każdej osoby; preferencje UI (język, layout) globalne. Zrobione w sekcji 7.
 
@@ -263,10 +321,10 @@ Pozostałe otwarte punkty (reszta z poprzedniej listy została zdecydowana i prz
 
 3. ~~**Selektywny import z dumpa** — UI/CLI do wyboru: settings, diary, calendar, messages, (ew. świadomie trainer history mimo że feature znika). Domyślnie nie importować limits/messageSends/connectionów.~~ **Zdecydowane:** CLI `scripts/import-owner-export.ts` (sekcja 6.2); właściciel wybrał profil, dziennik, kalendarz i notatki.
 
-4. **i18n po wycięciu** — czy zostawić en+pl dla core UI, czy uprościć do jednego języka (właściciel PL). Martwe klucze trainer/auth/legal i tak usunąć. _(Stan: en+pl zostają; martwe klucze trainer/auth/legal/pwa/data usunięte. Wybór jednego języka — otwarte, decyzja właściciela.)_
+4. ~~**i18n po wycięciu** — czy zostawić en+pl dla core UI, czy uprościć do jednego języka (właściciel PL). Martwe klucze trainer/auth/legal i tak usunąć.~~ **Zdecydowane (właściciel):** UI zostaje po angielsku i po polsku; martwe klucze trainer/auth/legal/pwa/data usunięte.
 
 5. ~~**Realtime UX** — zamienniki `onValue` (poll, ręczne invalidate, lekkie eventy w procesie Node). Nie blokuje startu, ale wpływa na odczucie „live” dashboardu.~~ **Zdecydowane:** request/response + ręczne invalidate (refetch po każdej mutacji) w `src/lib/api/store.ts` (sekcja 6.2); bez pollingu.
 
-6. **Gemini** — w kodzie tylko Grok; ewentualnie dodać później świadomie, nie jest w zakresie cleanup. _(Otwarte — poza zakresem przepisania.)_
+6. ~~**Gemini** — w kodzie tylko Grok; ewentualnie dodać później świadomie, nie jest w zakresie cleanup.~~ **Zdecydowane (właściciel):** bez Gemini; xAI Grok zostaje jedynym zewnętrznym źródłem, dochodzi lokalny model (sekcja 13).
 
 7. ~~**GDPR delete / anonymize** — `deleteAllUserData` nie portować; multi-user + retencja `messageSends` znika.~~ **Zdecydowane:** nie portowane — usuwanie danych = usunięcie osoby w `/admin` (cascade); `/settings/data` i endpoint `DELETE /data` usunięte (sekcja 9).
