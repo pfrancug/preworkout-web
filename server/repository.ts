@@ -5,6 +5,8 @@ import type {
   ICalendarEntry,
   ICalendarNotes,
   IChatMessage,
+  IPerson,
+  IPersonInput,
   IRowData,
   IUserPreferences,
   IUserSettings,
@@ -19,6 +21,96 @@ const now = () => new Date().toISOString();
 
 export const personExists = (db: DB, personId: string): boolean =>
   !!db.prepare('SELECT 1 FROM people WHERE id = ?').get(personId);
+
+interface PersonListRow {
+  id: string;
+  is_owner: number;
+  name: string;
+  age: string;
+  height: string;
+  sex: IUserSettings['sex'];
+  avatar_url: string | null;
+  created_at: string;
+}
+
+const toPerson = (r: PersonListRow): IPerson => ({
+  id: r.id,
+  isOwner: r.is_owner === 1,
+  name: r.name,
+  age: r.age,
+  height: r.height,
+  sex: r.sex,
+  createdAt: r.created_at,
+  ...(r.avatar_url ? { avatarUrl: r.avatar_url } : {}),
+});
+
+const PERSON_COLUMNS =
+  'id, is_owner, name, age, height, sex, avatar_url, created_at';
+
+/** Owner first, then people in creation order. */
+export const listPeople = (db: DB): IPerson[] =>
+  (
+    db
+      .prepare(
+        `SELECT ${PERSON_COLUMNS} FROM people ORDER BY is_owner DESC, created_at, rowid`,
+      )
+      .all() as PersonListRow[]
+  ).map(toPerson);
+
+export const getPerson = (db: DB, personId: string): IPerson | null => {
+  const row = db
+    .prepare(`SELECT ${PERSON_COLUMNS} FROM people WHERE id = ?`)
+    .get(personId) as PersonListRow | undefined;
+
+  return row ? toPerson(row) : null;
+};
+
+export const createPerson = (db: DB, input: IPersonInput): IPerson => {
+  const id = randomUUID();
+  db.prepare(
+    'INSERT INTO people (id, name, age, height, sex) VALUES (?, ?, ?, ?, ?)',
+  ).run(
+    id,
+    input.name?.trim() ?? '',
+    input.age ?? '',
+    input.height ?? '',
+    input.sex ?? '',
+  );
+
+  return getPerson(db, id)!;
+};
+
+export const updatePerson = (
+  db: DB,
+  personId: string,
+  input: IPersonInput,
+): IPerson | null => {
+  const sets: string[] = [];
+  const values: string[] = [];
+  for (const [field, value] of [
+    ['name', input.name?.trim()],
+    ['age', input.age],
+    ['height', input.height],
+    ['sex', input.sex],
+  ] as const) {
+    if (value !== undefined) {
+      sets.push(`${field} = ?`);
+      values.push(value);
+    }
+  }
+  if (sets.length > 0) {
+    db.prepare(
+      `UPDATE people SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`,
+    ).run(...values, now(), personId);
+  }
+
+  return getPerson(db, personId);
+};
+
+/** Deletes a non-owner person; their data goes with them (ON DELETE CASCADE). */
+export const deletePerson = (db: DB, personId: string): void => {
+  db.prepare('DELETE FROM people WHERE id = ? AND is_owner = 0').run(personId);
+};
 
 interface PersonRow {
   name: string;

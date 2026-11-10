@@ -11,6 +11,16 @@ export interface IUserSettings {
   avatarUrl?: string;
 }
 
+/** A person managed by the owner (the owner is the fixed row `id = 'owner'`). */
+export interface IPerson extends IUserSettings {
+  id: string;
+  isOwner: boolean;
+  createdAt: string;
+}
+
+/** Profile fields accepted when creating / editing a person. */
+export type IPersonInput = Partial<Omit<IUserSettings, 'avatarUrl'>>;
+
 export interface IUserPreferences {
   sidebarOpen: boolean;
   chatPanelOpen: boolean;

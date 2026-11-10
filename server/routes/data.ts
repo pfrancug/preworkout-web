@@ -3,6 +3,7 @@ import type {
   IAllUserData,
   ICalendarEntry,
   IChatMessage,
+  IPersonInput,
   IRowData,
   IUserPreferences,
   IUserSettings,
@@ -14,6 +15,33 @@ import { Hono } from 'hono';
 import * as repo from '../repository.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const SEXES = ['', 'male', 'female'];
+
+/** Returns an error message, or null when the person input is valid. */
+const validatePersonInput = (
+  input: IPersonInput,
+  requireName: boolean,
+): string | null => {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return 'Invalid person';
+  }
+  if (requireName && !input.name?.trim()) {
+    return 'Name is required';
+  }
+  if (input.name !== undefined && !input.name.trim()) {
+    return 'Name cannot be empty';
+  }
+  for (const field of ['name', 'age', 'height', 'sex'] as const) {
+    if (input[field] !== undefined && typeof input[field] !== 'string') {
+      return `Invalid ${field}`;
+    }
+  }
+  if (input.sex !== undefined && !SEXES.includes(input.sex)) {
+    return 'Invalid sex';
+  }
+
+  return null;
+};
 
 /** REST CRUD for the app data, all scoped to one person: `/api/people/:personId/...`. */
 export const createDataRoutes = (db: DB) => {
@@ -31,6 +59,18 @@ export const createDataRoutes = (db: DB) => {
     return c.body(null, 204);
   });
 
+  // People management
+  app.get('/people', (c) => c.json(repo.listPeople(db)));
+  app.post('/people', async (c) => {
+    const input = await c.req.json<IPersonInput>();
+    const error = validatePersonInput(input, true);
+    if (error) {
+      return c.json({ error }, 400);
+    }
+
+    return c.json(repo.createPerson(db, input), 201);
+  });
+
   const person = new Hono<{ Variables: { personId: string } }>();
 
   person.use('*', async (c, next) => {
@@ -40,6 +80,25 @@ export const createDataRoutes = (db: DB) => {
     }
     c.set('personId', personId);
     await next();
+  });
+
+  person.get('/', (c) => c.json(repo.getPerson(db, c.get('personId'))));
+  person.patch('/', async (c) => {
+    const input = await c.req.json<IPersonInput>();
+    const error = validatePersonInput(input, false);
+    if (error) {
+      return c.json({ error }, 400);
+    }
+
+    return c.json(repo.updatePerson(db, c.get('personId'), input));
+  });
+  person.delete('/', (c) => {
+    if (repo.getPerson(db, c.get('personId'))?.isOwner) {
+      return c.json({ error: 'The owner cannot be deleted' }, 403);
+    }
+    repo.deletePerson(db, c.get('personId'));
+
+    return c.body(null, 204);
   });
 
   // Settings (profile)
