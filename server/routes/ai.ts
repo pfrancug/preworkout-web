@@ -10,7 +10,7 @@ import type { IAiStatus } from '../../shared/ai.ts';
 import type { DB } from '../db.ts';
 import type { Hono } from 'hono';
 
-import { stepCountIs, streamText } from 'ai';
+import { APICallError, stepCountIs, streamText } from 'ai';
 import { Hono as HonoApp } from 'hono';
 import { z } from 'zod';
 
@@ -23,6 +23,30 @@ import {
   xaiStatus,
 } from '../ai/provider.ts';
 import { createPersonTools } from '../ai/tools.ts';
+
+/** Readable provider error: prefer the API's own message (e.g. bad xAI key). */
+const errorMessage = (error: unknown): string => {
+  if (APICallError.isInstance(error)) {
+    try {
+      const body = JSON.parse(error.responseBody ?? '') as { error?: unknown };
+      if (typeof body.error === 'string' && body.error) {
+        return body.error;
+      }
+    } catch {
+      // not JSON, fall through
+    }
+    if (error.message) {
+      return error.message;
+    }
+
+    return `Provider error (HTTP ${error.statusCode ?? '?'})`;
+  }
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  return 'Unknown error';
+};
 
 type PersonApp = Hono<{ Variables: { personId: string } }>;
 
@@ -119,15 +143,12 @@ export const registerAiRoutes = (person: PersonApp, db: DB) => {
             if (part.type === 'text-delta' && part.text) {
               send({ text: part.text });
             } else if (part.type === 'error') {
-              const err = part.error;
-              send({ error: err instanceof Error ? err.message : String(err) });
+              send({ error: errorMessage(part.error) });
             }
           }
           controller.enqueue(encoder.encode('data: [DONE]\n\n'));
         } catch (error) {
-          send({
-            error: error instanceof Error ? error.message : 'Unknown error',
-          });
+          send({ error: errorMessage(error) });
         } finally {
           controller.close();
         }
