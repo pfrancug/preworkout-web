@@ -262,9 +262,10 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ### 13.2 Analityka deterministyczna
 
-- [ ] `server/analytics/`: waga (średnia 7d, tempo kg/tydz.), kcal i makro (średnie, białko g/kg, % dni w ±10% celu, adherence logowania), treningi (sesje/tydz. wg kategorii, przerwy), raport cyklu z porównaniem do poprzedniego.
-- [ ] Endpointy `GET /api/people/:personId/analytics/...`.
-- [ ] Karty na dashboardzie (trend wagi, średnie makro, adherence, treningi/tydzień).
+- [x] `server/analytics/`: waga (średnia 7d, tempo kg/tydz.), kcal i makro (średnie, białko g/kg, adherence logowania), treningi (sesje/tydz. wg kategorii, przerwy), raport cyklu z porównaniem do poprzedniego.
+- [ ] % dni w ±10% celu kcal — wymaga zapisanego celu kcal osoby (dziś kalkulator niczego nie zapisuje).
+- [x] Endpointy `GET /api/people/:personId/analytics/...` — `summary`, `exercises`, `cycle` (`?days=` lub `?from&to`).
+- [x] Karty na dashboardzie (trend wagi, średnie makro, adherence, treningi/tydzień) + tabela progresu ćwiczeń; zakres 7 / 28 / 90 dni.
 
 ### 13.3 Narzędzia i kontekst
 
@@ -276,7 +277,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 - [x] Migracja: `workout_logs` (ćwiczenie, serie, powtórzenia / czas utrzymania, obciążenie, RPE, notatka; powiązanie z wpisem kalendarza), `training_plans` + pozycje + cykle (daty od–do). — `002_training.sql`: `workout_sessions` / `workout_exercises` / `workout_sets`, `training_plans` / `plan_days` / `plan_exercises`, `exercises` z `modality` pod późniejszą siłownię.
 - [x] API + UI do logowania wyników i edycji planu (per aktywna osoba), i18n PL+EN. — `/workouts`, `/plans`, `/exercises`, logowanie z dnia planu, treningi w widoku dnia kalendarza.
-- [ ] Analityka progresu ćwiczeń (max powtórzenia / czas / obciążenie, objętość) w raporcie cyklu.
+- [x] Analityka progresu ćwiczeń (max powtórzenia / czas / obciążenie, objętość) w raporcie cyklu — `server/analytics/exercises.ts`, porównanie z poprzednim okresem.
 
 ### 13.5 Raporty (ocena wyników, podsumowanie cyklu)
 

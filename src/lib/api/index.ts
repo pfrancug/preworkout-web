@@ -1,6 +1,7 @@
 // Client for the local API server (server/), replacing the Firebase data layer.
 
 export * from './activity-categories';
+export * from './analytics';
 export * from './calendar';
 export * from './diary';
 export * from './http';

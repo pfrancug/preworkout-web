@@ -10,6 +10,33 @@
       "carbs": "Carbs",
       "dayChange": "{{days}}d change",
       "dayAvg": "{{days}}d avg"
+    },
+    "analytics": {
+      "title": "Statistics",
+      "range": "Range",
+      "lastDays": "Last {{days}} days",
+      "error": "Could not load statistics.",
+      "weight": "Weight (7-day avg)",
+      "ratePerWeek": "Trend {{value}} kg/week",
+      "notEnoughWeight": "Not enough weigh-ins for a trend",
+      "change": "{{value}} kg in {{days}} days",
+      "nutrition": "Calories (avg)",
+      "protein": "Protein {{value}} g ({{perKg}} g/kg)",
+      "adherence": "Logged {{logged}}/{{days}} days ({{pct}}%)",
+      "activities": "Activities",
+      "perWeek": "{{value}} / week",
+      "gap": "{{days}} training days, longest break {{gap}} d",
+      "workouts": "Logged workouts",
+      "workoutMinutes": "{{minutes}} min in total",
+      "noWorkouts": "No workouts logged",
+      "avgRpe": "Avg RPE {{value}}",
+      "exerciseProgress": "Exercise progress",
+      "noExercises": "No logged sets in this range yet.",
+      "exercise": "Exercise",
+      "best": "Best set",
+      "vsPrevious": "vs previous",
+      "volume": "Volume",
+      "sessions": "Sessions: {{count}}"
     }
   },
   "today": {

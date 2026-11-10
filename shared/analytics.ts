@@ -1,0 +1,104 @@
+/**
+ * Code-computed statistics (server/analytics) shared with the frontend and
+ * handed to the AI as facts. Pure types only.
+ */
+
+export interface IDateRange {
+  /** YYYY-MM-DD, inclusive */
+  from: string;
+  /** YYYY-MM-DD, inclusive */
+  to: string;
+  days: number;
+}
+
+export interface IWeightTrend {
+  entries: number;
+  latest: { date: string; weight: number } | null;
+  /** Mean of the entries in the last 7 days of the range */
+  avg7: number | null;
+  /** Mean of the 7 days before that */
+  avgPrev7: number | null;
+  /** Linear regression slope over the range, kg per week (needs >= 3 entries) */
+  ratePerWeek: number | null;
+  /** Last minus first entry in the range */
+  change: number | null;
+  min: number | null;
+  max: number | null;
+}
+
+export interface IMacroAverages {
+  kcal: number | null;
+  protein: number | null;
+  fat: number | null;
+  carbs: number | null;
+}
+
+export interface INutritionSummary {
+  /** Days with kcal logged */
+  loggedDays: number;
+  /** loggedDays / range days, 0-100 */
+  adherencePct: number;
+  /** Averages over logged days only */
+  avg: IMacroAverages;
+  /** Average protein / latest weight */
+  proteinPerKg: number | null;
+  /** Days marked as completed in the diary */
+  completedDays: number;
+}
+
+export interface ICategoryCount {
+  name: string;
+  count: number;
+}
+
+export interface ITrainingSummary {
+  /** Calendar activities in the range */
+  activities: number;
+  activitiesPerWeek: number;
+  byCategory: ICategoryCount[];
+  /** Logged workout sessions (workout log) */
+  workouts: number;
+  workoutMinutes: number;
+  avgWorkoutRpe: number | null;
+  /** Distinct days with an activity or a workout */
+  trainingDays: number;
+  /** Longest run of days without training inside the range */
+  longestGapDays: number;
+  lastTrainingDate: string | null;
+}
+
+export interface IExerciseBest {
+  maxReps: number | null;
+  maxHoldSeconds: number | null;
+  /** Max added load (kg) on a working set */
+  maxWeightKg: number | null;
+  totalReps: number;
+  totalHoldSeconds: number;
+  /** Sum of reps x added kg */
+  volumeKg: number;
+  sets: number;
+  sessions: number;
+}
+
+export interface IExerciseProgress {
+  exerciseId: string;
+  name: string;
+  measurement: string;
+  lastDate: string;
+  current: IExerciseBest;
+  /** Same-length period right before the range (null when nothing logged) */
+  previous: IExerciseBest | null;
+}
+
+export interface IAnalyticsSummary {
+  range: IDateRange;
+  weight: IWeightTrend;
+  nutrition: INutritionSummary;
+  training: ITrainingSummary;
+  exercises: IExerciseProgress[];
+}
+
+export interface ICycleReport {
+  current: IAnalyticsSummary;
+  previous: Omit<IAnalyticsSummary, 'exercises'>;
+}

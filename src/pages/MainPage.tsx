@@ -1,3 +1,4 @@
+import { AnalyticsSection } from '@components/analytics/AnalyticsSection';
 import { SparkChart } from '@components/charts/SparkChart';
 import { TodayPanel } from '@components/TodayPanel';
 import { useDataSet } from '@contexts/useDataSet';
@@ -29,6 +30,9 @@ export const MainPage = () => {
 
       {/* Today */}
       <TodayPanel />
+
+      {/* Code-computed stats */}
+      <AnalyticsSection />
     </div>
   );
 };

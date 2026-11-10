@@ -1,4 +1,15 @@
 export type {
+  IAnalyticsSummary,
+  ICategoryCount,
+  ICycleReport,
+  IDateRange,
+  IExerciseBest,
+  IExerciseProgress,
+  INutritionSummary,
+  ITrainingSummary,
+  IWeightTrend,
+} from '../../../shared/analytics';
+export type {
   AssistanceType,
   ExerciseCategory,
   ExerciseDifficulty,
