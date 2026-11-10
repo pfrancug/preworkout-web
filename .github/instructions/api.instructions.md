@@ -1,61 +1,32 @@
 ---
-applyTo: 'api/**'
-description: 'Use when creating or modifying Vercel serverless API endpoints. Covers auth, rate limiting, validation, streaming.'
+applyTo: 'server/**'
+description: 'Use when creating or modifying the local API server (Hono + SQLite). Covers structure, routes, validation, streaming.'
 ---
 
-# API Endpoints (Vercel Serverless)
+# Local API Server
+
+Runs on the owner's machine only (`127.0.0.1`, default port `3001`); Vite proxies `/api` to it. **No auth, no rate limits.**
 
 ## File Structure
 
 ```
-api/
-  lib/auth.ts        # verifyAuthToken(), Firebase Admin init
-  lib/rate-limit.ts  # checkRateLimit() per-user daily limit
-  ai/gemini.ts       # Streaming AI endpoint
-  admin/set-trainer.ts
-```
-
-## Handler Pattern
-
-Every endpoint follows this exact sequence:
-
-```ts
-import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { verifyAuthToken } from '../lib/auth.js'; // .js extension required
-
-const handler = async (
-  req: VercelRequest,
-  res: VercelResponse,
-): Promise<void> => {
-  // 1. Method check
-  if (req.method !== 'POST') {
-    res.status(405).json({ error: 'Method not allowed' });
-    return;
-  }
-
-  // 2. Auth — always verify Bearer token
-  const uid = await verifyAuthToken(req.headers.authorization);
-  if (!uid) {
-    res.status(401).json({ error: 'Unauthorized' });
-    return;
-  }
-
-  // 3. (Optional) Role check — admin/trainer claims
-  // 4. Request body validation — type + bounds
-  // 5. Payload size check for large inputs (100KB max)
-  // 6. Business logic
-};
-
-export default handler;
+server/
+  index.ts         # Entry: loadEnv(), openDatabase(), mount routes under /api
+  env.ts           # Loads .env.local / .env from the project root
+  db.ts            # better-sqlite3 connection, pragmas, SQL migration runner
+  repository.ts    # All SQL, one function per operation
+  routes/data.ts   # REST CRUD: /api/preferences, /api/people/:personId/...
+  routes/grok.ts   # POST /api/ai/grok (SSE stream)
+  tools.ts         # AI SDK tools (calculate_daily_calories)
+shared/types.ts    # Types shared with the frontend
 ```
 
 ## Key Rules
 
-- **Arrow functions only** — use `const handler = async (...) => { }` not `async function handler()`
-- **`export default handler`** — Vercel requires a default export for the handler; this is the one exception to the named-export preference
-- **Import extensions**: Use `.js` in relative imports (`../lib/auth.js`) — required by ES modules in Vercel
-- **Auth**: `verifyAuthToken(req.headers.authorization)` returns `uid | null`
-- **Rate limit**: `checkRateLimit(uid)` returns `{ allowed, remaining }` — use for user-facing AI endpoints
-- **Streaming**: Set `Content-Type: text/event-stream`, write `data: ...\n\n` chunks, end with `data: [DONE]\n\n`
-- **Error after headers sent**: If `res.headersSent`, write error as SSE event instead of `res.status().json()`
-- **Validate all inputs**: Check types, lengths, and bounds before processing
+- **Arrow functions only**, named exports
+- **Imports**: relative with `.ts` extension (`'./db.ts'`), types from `../shared/types.ts`
+- **SQL only in `repository.ts`**; routes validate input and call repository functions
+- **Multi-row writes in `db.transaction()`**
+- **Responses**: JSON for reads, `204` for writes without a body, `{ error }` with a 4xx/5xx status on failure; unknown `personId` → `404`
+- **Streaming**: `Content-Type: text/event-stream`, `data: {"text": ...}\n\n` chunks, end with `data: [DONE]\n\n`; errors after the stream started are sent as `data: {"error": ...}`
+- **Validate inputs**: types, date format (`YYYY-MM-DD`), payload size for AI requests (100 KB)

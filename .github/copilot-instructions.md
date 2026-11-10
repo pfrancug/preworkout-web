@@ -5,21 +5,18 @@ Diet/fitness tracking SPA with trainer features, calendar, AI chat, and i18n (en
 ## Build and Test
 
 ```bash
-npm run dev          # Vite dev server (frontend)
-npm run dev:api      # Vercel dev server on :3001 (API)
+npm run dev          # Vite dev server (frontend, proxies /api → :3001)
+npm run dev:server   # Local API server (Hono + SQLite) on :3001, tsx watch
+npm run dev:all      # Both in parallel
 npm run build        # tsc -b + vite build
 npm run typecheck    # tsc -b (no emit)
 npm run lint         # eslint --fix
 npm run format       # prettier --write
 npm test             # Vitest — unit/component/rules tests
 npm run test:watch   # Vitest in watch mode
-npm run test:e2e     # Playwright E2E (needs emulators running)
-npm run test:e2e:ui  # Playwright E2E with interactive UI
 ```
 
-E2E tests require Firebase Emulators running (`firebase emulators:start --project demo-preworkout`) and Java JDK 11+.
-
-**Do NOT deploy to Vercel** (`npx vercel --prod`) unless explicitly told to. Firebase deploy is OK when needed.
+The app runs **only locally** (no Firebase, no Vercel, no deploy). Data lives in a SQLite file (`SQLITE_PATH`, default `data/preworkout.sqlite`).
 
 **Always use `npm run` scripts** instead of invoking tools directly (e.g. `npm run lint` not `npx eslint .`, `npm run typecheck` not `npx tsc`). If no suitable script exists, add one to `package.json` first, then use it.
 
@@ -32,33 +29,33 @@ src/
     dataTable/    # TanStack Table wrappers
     charts/       # Recharts wrappers
   contexts/       # React Context — split: *Context.tsx (def), *Provider.tsx (impl), use*() hooks (useAuth, useSettings, useDataSet)
-  firebase/       # Domain modules (settings, calendar, trainer, etc.) re-exported via database.ts barrel; config in config.ts, shared db instance in db.ts
   hooks/          # Custom hooks (useCalendarData, useCalendarHandlers, useMobile, etc.)
   pages/          # Route pages, nested folders for settings/ and trainer/
   i18n/           # i18next — en.ts + pl.ts in locales/
   types/          # Shared types in types.ts
   constants/      # App constants (SCREAMING_SNAKE_CASE)
   lib/            # Utilities (cn(), date helpers, validation)
+    api/          # Fetch client for the local API (settings, diary, calendar, categories, messages), barrel index.ts
   data/           # TanStack Table column definitions
   styles/         # globals.css (Tailwind), fullcalendar theme
-api/              # Vercel serverless functions (proxied via /api in dev)
-  lib/            # Shared API helpers (auth, rate-limit)
-tests/            # Database security rules tests (Vitest + Firebase Emulator)
-e2e/              # Playwright E2E tests
-  fixtures/       # Test data seeding helpers
-  auth.ts         # Auth fixture (emulator user creation + login)
-  global-setup.ts # Starts emulators, clears stale data
+server/           # Local Node API (Hono via @hono/node-server, run by tsx)
+  index.ts        # Entry: env, DB open + migrations, routes
+  db.ts           # better-sqlite3 connection + SQL migration runner
+  repository.ts   # SQL queries per domain
+  routes/         # data.ts (REST CRUD /api/people/:personId/...), grok.ts (POST /api/ai/grok)
+shared/           # Pure types shared by src/ and server/
+db/migrations/    # NNN_name.sql, applied on server start (schema_migrations table)
 ```
 
-**Provider hierarchy** (top → bottom in `App.tsx`): BrowserRouter → AuthProvider → SettingsProvider → DataProvider. Layout providers (`RightPanelProvider` → `SidebarProvider`) live in `AuthenticatedLayout.tsx`.
+**Provider hierarchy** (top → bottom in `App.tsx`): BrowserRouter → SettingsProvider → DataProvider. Layout providers (`RightPanelProvider` → `SidebarProvider`) live in `AppLayout.tsx`.
 
-**Data flow**: Firebase Realtime Database ↔ Context providers with debounced saves (500ms). Client types use `Date` objects (`IRow`); Firebase types use ISO strings (`IRowData`).
+**Data flow**: SQLite ↔ local API ↔ `@lib/api` (request/response; `subscribe*` helpers refetch after each mutation) ↔ Context providers with debounced saves (500ms). Client types use `Date` objects (`IRow`); stored types use `YYYY-MM-DD` strings (`IRowData`). All owner data is keyed by `OWNER_ID` (`people.id = 'owner'`).
 
 ## Code Style
 
 - **TypeScript strict mode** — all strictness flags, no unused locals/params
 - **Arrow functions only** (`func-style` eslint rule)
-- **Named exports** — prefer `export const` over `export default` (exception: Vercel API handlers require `export default handler`)
+- **Named exports** — prefer `export const` over `export default` (exception: config files that require a default export)
 - **Imports**: `type` keyword for type-only imports; sorted by simple-import-sort (types → external → internal → relative → side-effects)
 - **Named imports only** — never use namespace/wildcard imports (`import { useState }` not `import * as React`)
 - **JSX**: Always use curly braces for string props (`{'value'}` not `"value"`); sort props alphabetically (shorthand first)
@@ -77,14 +74,14 @@ e2e/              # Playwright E2E tests
 
 ## Conventions
 
-- **Path aliases**: `@components/*`, `@contexts/*`, `@hooks/*`, `@lib/*`, `@pages/*`, `@firebase-config/*`, `@app-types/*`, `@constants/*`, `@data/*`, `@i18n`, `@styles/*`
+- **Path aliases**: `@components/*`, `@contexts/*`, `@hooks/*`, `@lib/*`, `@pages/*`, `@app-types/*`, `@constants/*`, `@data/*`, `@i18n`, `@styles/*`
 - **Naming**: PascalCase components/files, camelCase functions, `I` prefix for data interfaces (`IRow`, `ITrainerConnection`), SCREAMING_SNAKE for constants
 - **i18n**: All user-facing strings via `useTranslation()` with dot.notation keys — never hardcode text
 - **Forms**: react-hook-form + zod schemas — define schema above the form component, use `zodResolver`
 - **UI components**: Use shadcn/ui from `@components/ui/`; style with Tailwind + `cn()` utility
 - **Icons**: lucide-react; activity icons via `ICON_MAP` / `ActivityIcon` component
-- **Firebase DB helpers**: `get*Ref()` for paths, `save*` / `load*` / `subscribe*` for operations — split into domain modules under `firebase/` (e.g. `calendar.ts`, `trainer.ts`, `settings.ts`) and re-exported via `firebase/database.ts` barrel
-- **API auth**: Bearer token → `verifyAuthToken()` in serverless functions
+- **Data helpers**: `save*` / `load*` / `subscribe*` in domain modules under `src/lib/api/` (e.g. `calendar.ts`, `settings.ts`), re-exported via the `@lib/api` barrel; server side SQL lives in `server/repository.ts`
+- **API**: local only, no auth (binds to `127.0.0.1`)
 - **Date handling**: Convert to `YYYY-MM-DD` in local timezone to avoid UTC shifts
 - **Special characters**: For dashes, bullets, and arrows in JSX/string literals, do not use raw Unicode glyphs — use constants from `@constants/display` and lucide icons instead:
   - `EM_DASH` — empty-value placeholders (table cells, inputs)
@@ -99,9 +96,6 @@ e2e/              # Playwright E2E tests
 
 - **Validation order**: Always run `npm run typecheck` and `npm run lint` before running tests. Fix any errors before proceeding to test execution
 - **Unit tests**: Colocated with source files (`*.test.ts`/`*.test.tsx`). Vitest + React Testing Library + jsdom
-- **Database rules tests**: `tests/database-rules.test.ts` — runs against Firebase Emulator via REST API. Auto-skips when emulators are not running
-- **E2E tests**: `e2e/*.spec.ts` — Playwright + Firebase Emulators. Uses `e2e/auth.ts` fixture for programmatic login via `loginAsUser()`. Seed data via `e2e/fixtures/seed.ts`
 - **Test files import explicitly**: `import { describe, expect, it } from 'vitest'` (vitest globals are enabled but explicit imports preferred)
-- **Mock pattern**: Use `vi.mock()` at the top of the file; mock Firebase modules as `@firebase-config/*`
+- **Mock pattern**: Use `vi.mock()` at the top of the file; mock the data layer as `@lib/api`
 - **No test-only exports**: Don't export functions solely for testing. Test through the public API
-- **Emulator config**: `.env.test` configures `VITE_USE_EMULATORS=true` with `demo-preworkout` project. Vite runs with `--mode test` for E2E

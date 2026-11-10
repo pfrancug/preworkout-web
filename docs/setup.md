@@ -1,10 +1,11 @@
 # Development Environment Setup
 
+The app runs **only on this machine**: Vite frontend + a local Node API server (`server/`) with a SQLite file on disk. No Firebase, no Vercel, no login.
+
 ## Prerequisites
 
 - **Node.js** (v24+)
 - **npm** (comes with Node.js)
-- **Java JDK 11+** (required for Firebase Emulator Suite)
 
 ## Initial Setup
 
@@ -12,74 +13,53 @@
 npm install
 ```
 
-This installs all dependencies **and** sets up Husky git hooks (via the `prepare` script).
-
-## External Tools (one-time install)
-
-These tools require separate installation beyond `npm install`:
-
-| Tool                | Install Command                   | Purpose                            |
-| ------------------- | --------------------------------- | ---------------------------------- |
-| Playwright browsers | `npx playwright install chromium` | E2E testing (downloads Chromium)   |
-| Firebase CLI        | `npm install -g firebase-tools`   | Emulators, deploy, admin scripts   |
-| Vercel CLI          | Included in devDependencies       | API dev server (`npm run dev:api`) |
-
-## Firebase Service Account
-
-Required for admin scripts and local API development:
-
-1. Go to Firebase Console → Project Settings → Service Accounts
-2. Generate a new private key
-3. Save as `secrets/google-credentials.json` (git-ignored)
-
-Alternatively, set the `FIREBASE_SERVICE_ACCOUNT` environment variable with the JSON content.
+This installs all dependencies (including the native `better-sqlite3` binary) **and** sets up Husky git hooks (via the `prepare` script).
 
 ## Environment Variables
 
-Create a `.env` file in the project root (or `.env.local`):
+Copy `.env.example` to `.env` in the project root (git-ignored; `.env.local` also works):
 
 ```env
-VITE_FIREBASE_API_KEY=
-VITE_FIREBASE_AUTH_DOMAIN=
-VITE_FIREBASE_DATABASE_URL=
-VITE_FIREBASE_PROJECT_ID=
-VITE_FIREBASE_STORAGE_BUCKET=
-VITE_FIREBASE_MESSAGING_SENDER_ID=
-VITE_FIREBASE_APP_ID=
-VITE_FIREBASE_MEASUREMENT_ID=
+XAI_API_KEY=            # xAI Grok key for the AI chat
+# SQLITE_PATH=./data/preworkout.sqlite   # optional
+# API_PORT=3001                          # optional
 ```
+
+## Running
+
+```bash
+npm run dev:all
+```
+
+Starts both processes:
+
+| Process    | Script               | URL                         |
+| ---------- | -------------------- | --------------------------- |
+| Frontend   | `npm run dev`        | `http://localhost:5173`     |
+| API server | `npm run dev:server` | `http://127.0.0.1:3001/api` |
+
+Vite proxies `/api` to the API server (`API_PORT`, default `3001`). The server binds to `127.0.0.1` only and has no authentication.
+
+## Database
+
+- File: `SQLITE_PATH`, default `data/preworkout.sqlite` (the `data/` directory is git-ignored and created on first start).
+- Schema: SQL migrations in `db/migrations/`, applied automatically on server start (tracked in the `schema_migrations` table).
+- Backup: stop the server and copy the `.sqlite` file (plus `-wal` / `-shm` if present).
+- The owner is the fixed row `people.id = 'owner'`; all owner data is keyed by it.
 
 ## NPM Scripts
 
-| Script                  | Command                             | Description                     |
-| ----------------------- | ----------------------------------- | ------------------------------- |
-| `npm run dev`           | `vite`                              | Frontend dev server (`:5173`)   |
-| `npm run dev:api`       | `vercel dev --listen 3001`          | API dev server (`:3001`)        |
-| `npm run build`         | `tsc -b && vite build`              | Production build                |
-| `npm run typecheck`     | `tsc --noEmit -p tsconfig.app.json` | Type checking (no emit)         |
-| `npm run lint`          | `eslint . --fix`                    | Lint and auto-fix               |
-| `npm run format`        | `prettier --write .`                | Format all files                |
-| `npm run test`          | `vitest run`                        | Run unit tests once             |
-| `npm run test:watch`    | `vitest`                            | Run tests in watch mode         |
-| `npm run test:coverage` | `vitest run --coverage`             | Run tests with coverage         |
-| `npm run test:e2e`      | `npx playwright test`               | Run E2E tests (needs emulators) |
-| `npm run test:e2e:ui`   | `npx playwright test --ui`          | E2E tests with interactive UI   |
-| `npm run preview`       | `vite preview`                      | Preview production build        |
-
-## Firebase Emulators
-
-```bash
-firebase emulators:start --project demo-preworkout
-```
-
-Starts local emulators for testing (no live Firebase needed):
-
-| Service           | Port    |
-| ----------------- | ------- |
-| Auth              | `:9099` |
-| Realtime Database | `:9000` |
-| Emulator UI       | `:4000` |
-
-E2E tests (`npm run test:e2e`) require emulators to be running. Database rules tests (`npm test`) auto-skip when emulators are not available.
-
-The `.env.test` file configures the app to connect to emulators (`VITE_USE_EMULATORS=true`, project `demo-preworkout`). Playwright's web server starts Vite with `--mode test` to load this config automatically.
+| Script                  | Command                            | Description                        |
+| ----------------------- | ---------------------------------- | ---------------------------------- |
+| `npm run dev`           | `vite`                             | Frontend dev server (`:5173`)      |
+| `npm run dev:server`    | `tsx watch server/index.ts`        | API + SQLite server (`:3001`)      |
+| `npm run dev:all`       | `concurrently … dev dev:server`    | Both in parallel                   |
+| `npm run start:server`  | `tsx server/index.ts`              | API server without watch           |
+| `npm run build`         | `tsc -b && vite build`             | Production frontend build          |
+| `npm run preview`       | `vite preview`                     | Preview build (proxies `/api` too) |
+| `npm run typecheck`     | `tsc --noEmit` (app, node, server) | Type checking (no emit)            |
+| `npm run lint`          | `eslint . --fix`                   | Lint and auto-fix                  |
+| `npm run format`        | `prettier --write .`               | Format all files                   |
+| `npm run test`          | `vitest run`                       | Unit tests (not maintained)        |
+| `npm run test:watch`    | `vitest`                           | Tests in watch mode                |
+| `npm run test:coverage` | `vitest run --coverage`            | Tests with coverage                |

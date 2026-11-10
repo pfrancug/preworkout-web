@@ -10,12 +10,10 @@ A fitness & nutrition tracking app with AI-powered insights and personal trainer
 
 ![React](https://img.shields.io/badge/React_19-61DAFB?style=flat&logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript_5-3178C6?style=flat&logo=typescript&logoColor=white)
-![Firebase](https://img.shields.io/badge/Firebase-DD2C00?style=flat&logo=firebase&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind_CSS_4-06B6D4?style=flat&logo=tailwindcss&logoColor=white)
-![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat&logo=vercel&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat&logo=sqlite&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite_7-646CFF?style=flat&logo=vite&logoColor=white)
 ![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=flat&logo=vitest&logoColor=white)
-![Playwright](https://img.shields.io/badge/Playwright-2EAD33?style=flat&logo=playwright&logoColor=white)
 
 </div>
 
@@ -72,12 +70,11 @@ For a code-oriented map of pages, data model, APIs, roles, AI limits, sharing, a
 | Frontend      | React 19, TypeScript 5, Vite 7, Tailwind CSS 4                       |
 | UI            | Radix UI, shadcn/ui (New York), Lucide icons, Recharts, FullCalendar |
 | State & Forms | React Context, react-hook-form, Zod                                  |
-| Backend       | Vercel Serverless Functions, Firebase Admin SDK                      |
-| Database      | Firebase Realtime Database                                           |
-| Auth          | Firebase Auth (Google Sign-In)                                       |
-| AI            | xAI Grok (via Vercel AI SDK)                                         |
+| Backend       | Local Node server (Hono, tsx), runs on this machine only             |
+| Database      | SQLite file on disk (better-sqlite3), SQL migrations in `db/`        |
+| AI            | xAI Grok (via AI SDK)                                                |
 | i18n          | i18next (English, Polish)                                            |
-| Testing       | Vitest, React Testing Library, Playwright                            |
+| Testing       | Vitest, React Testing Library                                        |
 | Code Quality  | ESLint, Prettier, Husky, lint-staged                                 |
 
 ---

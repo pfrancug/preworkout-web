@@ -78,7 +78,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 - [x] Usunąć `src/firebase/trainer.ts`, `training-sessions.ts` (+ testy); wyczyścić barrel `database.ts`.
 - [x] Usunąć typy trainer z `src/types/types.ts` oraz eventy `trainingSession` w kalendarzu (`FCEventType`, `calendarEventHelpers`, `FullCalendarView`, `DayView`, …).
 - [x] Usunąć cleanup connectionów z `user-management.ts`.
-- [ ] Po backupie: kolekcje `trainerConnections`, `trainerInvites`, `trainingSessions` i pola `trainerId` / `trainerConnectionId` / `sharingPreferences` nie wracają do SQLite (chyba że właściciel świadomie wybierze fragment z dumpa — domyślnie nie).
+- [x] Po backupie: kolekcje `trainerConnections`, `trainerInvites`, `trainingSessions` i pola `trainerId` / `trainerConnectionId` / `sharingPreferences` nie wracają do SQLite (chyba że właściciel świadomie wybierze fragment z dumpa — domyślnie nie). _(Schemat SQLite `db/migrations/001_init.sql` nie ma tabel/kolumn trainer\*.)_
 
 ### 2.3 Role / API / skrypty / e2e / i18n
 
@@ -114,16 +114,16 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 **Co → co:** RTDB + Auth + Admin SDK + reguły + emulatory + sekrety → zero.
 
-- [ ] Po udanym eksporcie (1.1) i ewentualnym purge (1.2): zastąpić `@firebase-config/*` warstwą SQLite / lokalnym API, potem usunąć cały `src/firebase/`.
-- [ ] Usunąć pliki: `database.rules.json`, `firebase.json`, `.firebaserc`.
-- [ ] Usunąć skrypty npm: `firebase:deploy:rules`, `firebase:emulators`; plik `.env.test` (emulatory); flagę `VITE_USE_EMULATORS`.
-- [ ] Usunąć `tests/database-rules.test.ts` i e2e oparte o emulatory.
-- [ ] Usunąć deps: `firebase`, `firebase-admin`, `jose` (było tylko pod JWT Firebase).
-- [ ] Usunąć env: wszystkie `VITE_FIREBASE_*`, `FIREBASE_SERVICE_ACCOUNT` z `.env.example` / lokalnych `.env*`; zaktualizować `docs/setup.md`.
-- [ ] Usunąć instrukcje: `.github/instructions/firebase.instructions.md`, fragmenty firebase w `migrations.instructions.md` / Copilot.
-- [ ] Usunąć stare migracje RTDB: `migrations/001-*.ts` … `006-*.ts` (nie mylić z nowymi migracjami SQL).
-- [ ] Po eksporcie/purge: usunąć lokalnie `secrets/google-credentials.json` / service account (katalog `secrets/` już w gitignore) — nie trzymać zbędnie.
-- [ ] Usunąć skrypty Admin one-off po użyciu: `export-owner-data`, `purge-other-users`, `set-admin`, `set-trainer` (albo przenieść poza repo).
+- [x] Po udanym eksporcie (1.1) i ewentualnym purge (1.2): zastąpić `@firebase-config/*` warstwą SQLite / lokalnym API, potem usunąć cały `src/firebase/`. _(Klient `@lib/api` → lokalny serwer `server/`.)_
+- [x] Usunąć pliki: `database.rules.json`, `firebase.json`, `.firebaserc`.
+- [x] Usunąć skrypty npm: `firebase:deploy:rules`, `firebase:emulators`; plik `.env.test` (emulatory); flagę `VITE_USE_EMULATORS`.
+- [x] Usunąć `tests/database-rules.test.ts` i e2e oparte o emulatory. _(Razem z `e2e/` i `playwright.config.ts`; usunięte też `@playwright/test`, `test:e2e*`, `dev:test`.)_
+- [x] Usunąć deps: `firebase`, `firebase-admin`, `jose` (było tylko pod JWT Firebase).
+- [ ] Usunąć env: wszystkie `VITE_FIREBASE_*`, `FIREBASE_SERVICE_ACCOUNT` z `.env.example` / lokalnych `.env*`; zaktualizować `docs/setup.md`. _(Zrobione w `.env.example` i `docs/setup.md`. Zostaje lokalny `.env` właściciela — usuwa właściciel.)_
+- [x] Usunąć instrukcje: `.github/instructions/firebase.instructions.md`, fragmenty firebase w `migrations.instructions.md` / Copilot. _(`migrations.instructions.md` i `api.instructions.md` przepisane pod SQL / `server/`.)_
+- [x] Usunąć stare migracje RTDB: `migrations/001-*.ts` … `006-*.ts` (nie mylić z nowymi migracjami SQL).
+- [ ] Po eksporcie/purge: usunąć lokalnie `secrets/google-credentials.json` / service account (katalog `secrets/` już w gitignore) — nie trzymać zbędnie. _(Do zrobienia ręcznie przez właściciela — repo już go nie używa.)_
+- [x] Usunąć skrypty Admin one-off po użyciu: `export-owner-data`, `purge-other-users`, `set-admin`, `set-trainer` (albo przenieść poza repo).
 
 ---
 
@@ -133,15 +133,15 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 **Co → co:** `vercel.json` + serverless `api/` pod Vercel → lokalny serwer HTTP + plik SQLite.
 
-- [ ] Usunąć `vercel.json`; upewnić się, że `.vercel/` zostaje w `.gitignore` i nie jest używane.
-- [ ] Usunąć `@vercel/node` i skrypt `dev:api` oparty o `vercel dev`.
-- [ ] Przepisanie `api/`:
+- [x] Usunąć `vercel.json`; upewnić się, że `.vercel/` zostaje w `.gitignore` i nie jest używane.
+- [x] Usunąć `@vercel/node` i skrypt `dev:api` oparty o `vercel dev`.
+- [x] Przepisanie `api/`: _(`server/` — Hono + `@hono/node-server`, uruchamiany przez `tsx`.)_
   - mały lokalny serwer Node (np. `server/` albo `scripts/dev-server.ts` / Express / native `node:http`) serwujący m.in. `POST /api/ai/grok` (logika ze `api/ai/grok.ts` + `tools.ts`, bez Edge `runtime` / bez auth);
   - ten sam proces (lub towarzyszący) obsługuje CRUD SQLite dla frontendu (REST lub RPC) — decyzja implementacyjna, byle lokalnie na dysku.
-- [ ] npm scripts: np. `dev` (Vite), `dev:server` (API+SQLite), ewentualnie `dev:all` (równolegle); bez `vercel`.
-- [ ] Env **lokalny** `.env` (gitignore): zostaje co najmniej `XAI_API_KEY`; ścieżka do DB opcjonalnie `SQLITE_PATH=./data/preworkout.sqlite` (katalog `data/` w gitignore). Brak Firebase/Vercel secrets.
-- [ ] Zaktualizować `.env.example` pod ten zestaw.
-- [ ] Usunąć wzmianki Vercel z `docs/setup.md`, badge/tech stack w readme (przy porządkach docs).
+- [x] npm scripts: np. `dev` (Vite), `dev:server` (API+SQLite), ewentualnie `dev:all` (równolegle); bez `vercel`. _(+ `start:server`.)_
+- [ ] Env **lokalny** `.env` (gitignore): zostaje co najmniej `XAI_API_KEY`; ścieżka do DB opcjonalnie `SQLITE_PATH=./data/preworkout.sqlite` (katalog `data/` w gitignore). Brak Firebase/Vercel secrets. _(Kod czyta tylko `XAI_API_KEY`, opcjonalnie `SQLITE_PATH` / `API_PORT`; linie Firebase w lokalnym `.env` usuwa właściciel.)_
+- [x] Zaktualizować `.env.example` pod ten zestaw.
+- [x] Usunąć wzmianki Vercel z `docs/setup.md`, badge/tech stack w readme (przy porządkach docs). _(`docs/FEATURES.md` — przy porządkach w sekcji 12.)_
 
 ---
 
@@ -151,22 +151,22 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ### 6.1 Model
 
-- [ ] **Profil właściciela** — settings/preferences Piotra (z dumpa, świadomy import).
-- [ ] **People / clients** — osoby tworzone przez właściciela w DB (bez kont): profil + diary + calendar + categories (+ notatki).
-- [ ] **AI chat history** — tabela SQLite (np. `chat_messages`: id, role, parts/json, attached_dataset, created_at, sort_index) zasilana z dumpa `users/{uid}/messages` jeśli właściciel wybierze import; runtime zapisuje tu nową historię.
-- [ ] **Bez** tabel pod: `userDirectory`, `limits`, `messageSends`, konta Auth, trainer\* (chyba że właściciel później świadomie zaimportuje fragment dumpa — domyślny schemat ich nie ma).
+- [ ] **Profil właściciela** — settings/preferences Piotra (z dumpa, świadomy import). _(Schemat gotowy: `people` (wiersz `owner`) + `app_preferences`; import z dumpa = skrypt z 6.2.)_
+- [x] **People / clients** — osoby tworzone przez właściciela w DB (bez kont): profil + diary + calendar + categories (+ notatki). _(Schemat: `people` + `person_id` we wszystkich danych per osoba; UI w sekcji 7.)_
+- [x] **AI chat history** — tabela SQLite (np. `chat_messages`: id, role, parts/json, attached_dataset, created_at, sort_index) zasilana z dumpa `users/{uid}/messages` jeśli właściciel wybierze import; runtime zapisuje tu nową historię. (Zrobione: tabela `chat_messages`; import z dumpa = skrypt z 6.2.)
+- [x] **Bez** tabel pod: `userDirectory`, `limits`, `messageSends`, konta Auth, trainer\* (chyba że właściciel później świadomie zaimportuje fragment dumpa — domyślny schemat ich nie ma).
 
 ### 6.2 Implementacja
 
-- [ ] Runtime SQLite na Node lokalnie (np. `better-sqlite3`) — plik na dysku; **nie** sql.js-w-browser jako jedyne źródło prawdy, **nie** hosted Turso (decyzja: local disk).
-- [ ] Schemat + migracje SQL (nowy katalog, np. `db/migrations/`).
+- [x] Runtime SQLite na Node lokalnie (np. `better-sqlite3`) — plik na dysku; **nie** sql.js-w-browser jako jedyne źródło prawdy, **nie** hosted Turso (decyzja: local disk).
+- [x] Schemat + migracje SQL (nowy katalog, np. `db/migrations/`). _(`db/migrations/*.sql`, stosowane przy starcie serwera, tabela `schema_migrations`.)_
 - [ ] Opcjonalny skrypt importu: czyta `private-export/…` i **selektywnie** (właściciel wybiera) ładuje do SQLite — nie auto-import wszystkiego.
-- [ ] Warstwa dostępu zamiast `diary.ts` / `calendar.ts` / `settings.ts` / `activity-categories.ts` / `messages.ts`.
-- [ ] Przepisanie `DataContext` / `SettingsProvider`: request/response lub lokalne subskrypcje — **bez** `onValue` RTDB.
+- [x] Warstwa dostępu zamiast `diary.ts` / `calendar.ts` / `settings.ts` / `activity-categories.ts` / `messages.ts`. _(`src/lib/api/*` + `server/repository.ts`.)_
+- [x] Przepisanie `DataContext` / `SettingsProvider`: request/response lub lokalne subskrypcje — **bez** `onValue` RTDB. _(Request/response; `subscribe*` w `@lib/api` robią refetch po każdej mutacji.)_
 
 ### 6.3 Lokalizacja pliku DB
 
-- [ ] Domyślnie np. `data/preworkout.sqlite` (gitignore); dokumentacja w `docs/setup.md`.
+- [x] Domyślnie np. `data/preworkout.sqlite` (gitignore); dokumentacja w `docs/setup.md`.
 
 ---
 
@@ -190,10 +190,10 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 **Co → co:** limity dzienne / mode admina / `messageSends` → brak; historia w SQLite.
 
 - [x] Usunąć `api/lib/check-message-limit.ts` (+ test) i wywołanie z grok handlera. _(Zrobione przy sekcji 3 — limit wymagał tokenu Firebase.)_
-- [ ] Usunąć client limit UI (`loadChatLimitStatus`, remaining/disabled w `Chat` / `ChatPage`).
-- [ ] Nie przenosić `limits` / `messageSends` do SQLite; usunąć analytics oparte o nie (`getUserUsageStats`, `AdminAnalyticsCard`).
-- [ ] Zostawić streaming Grok + `api/ai/tools.ts`; persistence → tabela `chat_messages` (sekcja 6.1).
-- [ ] Env: `XAI_API_KEY` w lokalnym `.env` (w kodzie jest tylko Grok, nie Gemini).
+- [x] Usunąć client limit UI (`loadChatLimitStatus`, remaining/disabled w `Chat` / `ChatPage`). _(Zrobione przy sekcjach 4–6 — źródło limitów zniknęło razem z Firebase.)_
+- [x] Nie przenosić `limits` / `messageSends` do SQLite; usunąć analytics oparte o nie (`getUserUsageStats`, `AdminAnalyticsCard`). _(`/admin` to na razie placeholder do sekcji 7.)_
+- [x] Zostawić streaming Grok + `api/ai/tools.ts`; persistence → tabela `chat_messages` (sekcja 6.1). _(Teraz `server/routes/grok.ts` + `server/tools.ts`.)_
+- [x] Env: `XAI_API_KEY` w lokalnym `.env` (w kodzie jest tylko Grok, nie Gemini).
 
 ---
 

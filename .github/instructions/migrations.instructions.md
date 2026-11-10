@@ -1,84 +1,23 @@
 ---
-applyTo: 'migrations/**'
-description: 'Use when creating or modifying Firebase database migration scripts. Covers naming, structure, credentials, and JSDoc pattern.'
+applyTo: 'db/migrations/**'
+description: 'Use when creating or modifying SQLite schema migrations. Covers naming, structure, and how they are applied.'
 ---
 
-# Migration Scripts
+# SQLite Migrations
 
 ## Naming
 
-Files are numbered sequentially: `NNN-short-description.ts` (e.g. `006-remove-trainer-calendar.ts`). Check the highest existing number before creating a new one.
+Files are numbered sequentially: `NNN_short_description.sql` (e.g. `001_init.sql`). Check the highest existing number before creating a new one. Never edit a migration that was already applied to the owner's database — add a new one.
 
-## JSDoc Header
+## How they run
 
-Every migration must start with this pattern:
-
-```ts
-/**
- * Migration: One-line description of what this migration does.
- *
- * 1. Step one
- * 2. Step two
- *
- * Usage:
- *   npx tsx migrations/NNN-name.ts [--dry-run]
- *
- * Prerequisites:
- *   - secrets/google-credentials.json (service account key)
- *   - .env with VITE_FIREBASE_DATABASE_URL
- */
-```
-
-## Firebase Init Pattern
-
-Use `firebase-admin` with credentials read from `secrets/google-credentials.json` and database URL parsed from `.env`. Do **not** use `dotenv` — read the file directly with `fs`.
-
-```ts
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
-
-import { cert, type ServiceAccount } from 'firebase-admin/app';
-import { initializeApp } from 'firebase-admin/app';
-import { getDatabase } from 'firebase-admin/database';
-
-const projectRoot = resolve(import.meta.dirname, '..');
-const credentialsPath = resolve(
-  projectRoot,
-  'secrets',
-  'google-credentials.json',
-);
-const envPath = resolve(projectRoot, '.env');
-
-const envFile = readFileSync(envPath, 'utf-8');
-const dbUrlMatch = envFile.match(/VITE_FIREBASE_DATABASE_URL=(.+)/);
-const databaseURL = dbUrlMatch?.[1]?.trim().replace(/^['"]|['"]$/g, '');
-
-const serviceAccount = JSON.parse(
-  readFileSync(credentialsPath, 'utf-8'),
-) as ServiceAccount;
-
-const app = initializeApp({
-  credential: cert(serviceAccount),
-  databaseURL,
-});
-const db = getDatabase(app);
-```
-
-## Dry Run Support
-
-Support `--dry-run` flag via `process.argv.includes('--dry-run')`. When active, log what would change but write nothing.
-
-## Execution
-
-```bash
-npx tsx migrations/NNN-name.ts           # execute
-npx tsx migrations/NNN-name.ts --dry-run # preview changes
-```
+`server/db.ts` applies every pending `db/migrations/*.sql` file in name order on server start, each inside a transaction, and records it in the `schema_migrations` table. There is no down-migration.
 
 ## Rules
 
-- **One migration per file** — each migration is a standalone script
-- **Idempotent when possible** — safe to run multiple times (skip already-migrated data)
-- **Log progress** — print per-user actions and a summary at the end
-- **Arrow functions** — use arrow function style consistent with the rest of the codebase
-- **No dotenv** — read `.env` directly with `fs`; dotenv is not a project dependency
+- **Plain SQL only** — one file per migration, no JS/TS migration scripts
+- **Per-person data** carries `person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE`; the owner is the fixed row `people.id = 'owner'`
+- **Dates** as `TEXT` `YYYY-MM-DD`; timestamps as ISO `TEXT` (`strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`)
+- **Booleans** as `INTEGER` with `CHECK (col IN (0, 1))`
+- **JSON** blobs as `TEXT` (e.g. `chat_messages.parts`)
+- After a schema change, update `server/repository.ts`, `shared/types.ts` and the `@lib/api` client together
