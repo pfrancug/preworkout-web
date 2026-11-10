@@ -10,6 +10,7 @@
     "dev:all": "concurrently -k -n web,api -c cyan,magenta \"npm:dev\" \"npm:dev:server\"",
     "dev:server": "tsx watch server/index.ts",
     "format": "prettier --write .",
+    "import:owner": "tsx scripts/import-owner-export.ts",
     "lint": "eslint . --fix",
     "prepare": "husky",
     "preview": "vite preview",
