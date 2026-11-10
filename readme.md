@@ -27,11 +27,13 @@ PreWorkout helps you stay on top of your nutrition and fitness goals. Track your
 
 > Available in **English** and **Polish** &middot; Works on desktop and mobile (PWA)
 
+**Planned rewrite:** local-only single-user tool (SQLite on disk, no auth, no Firebase/Vercel/Capacitor). See [todo.md](todo.md) and the target-direction note in [docs/FEATURES.md](docs/FEATURES.md).
+
 ---
 
 ## Features
 
-For a code-oriented map of pages, data model, APIs, roles, AI limits, sharing, and tests, see [docs/FEATURES.md](docs/FEATURES.md). Setup: [docs/setup.md](docs/setup.md).
+For a code-oriented map of pages, data model, APIs, roles, AI limits, sharing, and tests (current app + planned target), see [docs/FEATURES.md](docs/FEATURES.md). Setup: [docs/setup.md](docs/setup.md).
 
 |     | Feature                | Description                                                                                 |
 | --- | ---------------------- | ------------------------------------------------------------------------------------------- |

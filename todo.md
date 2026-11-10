@@ -1,8 +1,10 @@
 # TODO — przepisanie na single-user / local-first (SQLite)
 
-Plan na podstawie kodu, `docs/FEATURES.md`, `readme.md`, `docs/setup.md` oraz listy właściciela (Piotr, `piotr.francug@gmail.com`).
+Plan na podstawie kodu, `docs/FEATURES.md`, `readme.md`, `docs/setup.md` oraz listy właściciela (Piotr, `piotr.francug@gmail.com`), z decyzjami z przeglądu planu.
 
-**Zasada:** najpierw backup / eksport, potem usuwanie funkcji multi-user i Firebase, na końcu migracja do lokalnego SQLite i dopasowanie admina / „osób” (klientów).
+**Docelowy kształt:** aplikacja **tylko na lokalnym komputerze** (Vite + lokalny serwer API + SQLite na dysku). **Bez** auth/logowania, **bez** Vercel, **bez** Firebase, **bez** Capacitor/mobile. Właściciel = profil zarządzający; „osoby/klienci” tworzone ręcznie w DB. AI chat tylko dla właściciela, historia w SQLite, bez limitów.
+
+**Zasada kolejności:** (1) pełny eksport Piotra → gitignored folder, (2) dopiero potem skrypt usuwania innych użytkowników, (3) usuwanie funkcji / Firebase / Vercel / auth, (4) SQLite + lokalne API, (5) admin = people, AI bez quota.
 
 Ta gałąź (`cursor/feat-single-user-sqlite-bb66`) zawiera tylko dokumentację i ten plik — **bez** zmian w kodzie aplikacji i **bez** uruchamiania skryptów na żywej bazie.
 
@@ -17,244 +19,248 @@ Ta gałąź (`cursor/feat-single-user-sqlite-bb66`) zawiera tylko dokumentację 
 
 ### 0.2 Ignorowanie lokalnego eksportu
 
-- [ ] Dodać do `.gitignore` katalog/plik eksportu, np. `private-export/` albo `data-export/` (obecnie gitignore ma już `secrets/`, ale nie ma ścieżki na dump użytkownika).
+- [ ] Dodać do `.gitignore` katalog eksportu, np. `private-export/` (obecnie jest `secrets/`, ale nie ma ścieżki na dump właściciela).
 
 ---
 
-## 1. Backup i skrypty na Firebase (przed zmianami w aplikacji)
+## 1. Backup Firebase — najpierw eksport, potem purge
 
-> **Uwaga:** skrypty poniżej dopiero zaplanować / napisać; **nie uruchamiać** na produkcji w tym PR. Wymagają `FIREBASE_SERVICE_ACCOUNT` / `secrets/google-credentials.json` (jak w `docs/setup.md`).
+> Skrypty dopiero napisać; **nie uruchamiać** na produkcji w tym PR. Wymagają service account (`FIREBASE_SERVICE_ACCOUNT` / `secrets/google-credentials.json`) — tylko na czas eksportu/purge, potem do usunięcia (sekcja 4).
 
-### 1.1 Eksport danych Piotra
+### 1.1 Pełny eksport danych Piotra (**przed** usuwaniem użytkowników)
 
-**Co → co:** dane RTDB użytkownika `piotr.francug@gmail.com` → lokalny JSON/katalog (gitignored).
+**Co → co:** wszystko należące do `piotr.francug@gmail.com` w Firebase Auth + RTDB → lokalny raw dump (gitignored). Właściciel później sam wybierze, co zaimportować do SQLite.
 
-- [ ] Skrypt (np. `scripts/export-owner-data.ts`) z Firebase Admin:
-  - znaleźć UID po emailu w Auth (`admin.auth().getUserByEmail`);
-  - zrzucić poddrzewo `users/{uid}` (settings, preferences, sharingPreferences, data, calendarEntries, calendarNotes, activityCategories, messages, limits, trainerId, trainerConnectionId);
-  - dodać `userDirectory/{uid}` (w tym opcjonalnie `messageSends` jeśli potrzebne do analizy);
-  - jeśli Piotr jest trenerem / ma połączenia: `trainerConnections` (query po `trainerId` / `traineeId`), powiązane `trainerInvites`, `trainingSessions/{connectionId}` — pełny backup przed usunięciem funkcji trenera.
-- [ ] Zapisać do np. `private-export/piotr-francug-YYYY-MM-DD/` (gitignore).
-- [ ] Wzorować się na kształcie `IAllUserData` / `loadAllUserData` w `src/firebase/user-management.ts` i `src/firebase/types.ts`, ale **nie** ograniczać się tylko do tego, jeśli backup ma obejmować też top-level trainer\*.
+- [ ] Skrypt (np. `scripts/export-owner-data.ts`) na Firebase Admin SDK:
+  - UID po emailu (`getUserByEmail('piotr.francug@gmail.com')`);
+  - **pełny** dump wszystkiego powiązanego z tym UID, m.in.:
+    - całe `users/{uid}` (settings, preferences, sharingPreferences, data, calendarEntries, calendarNotes, activityCategories, **messages** / historia AI, limits, trainerId, trainerConnectionId, …);
+    - `userDirectory/{uid}` (w tym `messageSends`, `isTrainer`, PII);
+    - wszystkie `trainerConnections` gdzie UID jest `trainerId` lub `traineeId`;
+    - powiązane `trainerInvites`;
+    - wszystkie `trainingSessions/{connectionId}` dla tych connectionów;
+    - rekord Auth (metadane konta, claims) — do pliku obok dumpa RTDB;
+  - nie polegać na `loadAllUserData` z UI (`user-management.ts`) — ten helper **nie** obejmuje trainer\*/sessions; eksport ma być surowym, kompletnym zrzutem Admin SDK.
+- [ ] Zapis do np. `private-export/piotr-francug-YYYY-MM-DD/` (gitignore), najlepiej kilka plików JSON (users, directory, connections, sessions, auth-meta) + krótki `manifest.json` (uid, email, timestamp).
+- [ ] Weryfikacja dumpa (niepusty, da się odczytać) **zanim** odpali się 1.2.
 
-Pliki odniesienia: `src/firebase/user-management.ts`, `src/firebase/user-directory.ts`, `src/firebase/trainer.ts`, `src/firebase/training-sessions.ts`, `database.rules.json`.
+Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scripts/set-admin.ts`.
 
-### 1.2 Skrypt usuwania wszystkich użytkowników oprócz Piotra
+### 1.2 Skrypt usuwania wszystkich użytkowników oprócz Piotra (**dopiero po 1.1**)
 
-**Co → co:** multi-tenant Firebase Auth + RTDB → tylko konto `piotr.francug@gmail.com`.
+**Co → co:** multi-tenant Auth + RTDB → tylko konto `piotr.francug@gmail.com`.
 
-- [ ] Skrypt (np. `scripts/purge-other-users.ts`):
-  - listować użytkowników Auth;
-  - dla każdego UID ≠ Piotra: usunąć Auth user + wyczyścić RTDB (`users/{uid}`, `userDirectory/{uid}`, powiązania w `trainerConnections` / `trainerInvites` / `trainingSessions`);
-  - dla Piotra: **nie** ruszać Auth; opcjonalnie tylko odciąć martwe connectiony do usuniętych UID.
-- [ ] Dry-run / potwierdzenie przed delete; log listy UID/email.
-- [ ] Nie mylić z istniejącym `deleteAllUserData` (`user-management.ts`) — to anonimizuje pojedyncze konto z klienta, nie czyści całej bazy.
-
-Pliki odniesienia: `scripts/set-admin.ts`, `scripts/set-trainer.ts` (wzorzec Admin SDK), `src/firebase/user-management.ts`.
+- [ ] Skrypt (np. `scripts/purge-other-users.ts`) — **hard dependency:** udany eksport z 1.1.
+- [ ] Listować Auth; dla UID ≠ Piotra: usunąć Auth + wyczyścić RTDB (`users/{uid}`, `userDirectory/{uid}`, connectiony / invites / sessions wskazujące na usuwanych).
+- [ ] Dla Piotra: nie usuwać Auth; opcjonalnie odciąć martwe connectiony do usuniętych UID.
+- [ ] Dry-run + potwierdzenie; log UID/email.
+- [ ] Nie mylić z `deleteAllUserData` (anonimizacja z klienta).
 
 ---
 
 ## 2. Usunięcie trainer ↔ trainee i całej sekcji trenera
 
-**Co → co:** model powiązań trener–podopieczny, sesje, udostępnianie, role `trainer` → brak; aplikacja bez nawigacji i kodu trainer\*.
+**Co → co:** powiązania trener–podopieczny, sesje, sharing, rola `trainer` → brak.
 
 ### 2.1 Routing, UI, nawigacja
 
-- [ ] Usunąć / przekierować trasy w `src/AppRoutes.tsx`: `/trainer/*`, `/invite`, legacy `/settings/trainer`, `/trainer/connect`.
-- [ ] Usunąć strony: `src/pages/trainer/*` (`TrainerConnectPage`, `TrainerConnectedPage`, `TrainerInvitesPage`, `TrainerSessionsPage`, `TrainerSharingPage`, `TraineeViewPage`, `types.ts` + testy).
-- [ ] Usunąć `src/components/TrainerRoute.tsx`, `src/components/TrainingSessions.tsx`.
-- [ ] Wyczyścić `AppSidebar.tsx` (`traineesItems`, `connectionItems`, sekcja connection / `hideConnectionSection`).
-- [ ] Wyczyścić title map w `AuthenticatedLayout.tsx` (klucze `/trainer/...`).
-- [ ] Usunąć preferencję `hideConnectionSection` z `SettingsContext` / `SettingsProvider` / `PreferencesSettingsPage` (+ reguły i testy).
-- [ ] Usunąć `sharingPreferences` z kontekstu ustawień, `settings.ts`, UI sharowania, reguł RTDB.
+- [ ] Usunąć trasy w `src/AppRoutes.tsx`: `/trainer/*`, `/invite`, legacy `/settings/trainer`, `/trainer/connect`.
+- [ ] Usunąć `src/pages/trainer/*` (+ testy).
+- [ ] Usunąć `TrainerRoute.tsx`, `TrainingSessions.tsx`.
+- [ ] Wyczyścić `AppSidebar.tsx` (trainees/connection / `hideConnectionSection`) i title map w `AuthenticatedLayout.tsx`.
+- [ ] Usunąć `hideConnectionSection` z preferences (`SettingsContext`, `PreferencesSettingsPage`, …).
+- [ ] Usunąć `sharingPreferences` (kontekst, `settings.ts`, UI, reguły).
 
-### 2.2 Warstwa danych i typy
+### 2.2 Warstwa danych, typy, kalendarz
 
-- [ ] Usunąć `src/firebase/trainer.ts`, `src/firebase/training-sessions.ts` (+ testy).
-- [ ] Wyczyścić barrel `src/firebase/database.ts`.
-- [ ] Usunąć typy trainer z `src/types/types.ts` (`ITrainerConnection`, `ITrainingSession`, …) oraz użycia w kalendarzu (`FCEventType` / `trainingSession`, `calendarEventHelpers`, `FullCalendarView`, `DayView`, itd.).
-- [ ] Usunąć z `user-management.ts` logikę connection cleanup / trainerId.
-- [ ] Usunąć kolekcje RTDB (po backupie): `trainerConnections`, `trainerInvites`, `trainingSessions`; pola `users/*/trainerId`, `trainerConnectionId`, `sharingPreferences`.
-- [ ] Uprościć `database.rules.json` (całe bloki trainer\* + reguły sharowania dla trenera).
+- [ ] Usunąć `src/firebase/trainer.ts`, `training-sessions.ts` (+ testy); wyczyścić barrel `database.ts`.
+- [ ] Usunąć typy trainer z `src/types/types.ts` oraz eventy `trainingSession` w kalendarzu (`FCEventType`, `calendarEventHelpers`, `FullCalendarView`, `DayView`, …).
+- [ ] Usunąć cleanup connectionów z `user-management.ts`.
+- [ ] Po backupie: kolekcje `trainerConnections`, `trainerInvites`, `trainingSessions` i pola `trainerId` / `trainerConnectionId` / `sharingPreferences` nie wracają do SQLite (chyba że właściciel świadomie wybierze fragment z dumpa — domyślnie nie).
 
-### 2.3 Role / API / skrypty trainer
+### 2.3 Role / API / skrypty / e2e / i18n
 
-- [ ] Usunąć claim `trainer` z `AuthProvider` / `AuthContext` (`isTrainer`).
-- [ ] Usunąć `api/admin/set-trainer.ts` (+ test).
-- [ ] Usunąć `scripts/set-trainer.ts`.
-- [ ] Usunąć z admina przełącznik trenera: `AdminPage`, `AdminUserRow`, `setTrainerFlagInDirectory` / `getTrainerFlagFromDirectory` w `user-directory.ts`.
-- [ ] Usunąć e2e: `e2e/trainer-flows.spec.ts`, `e2e/trainee-flows.spec.ts`, `e2e/sharing-flows.spec.ts` (oraz seed/fixture powiązane).
-- [ ] Wyczyścić i18n (PL/EN): klucze nav/trainer/sessions/sharing w `src/i18n/locales/**`.
+- [ ] Usunąć `isTrainer` / claim `trainer` (`AuthProvider` — i tak znika z auth w sekcji 3).
+- [ ] Usunąć `api/admin/set-trainer.ts` (+ test), `scripts/set-trainer.ts`.
+- [ ] Usunąć przełącznik trenera w adminie (`AdminPage`, `AdminUserRow`, flagi w `user-directory.ts`).
+- [ ] Usunąć e2e: `trainer-flows`, `trainee-flows`, `sharing-flows` (+ seed).
+- [ ] Wyczyścić i18n PL/EN (nav/trainer/sessions/sharing).
 
 ---
 
-## 3. Usunięcie stron: eksport/import, usuwanie konta, privacy, ToS
+## 3. Usunięcie auth / logowania (całkowicie)
 
-**Co → co:** publiczne/self-serve zarządzanie danymi i dokumenty prawne dla multi-user SaaS → brak (właściciel zarządza danymi lokalnie).
+**Decyzja:** lokalna apka single-user — **bez żadnego auth**.
 
-- [ ] Usunąć trasę i stronę `/settings/data` → `DataSettingsPage.tsx`; pozycję z `AppSidebar` / title map.
-- [ ] Usunąć lub pozostawić tylko do skryptów migracyjnych helpery: `importAllUserData`, `loadAllUserData`, `validateImportData` (`src/lib/validate-import*`) — decyzja po migracji SQLite.
-- [ ] Usunąć flow delete account z `auth.ts` (`reauthenticate`, `deleteAccount`) i UI usuwania.
-- [ ] Usunąć `/privacy`, `/terms` — `PrivacyPage`, `TermsPage` (+ testy); linki z `LoginPage` i ewentualnie data settings.
-- [ ] Usunąć i18n `legal.json` (en/pl) oraz klucze `settings.dataAccount.*`.
-- [ ] Usunąć e2e `e2e/account-deletion.spec.ts`.
+**Co → co:** Google Sign-In + guards + claims + weryfikacja tokenów na API → brak; aplikacja otwiera się od razu jako właściciel.
 
----
-
-## 4. Usunięcie multi-user, Firebase Auth i połączenia z Firebase
-
-**Co → co:** konta Google + RTDB w chmurze + custom claims → jedna osoba zarządzająca (profil Piotra) + lokalna baza „osób/klientów” bez kont użytkowników.
-
-### 4.1 Auth / login
-
-- [ ] Usunąć `LoginPage` jako bramkę Google albo zastąpić prostym wejściem lokalnym (patrz „Do rozważenia”).
-- [ ] Usunąć / przepisać `src/firebase/auth.ts`, `src/firebase/config.ts`, `src/firebase/db.ts`.
-- [ ] Przepisanie `AuthProvider` / `AuthContext`: bez Firebase `User`, bez claims `admin`/`trainer` (admin = właściciel aplikacji).
-- [ ] Usunąć zależność od `updateUserDirectory` przy logowaniu.
-
-### 4.2 Warstwa Firebase client
-
-- [ ] Zastąpić wszystkie importy `@firebase-config/*` warstwą SQLite / lokalnym API.
-- [ ] Usunąć katalog `src/firebase/` (po migracji odpowiedzialności).
-- [ ] Usunąć `database.rules.json`, `firebase.json`, `.firebaserc`.
-- [ ] Usunąć skrypty npm: `firebase:deploy:rules`, `firebase:emulators`; `.env.test` pod emulatory; `VITE_USE_EMULATORS`.
-- [ ] Usunąć `scripts/set-admin.ts` (claims Firebase).
-- [ ] Usunąć zależności: `firebase`, `firebase-admin` (oraz `jose`, jeśli nie będzie innego JWT).
-- [ ] Wyczyścić env: wszystkie `VITE_FIREBASE_*`, `FIREBASE_SERVICE_ACCOUNT`; dokumentacja w `.env.example`, `docs/setup.md`, `.github/instructions/firebase.instructions.md`.
-
-### 4.3 API auth
-
-- [ ] `api/lib/verify-token.ts`, `api/lib/auth.ts` — odejście od weryfikacji Firebase ID token; nowy model dostępu do `/api/ai/grok` (lokalny sekret, brak auth, lub proste hasło — decyzja w „Do rozważenia”).
+- [ ] Usunąć `LoginPage` i trasę `/login`; `AppRoutes` bez rozgałęzienia authenticated/unauthenticated.
+- [ ] Usunąć / zastąpić `AuthenticatedLayout` zwykłym layoutem (bez czekania na `user`).
+- [ ] Usunąć `AuthProvider`, `AuthContext`, `useAuth`, testy auth; nie zastępować PIN/OAuth.
+- [ ] Usunąć `src/firebase/auth.ts` (`signInWithGoogle`, `logoutUser`, `reauthenticate`, `deleteAccount`, emulator helpers / `__testSignIn`).
+- [ ] Usunąć e2e auth: `e2e/auth-flows.spec.ts`, helpery `e2e/auth.ts`, seed kont testowych zależnych od Auth.
+- [ ] API: usunąć sprawdzanie Bearer Firebase JWT z `api/ai/grok.ts` (`verifyFirebaseToken`), cały `api/lib/verify-token.ts`, `api/lib/auth.ts` (+ testy). Lokalne `/api/ai/grok` **bez** auth (apliacja tylko na localhost).
+- [ ] Usunąć custom claims / skrypty: `scripts/set-admin.ts`; logikę `isAdmin` opartą o token — `/admin` dostępne lokalnie jak reszta UI właściciela.
+- [ ] Usunąć zależność od `updateUserDirectory` przy „logowaniu”.
+- [ ] Wyczyścić i18n `auth.json` i linki login/privacy z UI.
 
 ---
 
-## 5. Migracja bazy: Firebase RTDB → lokalny SQLite
+## 4. Usunięcie Firebase (po eksporcie)
 
-**Co → co:** drzewo `users/{uid}/…` + directory → schemat SQLite; właściciel (profil) + tabela „osób/klientów” tworzonych ręcznie.
+**Decyzja:** pełne sprzątanie po Firebase.
 
-### 5.1 Model docelowy (roboczy)
+**Co → co:** RTDB + Auth + Admin SDK + reguły + emulatory + sekrety → zero.
 
-- [ ] **Profil właściciela** (były `users/{piotrUid}/settings` + preferences) — „główna osoba korzystająca z aplikacji” (bez kont innych użytkowników).
-- [ ] **People / clients** — rekordy tworzone przez właściciela w DB (nie Firebase Auth): dane jak dawne `settings` + własne `data` (dziennik), `calendarEntries`, `calendarNotes`, `activityCategories`, ewentualnie notatki właściciela.
-- [ ] **AI messages** — historia czatu tylko właściciela (dawniej `users/{uid}/messages`).
-- [ ] Bez: `userDirectory`, `limits`, `messageSends`, trainer\*, sharing.
-
-### 5.2 Implementacja
-
-- [ ] Wybrać runtime SQLite (better-sqlite3 / libsql / sql.js — zależnie od deploy; patrz „Do rozważenia”).
-- [ ] Schemat + migracje SQL (osobno od starych `migrations/*.ts` pod Firebase — te można zarchiwizować/usunąć).
-- [ ] Skrypt importu: `private-export/…` JSON → SQLite (mapowanie `IAllUserData` / diary `IRowData` → tabele).
-- [ ] Warstwa dostępu zamiast `src/firebase/diary.ts`, `calendar.ts`, `settings.ts`, `activity-categories.ts`, `messages.ts` — nowe moduły lub API lokalne.
-- [ ] `DataContext` / `SettingsProvider` czytać z SQLite zamiast RTDB subscriptions (`onValue`).
-
-### 5.3 Deploy / miejsce pliku DB
-
-- [ ] Ustalić, czy aplikacja ma pozostać na Vercel (serverless **nie** trzyma trwałego dysku) — konieczne lokalne uruchomienie, inny hosting, albo zdalny SQLite (Turso itd.). Zapisać decyzję przed implementacją.
+- [ ] Po udanym eksporcie (1.1) i ewentualnym purge (1.2): zastąpić `@firebase-config/*` warstwą SQLite / lokalnym API, potem usunąć cały `src/firebase/`.
+- [ ] Usunąć pliki: `database.rules.json`, `firebase.json`, `.firebaserc`.
+- [ ] Usunąć skrypty npm: `firebase:deploy:rules`, `firebase:emulators`; plik `.env.test` (emulatory); flagę `VITE_USE_EMULATORS`.
+- [ ] Usunąć `tests/database-rules.test.ts` i e2e oparte o emulatory.
+- [ ] Usunąć deps: `firebase`, `firebase-admin`, `jose` (było tylko pod JWT Firebase).
+- [ ] Usunąć env: wszystkie `VITE_FIREBASE_*`, `FIREBASE_SERVICE_ACCOUNT` z `.env.example` / lokalnych `.env*`; zaktualizować `docs/setup.md`.
+- [ ] Usunąć instrukcje: `.github/instructions/firebase.instructions.md`, fragmenty firebase w `migrations.instructions.md` / Copilot.
+- [ ] Usunąć stare migracje RTDB: `migrations/001-*.ts` … `006-*.ts` (nie mylić z nowymi migracjami SQL).
+- [ ] Po eksporcie/purge: usunąć lokalnie `secrets/google-credentials.json` / service account (katalog `secrets/` już w gitignore) — nie trzymać zbędnie.
+- [ ] Usunąć skrypty Admin one-off po użyciu: `export-owner-data`, `purge-other-users`, `set-admin`, `set-trainer` (albo przenieść poza repo).
 
 ---
 
-## 6. Profil właściciela + admin jako zarządzanie „osobami”
+## 5. Usunięcie Vercel — tylko lokalny komputer
 
-**Co → co:**
+**Decyzja:** **bez** deployu Vercel. Frontend = Vite dev/preview lokalnie; API = lokalny proces Node z SQLite na dysku.
+
+**Co → co:** `vercel.json` + serverless `api/` pod Vercel → lokalny serwer HTTP + plik SQLite.
+
+- [ ] Usunąć `vercel.json`; upewnić się, że `.vercel/` zostaje w `.gitignore` i nie jest używane.
+- [ ] Usunąć `@vercel/node` i skrypt `dev:api` oparty o `vercel dev`.
+- [ ] Przepisanie `api/`:
+  - mały lokalny serwer Node (np. `server/` albo `scripts/dev-server.ts` / Express / native `node:http`) serwujący m.in. `POST /api/ai/grok` (logika ze `api/ai/grok.ts` + `tools.ts`, bez Edge `runtime` / bez auth);
+  - ten sam proces (lub towarzyszący) obsługuje CRUD SQLite dla frontendu (REST lub RPC) — decyzja implementacyjna, byle lokalnie na dysku.
+- [ ] npm scripts: np. `dev` (Vite), `dev:server` (API+SQLite), ewentualnie `dev:all` (równolegle); bez `vercel`.
+- [ ] Env **lokalny** `.env` (gitignore): zostaje co najmniej `XAI_API_KEY`; ścieżka do DB opcjonalnie `SQLITE_PATH=./data/preworkout.sqlite` (katalog `data/` w gitignore). Brak Firebase/Vercel secrets.
+- [ ] Zaktualizować `.env.example` pod ten zestaw.
+- [ ] Usunąć wzmianki Vercel z `docs/setup.md`, badge/tech stack w readme (przy porządkach docs).
+
+---
+
+## 6. Migracja danych → lokalny SQLite
+
+**Co → co:** drzewo Firebase → plik SQLite na dysku maszyny właściciela.
+
+### 6.1 Model
+
+- [ ] **Profil właściciela** — settings/preferences Piotra (z dumpa, świadomy import).
+- [ ] **People / clients** — osoby tworzone przez właściciela w DB (bez kont): profil + diary + calendar + categories (+ notatki).
+- [ ] **AI chat history** — tabela SQLite (np. `chat_messages`: id, role, parts/json, attached_dataset, created_at, sort_index) zasilana z dumpa `users/{uid}/messages` jeśli właściciel wybierze import; runtime zapisuje tu nową historię.
+- [ ] **Bez** tabel pod: `userDirectory`, `limits`, `messageSends`, konta Auth, trainer\* (chyba że właściciel później świadomie zaimportuje fragment dumpa — domyślny schemat ich nie ma).
+
+### 6.2 Implementacja
+
+- [ ] Runtime SQLite na Node lokalnie (np. `better-sqlite3`) — plik na dysku; **nie** sql.js-w-browser jako jedyne źródło prawdy, **nie** hosted Turso (decyzja: local disk).
+- [ ] Schemat + migracje SQL (nowy katalog, np. `db/migrations/`).
+- [ ] Opcjonalny skrypt importu: czyta `private-export/…` i **selektywnie** (właściciel wybiera) ładuje do SQLite — nie auto-import wszystkiego.
+- [ ] Warstwa dostępu zamiast `diary.ts` / `calendar.ts` / `settings.ts` / `activity-categories.ts` / `messages.ts`.
+- [ ] Przepisanie `DataContext` / `SettingsProvider`: request/response lub lokalne subskrypcje — **bez** `onValue` RTDB.
+
+### 6.3 Lokalizacja pliku DB
+
+- [ ] Domyślnie np. `data/preworkout.sqlite` (gitignore); dokumentacja w `docs/setup.md`.
+
+---
+
+## 7. Profil właściciela + admin = zarządzanie osobami
 
 | Było | Ma być |
 | --- | --- |
-| Profil = dane zalogowanego konta Google | Profil = właściciel / managing person (dane Piotra z eksportu) |
-| `/admin` = lista kont Auth + limity AI + flaga trenera | `/admin` = CRUD osób/klientów w lokalnej DB (bez kont) |
-| Użytkownicy sami zakładają konta | Tylko właściciel tworzy „users” (people) w DB i uzupełnia ich dane |
+| Profil = konto Google | Profil = właściciel (dane z dumpa / ręczne) |
+| `/admin` = konta Auth + limity AI + trainer | `/admin` = CRUD osób w SQLite |
+| Self-signup użytkowników | Tylko właściciel tworzy people i ich dane |
 
-- [ ] Przepisanie `AdminPage`, `AdminUserRow`, `AdminAnalyticsCard`, `src/pages/admin/types.ts` — bez `subscribeToUserDirectory`, limit modes, usage stats, set-trainer.
-- [ ] Usunąć `src/firebase/admin.ts`, `message-limits.ts` (po wyłączeniu limitów).
-- [ ] UI tworzenia/edycji osoby + podgląd/edycja jej dziennika/kalendarza (część zachowań z dawnego `TraineeViewPage`, ale bez linkowania kont).
+- [ ] Przepisanie `AdminPage` / `AdminUserRow` / `AdminAnalyticsCard` — bez directory, limit modes, usage stats, set-trainer.
+- [ ] Usunąć `src/firebase/admin.ts`, `message-limits.ts`.
+- [ ] UI CRUD osoby + edycja jej diary/calendar (UX do doprecyzowania w „Do rozważenia”).
 - [ ] `ProfileSettingsPage` zostaje dla właściciela.
 
 ---
 
-## 7. AI chat — tylko zarządzający, bez limitów
+## 8. AI chat — właściciel, historia w SQLite, bez limitów
 
-**Co → co:** czat z limitami dziennymi / trybami admina → czat wyłącznie dla właściciela, bez zliczania i bez 429 „Daily message limit”.
+**Co → co:** limity dzienne / mode admina / `messageSends` → brak; historia w SQLite.
 
-- [ ] Usunąć `api/lib/check-message-limit.ts` (+ test) i wywołanie z `api/ai/grok.ts`.
-- [ ] Usunąć client: `loadChatLimitStatus`, UI remaining/disabled w `Chat` / `ChatPage`.
-- [ ] Usunąć `users/*/limits`, `userDirectory/*/messageSends`, panel limitów w adminie.
-- [ ] Zostawić streaming Grok + tool `api/ai/tools.ts`; historia w SQLite zamiast `messages.ts`.
-- [ ] Env: zachować `XAI_API_KEY` (w kodzie jest tylko Grok, nie Gemini).
-
----
-
-## 8. Wyłączenie testów (na teraz)
-
-**Co → co:** zielone CI/local validate z Vitest/Playwright → testy wyłączone, żeby nie blokować rewrite.
-
-- [ ] `package.json`: `test` / `test:e2e` / `validate` — no-op albo usunąć test z `validate` (zostawić typecheck/lint według uznania).
-- [ ] Husky: `.husky/pre-commit` dziś uruchamia lint-staged + **typecheck** (nie testy). Ewentualnie odchudzić, jeśli typecheck będzie padał na pół-migracji.
-- [ ] `.lintstagedrc.json` — bez testów (już tylko eslint/prettier).
-- [ ] E2E i reguły DB (`tests/database-rules.test.ts`) i tak odpadną z Firebase — nie naprawiać teraz.
-- [ ] Później: nowy zestaw testów pod SQLite (poza zakresem „na teraz”).
+- [ ] Usunąć `api/lib/check-message-limit.ts` (+ test) i wywołanie z grok handlera.
+- [ ] Usunąć client limit UI (`loadChatLimitStatus`, remaining/disabled w `Chat` / `ChatPage`).
+- [ ] Nie przenosić `limits` / `messageSends` do SQLite; usunąć analytics oparte o nie (`getUserUsageStats`, `AdminAnalyticsCard`).
+- [ ] Zostawić streaming Grok + `api/ai/tools.ts`; persistence → tabela `chat_messages` (sekcja 6.1).
+- [ ] Env: `XAI_API_KEY` w lokalnym `.env` (w kodzie jest tylko Grok, nie Gemini).
 
 ---
 
-## 9. Porządki docs / readme (po implementacji)
+## 9. Usunięcie stron: eksport/import UI, usuwanie konta, privacy, ToS
 
-- [ ] Zaktualizować `readme.md` (bez Personal Trainer, Firebase Auth, admin user accounts).
-- [ ] Zaktualizować `docs/FEATURES.md` i `docs/setup.md` pod local-first.
-- [ ] Oznaczyć / zamknąć `docs/TODO-capacitor-mobile.md` (plan oparty o Google Sign-In + Firebase — nieaktualny bez decyzji o auth/mobile).
-- [ ] Przejrzeć `.github/instructions/*` i prompts Copilot.
+**Co → co:** self-serve SaaS pages → brak (backup = skrypt 1.1; zarządzanie danymi lokalnie).
+
+- [ ] Usunąć `/settings/data` → `DataSettingsPage`; wpisy w sidebar / title map.
+- [ ] Helpery `importAllUserData` / `loadAllUserData` / `validate-import` — tylko jeśli potrzebne skryptowi migracji; inaczej usunąć.
+- [ ] Usunąć `/privacy`, `/terms` (`PrivacyPage`, `TermsPage` + testy) i linki.
+- [ ] Usunąć i18n `legal.json`, `settings.dataAccount.*`.
+- [ ] Usunąć e2e `account-deletion.spec.ts`.
 
 ---
 
-## Kolejność sensowna (checklist wykonania)
+## 10. Usunięcie Capacitor / mobile
 
-1. Gitignore + skrypt eksportu Piotra → lokalny dump.
-2. Skrypt purge innych użytkowników Auth/RTDB (po weryfikacji dumpa).
-3. (Opcjonalnie) wyciecie trainer/sharing/legal/data pages jeszcze na Firebase — albo od razu przy przełączaniu storage.
-4. Projekt schematu SQLite + import z dumpa.
-5. Podmiana data layer + usunięcie Firebase.
-6. Admin = people CRUD; AI bez limitów; wyłączenie testów.
-7. Cleanup deps, env, docs.
+**Decyzja:** apka **tylko** na lokalnym komputerze — Capacitor i plany mobile wyrzucamy.
+
+- [ ] Usunąć `docs/TODO-capacitor-mobile.md`.
+- [ ] Przeskanować repo pod kątem wzmianek Capacitor / native iOS / `@capacitor/*` i usunąć (obecnie głównie ten doc; brak zainstalowanych paczek Capacitor).
+- [ ] Usunąć / uprościć `IOSInstallPrompt` i PWA-orientowany copy (readme „mobile (PWA)”), skoro target = local desktop browser/tool.
+
+---
+
+## 11. Wyłączenie testów (na teraz)
+
+- [ ] `package.json`: `test` / `test:e2e` / `validate` — no-op lub `validate` bez testów.
+- [ ] Husky: `.husky/pre-commit` = lint-staged + typecheck (już bez testów); ewentualnie poluzować typecheck w trakcie pół-migracji.
+- [ ] Nie naprawiać starych e2e / rules tests — i tak znikają z Firebase/Vercel.
+- [ ] Brak GitHub Actions workflows do wyłączania (tylko Copilot w `.github/`).
+
+---
+
+## 12. Porządki docs / deps (po implementacji)
+
+- [ ] `readme.md` — local-only, bez trainer/Firebase/Vercel/Auth/PWA mobile.
+- [ ] `docs/FEATURES.md`, `docs/setup.md` — stan docelowy.
+- [ ] `.github/instructions/*`, prompts.
+- [ ] Dead deps po cleanup (`firebase*`, `@vercel/node`, `jose`, …).
+
+---
+
+## Kolejność wykonania
+
+1. Gitignore `private-export/` (+ `data/` pod SQLite).
+2. **Pełny eksport** Piotra (1.1) → weryfikacja dumpa.
+3. **Dopiero potem** purge innych użytkowników (1.2).
+4. Lokalny serwer + schemat SQLite; opcjonalny selektywny import z dumpa.
+5. Usunięcie auth, Vercel, Firebase, Capacitor, trainer, legal/data pages, limitów AI.
+6. Admin = people CRUD; profil właściciela; AI z historią w SQLite.
+7. Wyłączenie testów; cleanup deps/env/docs; usunięcie `secrets/` service account.
 
 ---
 
 ## Do rozważenia
 
-Rzeczy spoza listy właściciela, które wynikają ze skanu kodu i warto świadomie zdecydować:
+Pozostałe otwarte punkty (reszta z poprzedniej listy została zdecydowana i przeniesiona do zadań powyżej):
 
-1. **Auth po wycięciu Firebase** — dziś cała aplikacja stoi za Google Sign-In (`LoginPage`, `AuthProvider`). Single-user lokalnie: brak logowania, PIN/hasło lokalne, czy nadal OAuth do jednego konta? Od tego zależy też ochrona `POST /api/ai/grok` (obecnie Bearer Firebase JWT w `verify-token.ts` / `api/lib/auth.ts`).
+1. **UX „osób” vs ekrany właściciela** — czy diary/calendar osoby edytuje się tymi samymi stronami co profil właściciela (przełącznik aktywnej osoby), czy tylko z `/admin`? Ustalić przed przepisaniem `DataContext`.
 
-2. **Gdzie ma żyć plik SQLite** — deploy jest na **Vercel serverless** (`vercel.json`, `api/`). Funkcje nie mają trwałego lokalnego FS. Local-first SQLite = raczej uruchomienie lokalne (Vite + lokalne API), desktop (Tauri/Electron), albo hostowany SQLite (np. Turso/libSQL). Bez tej decyzji migracja „na Vercel jak dziś” się wyłoży.
+2. **Kształt lokalnego API** — jeden proces Node (AI + SQLite CRUD) vs Vite middleware vs dwa procesy; konkretny framework (surowy `node:http` / Express / Hono). Ważne: bez Vercel, bez auth, SQLite na dysku.
 
-3. **Sekrety / env do usunięcia** — `.env.example`: wszystkie `VITE_FIREBASE_*`, `FIREBASE_SERVICE_ACCOUNT`; lokalnie `secrets/google-credentials.json`. Zostaje przynajmniej `XAI_API_KEY`. Wyrzucić też wzmianki w `docs/setup.md`.
+3. **Selektywny import z dumpa** — UI/CLI do wyboru: settings, diary, calendar, messages, (ew. świadomie trainer history mimo że feature znika). Domyślnie nie importować limits/messageSends/connectionów.
 
-4. **Artefakty Firebase** — `database.rules.json`, `firebase.json`, `.firebaserc` (projekt `pre-workout-41590`), skrypty emulatorów, `.env.test`, `tests/database-rules.test.ts`, instrukcje `.github/instructions/firebase.instructions.md` / `migrations.instructions.md`.
+4. **i18n po wycięciu** — czy zostawić en+pl dla core UI, czy uprościć do jednego języka (właściciel PL). Martwe klucze trainer/auth/legal i tak usunąć.
 
-5. **Stare migracje RTDB** — `migrations/001-energy-drinks.ts` … `006-remove-trainer-calendar.ts` są jednorazowymi skryptami chmurowymi; po SQLite zbędne (nie mylić z nowymi migracjami SQL).
+5. **Realtime UX** — zamienniki `onValue` (poll, ręczne invalidate, lekkie eventy w procesie Node). Nie blokuje startu, ale wpływa na odczucie „live” dashboardu.
 
-6. **Historia AI** — dziś w `users/{uid}/messages` (`messages.ts`), subskrypcja realtime. Zaplanować tabelę SQLite + czy czyścić przy eksporcie/importcie; limity (`messageSends`, `limits`) można nie migrować.
+6. **Gemini** — w kodzie tylko Grok; ewentualnie dodać później świadomie, nie jest w zakresie cleanup.
 
-7. **Admin analytics** — `AdminAnalyticsCard` / `getUserUsageStats` oparte o `messageSends` — do usunięcia razem z quota; nie przenosić 1:1 do panelu osób.
-
-8. **i18n** — duże paczki stringów trainer/admin-limits/legal/dataAccount (en+pl). Po wycięciu UI usunąć martwe klucze, żeby nie utrzymywać dwóch języków „pod trenera”.
-
-9. **Zależności do wycięcia** — `firebase`, `firebase-admin`, prawdopodobnie `jose` (tylko weryfikacja tokenów Firebase w Edge). Ewentualnie narzędzia e2e pod Auth emulator.
-
-10. **Husky / validate** — pre-commit = lint-staged + `typecheck` (bez testów). `npm run validate` nadal odpala unit testy — przy „disable tests” trzeba to rozłączyć, inaczej lokalny workflow będzie mylący.
-
-11. **CI GitHub** — w `.github/` **nie ma** workflow YAML (tylko Copilot). „Wyłączenie testów w CI” praktycznie = skrypty npm + ewentualnie przyszłe pipeline’y; nie ma co wyłączać w Actions dziś.
-
-12. **Capacitor** — `docs/TODO-capacitor-mobile.md` zakłada Google Auth / Firebase; przy local SQLite cały plan mobile trzeba albo anulować, albo przeprojektować (sync pliku DB, brak OAuth).
-
-13. **PWA / `IOSInstallPrompt`** — zostaje sensowne przy webowej apce; przy czysto lokalnym toolu może być zbędne.
-
-14. **Kalendarz vs sesje treningowe** — eventy typu `trainingSession` są wplecione w FullCalendar (`calendarEventHelpers`, typy `FCEventType`). Po usunięciu trenera trzeba wyczyścić nie tylko strony `/trainer`, ale też gałęzie UI kalendarza.
-
-15. **Eksport Piotra a trainer data** — `loadAllUserData` (UI settings/data) **nie** eksportuje `trainerConnections` / `trainingSessions`. Skrypt backupu przed purge musi iść szerszym zakresem Admin SDK, inaczej historia sesji zginie.
-
-16. **Model „osób” vs dawny trainee view** — właściciel ma dodawać ludzi i ich dane. Czy dziennik/kalendarz osoby edytuje się w tych samych ekranach co profil właściciela (przełącznik kontekstu), czy tylko z `/admin`? Warto ustalić UX przed przepisaniem `DataContext`.
-
-17. **Gemini** — w opisie produktu bywa Grok/Gemini; w repo jest wyłącznie `api/ai/grok.ts` + `@ai-sdk/xai`. Nie planować usuwania Gemini w kodzie (go nie ma); ewentualnie świadomie dodać później.
-
-18. **Realtime subscriptions** — duża część UX (`onValue` w diary/calendar/messages/directory) zakłada RTDB. SQLite zwykle = request/response lub własne powiadomienia; trzeba przepisać providery, nie tylko „podmienić backend”.
-
-19. **GDPR delete / anonymize** — logika w `deleteAllUserData` traci sens bez multi-user i bez retencji `messageSends`; nie portować 1:1.
-
-20. **Uprawnienia admin claim** — dziś `/admin` wymaga `token.claims.admin`. Po single-user albo każdy start apki = właściciel, albo lokalny flag — `scripts/set-admin.ts` i claimy do wyrzucenia.
+7. **GDPR delete / anonymize** — `deleteAllUserData` nie portować; multi-user + retencja `messageSends` znika.

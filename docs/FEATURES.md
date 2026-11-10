@@ -1,6 +1,19 @@
 # PreWorkout — Feature Map
 
-Rough overview of what the app does today, based on the current codebase. For setup/run instructions see [setup.md](./setup.md). High-level marketing summary lives in [readme.md](../readme.md).
+Rough overview of what the app does **today**, based on the current codebase. For setup/run instructions see [setup.md](./setup.md). High-level marketing summary lives in [readme.md](../readme.md). Migration checklist: [`todo.md`](../todo.md).
+
+## Target direction (planned rewrite)
+
+Not implemented yet — decisions locked in `todo.md`:
+
+- **Local-only** desktop tool (Vite + local Node API + SQLite file on disk). No Vercel deploy, no Capacitor/mobile.
+- **No auth** — drop Google Sign-In, auth providers/guards, and API token checks (including `/api/ai/grok`).
+- **No Firebase** — after a full Admin SDK export of the owner’s data, remove Auth/RTDB/SDKs/rules/emulators/env/secrets.
+- **People, not accounts** — owner profile stays; admin manages locally created clients in SQLite.
+- **AI chat** for the owner only: history in SQLite; no quotas / `messageSends` / limit modes.
+- Drop trainer/sharing, settings data export-import UI, account deletion, privacy/ToS pages.
+
+The sections below still describe the **current** multi-user Firebase/Vercel app until the rewrite lands.
 
 ---
 
@@ -170,13 +183,12 @@ There are **no** GitHub Actions workflow YAMLs under `.github/` (only Copilot in
 
 ---
 
-## Deploy & related docs
+## Deploy & related docs (current)
 
-- **Frontend + API:** Vercel (`vercel.json`).
-- **Database rules:** `npm run firebase:deploy:rules`.
-- **PWA-ish UX:** install prompt on iOS Safari (`IOSInstallPrompt`); readme mentions PWA.
-- **Future mobile:** `docs/TODO-capacitor-mobile.md` (Capacitor iOS plan; not implemented).
-- **Dev setup:** `docs/setup.md`.
+- **Frontend + API today:** Vercel (`vercel.json`). **Planned:** remove Vercel; run Vite + local Node server with SQLite on disk only.
+- **Database rules today:** `npm run firebase:deploy:rules`. **Planned:** remove Firebase entirely after owner export.
+- **PWA-ish UX today:** `IOSInstallPrompt`; readme mentions PWA. **Planned:** local desktop only — drop Capacitor plan (`docs/TODO-capacitor-mobile.md` to delete) and mobile/PWA framing.
+- **Dev setup:** `docs/setup.md` (will be rewritten for local SQLite + `.env` with AI keys only).
 
 ---
 
