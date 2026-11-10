@@ -31,6 +31,8 @@ PreWorkout helps you stay on top of your nutrition and fitness goals. Track your
 
 ## Features
 
+For a code-oriented map of pages, data model, APIs, roles, AI limits, sharing, and tests, see [docs/FEATURES.md](docs/FEATURES.md). Setup: [docs/setup.md](docs/setup.md).
+
 |     | Feature                | Description                                                                                 |
 | --- | ---------------------- | ------------------------------------------------------------------------------------------- |
 | 📊  | **Dashboard**          | Real-time charts for weight, calories, and protein trends at a glance                       |
