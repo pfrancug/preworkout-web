@@ -34,6 +34,10 @@
     "activePersonOwner": "Aktywna osoba (właściciel)",
     "owner": "Właściciel",
     "switchPerson": "Przełącz osobę",
-    "managePeople": "Zarządzaj osobami"
+    "managePeople": "Zarządzaj osobami",
+    "training": "Trening",
+    "workouts": "Treningi",
+    "plans": "Plany",
+    "exercises": "Ćwiczenia"
   }
 }

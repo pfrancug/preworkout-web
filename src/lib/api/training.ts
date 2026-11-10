@@ -1,0 +1,172 @@
+import type {
+  IExercise,
+  IExerciseInput,
+  ITrainingPlan,
+  ITrainingPlanInput,
+  ITrainingPlanSummary,
+  IWorkout,
+  IWorkoutInput,
+  IWorkoutSummary,
+} from './types';
+
+import { personPath, request } from './http';
+import { invalidateResource, subscribeResource } from './store';
+
+// Exercise library (shared by all people)
+
+const EXERCISES_KEY = 'exercises';
+
+export const loadExercises = (): Promise<IExercise[]> =>
+  request<IExercise[]>('GET', '/exercises');
+
+export const subscribeToExercises = (
+  callback: (data: IExercise[]) => void,
+): (() => void) => subscribeResource(EXERCISES_KEY, loadExercises, callback);
+
+export const createExercise = async (
+  input: IExerciseInput,
+): Promise<IExercise> => {
+  const exercise = await request<IExercise>('POST', '/exercises', input);
+  await invalidateResource(EXERCISES_KEY);
+
+  return exercise;
+};
+
+export const updateExercise = async (
+  id: string,
+  input: IExerciseInput,
+): Promise<IExercise> => {
+  const exercise = await request<IExercise>(
+    'PUT',
+    `/exercises/${encodeURIComponent(id)}`,
+    input,
+  );
+  await invalidateResource(EXERCISES_KEY);
+
+  return exercise;
+};
+
+export const deleteExercise = async (id: string): Promise<void> => {
+  await request('DELETE', `/exercises/${encodeURIComponent(id)}`);
+  await invalidateResource(EXERCISES_KEY);
+};
+
+// Training plans
+
+const plansKey = (personId: string) => `plans:${personId}`;
+const plansPath = (personId: string) => `${personPath(personId)}/plans`;
+
+export const loadPlans = (personId: string): Promise<ITrainingPlanSummary[]> =>
+  request<ITrainingPlanSummary[]>('GET', plansPath(personId));
+
+export const subscribeToPlans = (
+  personId: string,
+  callback: (data: ITrainingPlanSummary[]) => void,
+): (() => void) =>
+  subscribeResource(plansKey(personId), () => loadPlans(personId), callback);
+
+export const loadPlan = (
+  personId: string,
+  planId: string,
+): Promise<ITrainingPlan> =>
+  request<ITrainingPlan>(
+    'GET',
+    `${plansPath(personId)}/${encodeURIComponent(planId)}`,
+  );
+
+export const savePlan = async (
+  personId: string,
+  planId: string | null,
+  input: ITrainingPlanInput,
+): Promise<ITrainingPlan> => {
+  const plan = planId
+    ? await request<ITrainingPlan>(
+        'PUT',
+        `${plansPath(personId)}/${encodeURIComponent(planId)}`,
+        input,
+      )
+    : await request<ITrainingPlan>('POST', plansPath(personId), input);
+  await invalidateResource(plansKey(personId));
+
+  return plan;
+};
+
+export const setPlanActive = async (
+  personId: string,
+  planId: string,
+  active: boolean,
+): Promise<void> => {
+  await request(
+    'POST',
+    `${plansPath(personId)}/${encodeURIComponent(planId)}/activate`,
+    { active },
+  );
+  await invalidateResource(plansKey(personId));
+};
+
+export const deletePlan = async (
+  personId: string,
+  planId: string,
+): Promise<void> => {
+  await request(
+    'DELETE',
+    `${plansPath(personId)}/${encodeURIComponent(planId)}`,
+  );
+  await invalidateResource(plansKey(personId));
+  await invalidateResource(workoutsKey(personId));
+};
+
+// Workout logs
+
+const workoutsKey = (personId: string) => `workouts:${personId}`;
+const workoutsPath = (personId: string) => `${personPath(personId)}/workouts`;
+
+export const loadWorkouts = (personId: string): Promise<IWorkoutSummary[]> =>
+  request<IWorkoutSummary[]>('GET', workoutsPath(personId));
+
+export const subscribeToWorkouts = (
+  personId: string,
+  callback: (data: IWorkoutSummary[]) => void,
+): (() => void) =>
+  subscribeResource(
+    workoutsKey(personId),
+    () => loadWorkouts(personId),
+    callback,
+  );
+
+export const loadWorkout = (
+  personId: string,
+  workoutId: string,
+): Promise<IWorkout> =>
+  request<IWorkout>(
+    'GET',
+    `${workoutsPath(personId)}/${encodeURIComponent(workoutId)}`,
+  );
+
+export const saveWorkout = async (
+  personId: string,
+  workoutId: string | null,
+  input: IWorkoutInput,
+): Promise<IWorkout> => {
+  const workout = workoutId
+    ? await request<IWorkout>(
+        'PUT',
+        `${workoutsPath(personId)}/${encodeURIComponent(workoutId)}`,
+        input,
+      )
+    : await request<IWorkout>('POST', workoutsPath(personId), input);
+  await invalidateResource(workoutsKey(personId));
+
+  return workout;
+};
+
+export const deleteWorkout = async (
+  personId: string,
+  workoutId: string,
+): Promise<void> => {
+  await request(
+    'DELETE',
+    `${workoutsPath(personId)}/${encodeURIComponent(workoutId)}`,
+  );
+  await invalidateResource(workoutsKey(personId));
+};

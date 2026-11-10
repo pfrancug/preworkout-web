@@ -1,0 +1,159 @@
+import type {
+  IActivityCategory,
+  IExercise,
+  IPlanDay,
+  IPlanExercise,
+  ITrainingPlanInput,
+  IWorkoutExercise,
+  IWorkoutInput,
+  IWorkoutSet,
+} from '@lib/api';
+import type { ReactNode } from 'react';
+
+export interface ExerciseBadgesProps {
+  exercise: IExercise;
+  showMeasurement?: boolean;
+}
+
+export interface ExerciseListProps {
+  exercises: IExercise[];
+  byId: Map<string, IExercise>;
+  selectedId?: string | null;
+  onSelect: (exercise: IExercise) => void;
+  showArchived?: boolean;
+  /** Extra toolbar content (e.g. "show archived" switch). */
+  toolbar?: ReactNode;
+  className?: string;
+}
+
+export interface ExercisePickerProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSelect: (exercise: IExercise) => void;
+}
+
+export interface ProgressionChainProps {
+  exercise: IExercise;
+  byId: Map<string, IExercise>;
+  onNavigate?: (exercise: IExercise) => void;
+}
+
+export interface NumberFieldProps {
+  value: number | null;
+  onChange: (value: number | null) => void;
+  integer?: boolean;
+  placeholder?: string;
+  ariaLabel: string;
+  className?: string;
+  step?: string;
+}
+
+export interface SetRowProps {
+  index: number;
+  set: IWorkoutSet;
+  exercise: IExercise | undefined;
+  onChange: (set: IWorkoutSet) => void;
+  onRemove: () => void;
+}
+
+export interface WorkoutExerciseCardProps {
+  index: number;
+  count: number;
+  item: IWorkoutExercise;
+  exercise: IExercise | undefined;
+  target: IPlanExercise | undefined;
+  onChange: (item: IWorkoutExercise) => void;
+  onRemove: () => void;
+  onMove: (direction: -1 | 1) => void;
+}
+
+export interface PlanExerciseRowProps {
+  index: number;
+  count: number;
+  item: IPlanExercise;
+  exercise: IExercise | undefined;
+  onChange: (item: IPlanExercise) => void;
+  onRemove: () => void;
+  onMove: (direction: -1 | 1) => void;
+}
+
+export interface VariantSelectProps {
+  exercise: IExercise | undefined;
+  value: string | null;
+  onChange: (value: string | null) => void;
+}
+
+export interface DayWorkoutsProps {
+  date: string;
+}
+
+export interface FieldProps {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}
+
+export interface ConfirmDeleteDialogProps {
+  open: boolean;
+  title: string;
+  description: string;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => Promise<void>;
+}
+
+export interface PageHeaderProps {
+  icon: ReactNode;
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+}
+
+export interface WorkoutSessionFieldsProps {
+  value: IWorkoutInput;
+  categories: IActivityCategory[];
+  planLabel: string | null;
+  onChange: (value: IWorkoutInput) => void;
+}
+
+export interface PlanDayCardProps {
+  index: number;
+  count: number;
+  day: IPlanDay;
+  byId: Map<string, IExercise>;
+  /** Shown only for days already saved (a session references a saved day). */
+  onLog?: () => void;
+  onChange: (day: IPlanDay) => void;
+  onRemove: () => void;
+  onMove: (direction: -1 | 1) => void;
+}
+
+export interface PlanFieldsProps {
+  value: ITrainingPlanInput;
+  onChange: (value: ITrainingPlanInput) => void;
+}
+
+export interface OptionSelectProps {
+  label: string;
+  value: string | null;
+  options: { value: string; label: string }[];
+  /** Adds a "none" option mapping to null. */
+  noneLabel?: string;
+  onChange: (value: string | null) => void;
+}
+
+export interface ExerciseFormDialogProps {
+  open: boolean;
+  /** null = create a custom exercise. */
+  exercise: IExercise | null;
+  exercises: IExercise[];
+  onOpenChange: (open: boolean) => void;
+  onSaved: (exercise: IExercise) => void;
+}
+
+export interface ExerciseDetailsProps {
+  exercise: IExercise;
+  byId: Map<string, IExercise>;
+  onNavigate: (exercise: IExercise) => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}

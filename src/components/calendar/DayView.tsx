@@ -1,6 +1,7 @@
 import type { DayViewProps } from './types';
 
 import { ActivityIcon } from '@components/ActivityIcon';
+import { DayWorkouts } from '@components/training/DayWorkouts';
 import { Button } from '@components/ui/button';
 import { DialogHeader, DialogTitle } from '@components/ui/dialog';
 import { ACTIVITY_COLOR_MAP } from '@constants/activities';
@@ -148,6 +149,8 @@ export const DayView = ({
           </div>
         )}
       </div>
+
+      {!readOnly && <DayWorkouts date={date} />}
 
       <div className={'flex gap-2'}>
         {!readOnly && (

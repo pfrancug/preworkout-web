@@ -34,6 +34,10 @@
     "activePersonOwner": "Active person (owner)",
     "owner": "Owner",
     "switchPerson": "Switch person",
-    "managePeople": "Manage people"
+    "managePeople": "Manage people",
+    "training": "Training",
+    "workouts": "Workouts",
+    "plans": "Plans",
+    "exercises": "Exercises"
   }
 }

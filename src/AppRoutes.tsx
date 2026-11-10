@@ -8,6 +8,11 @@ import { MainPage } from '@pages/MainPage';
 import { CategoriesSettingsPage } from '@pages/settings/CategoriesSettingsPage';
 import { PreferencesSettingsPage } from '@pages/settings/PreferencesSettingsPage';
 import { ProfileSettingsPage } from '@pages/settings/ProfileSettingsPage';
+import { ExercisesPage } from '@pages/training/ExercisesPage';
+import { PlanEditorPage } from '@pages/training/PlanEditorPage';
+import { PlansPage } from '@pages/training/PlansPage';
+import { WorkoutEditorPage } from '@pages/training/WorkoutEditorPage';
+import { WorkoutsPage } from '@pages/training/WorkoutsPage';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 const PageRoutes = () => (
@@ -21,6 +26,20 @@ const PageRoutes = () => (
     <Route element={<CalendarPage />} path={'/calendar'} />
 
     <Route element={<CalculatorPage />} path={'/calculator'} />
+
+    <Route element={<WorkoutsPage />} path={'/workouts'} />
+
+    <Route element={<WorkoutEditorPage />} path={'/workouts/new'} />
+
+    <Route element={<WorkoutEditorPage />} path={'/workouts/:workoutId'} />
+
+    <Route element={<PlansPage />} path={'/plans'} />
+
+    <Route element={<PlanEditorPage />} path={'/plans/new'} />
+
+    <Route element={<PlanEditorPage />} path={'/plans/:planId'} />
+
+    <Route element={<ExercisesPage />} path={'/exercises'} />
 
     <Route
       element={<Navigate replace to={'/settings/profile'} />}

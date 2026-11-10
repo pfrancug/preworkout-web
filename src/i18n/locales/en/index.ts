@@ -6,6 +6,7 @@ import common from './common.json';
 import dashboard from './dashboard.json';
 import diary from './diary.json';
 import settings from './settings.json';
+import training from './training.json';
 
 export const en = {
   ...common,
@@ -16,4 +17,5 @@ export const en = {
   ...chat,
   ...calculator,
   ...settings,
+  ...training,
 };

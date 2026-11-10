@@ -32,15 +32,27 @@ const PAGE_TITLE_KEYS: Record<string, string> = {
   '/settings/categories': 'nav.settingsCategories',
   '/settings/preferences': 'nav.settingsPreferences',
   '/admin': 'nav.admin',
+  '/workouts': 'nav.workouts',
+  '/plans': 'nav.plans',
+  '/exercises': 'nav.exercises',
 };
+
+/** Prefixes for nested routes (e.g. /workouts/:id). */
+const PAGE_TITLE_PREFIXES: [string, string][] = [
+  ['/workouts/', 'nav.workouts'],
+  ['/plans/', 'nav.plans'],
+];
 
 const getPageTitleKey = (pathname: string): string => {
   const exact = PAGE_TITLE_KEYS[pathname];
   if (exact) {
     return exact;
   }
+  const prefixed = PAGE_TITLE_PREFIXES.find(([prefix]) =>
+    pathname.startsWith(prefix),
+  );
 
-  return 'nav.dashboard';
+  return prefixed?.[1] ?? 'nav.dashboard';
 };
 
 interface AppLayoutProps {

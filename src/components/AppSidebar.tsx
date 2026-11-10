@@ -17,9 +17,11 @@ import {
   BookOpen,
   Calculator,
   CalendarDays,
+  ClipboardList,
   Dumbbell,
   Globe,
   Home,
+  Library,
   MessageSquare,
   SlidersHorizontal,
   Tags,
@@ -57,6 +59,24 @@ const menuItems = [
   },
 ];
 
+const trainingItems = [
+  {
+    titleKey: 'nav.workouts',
+    icon: Dumbbell,
+    path: '/workouts',
+  },
+  {
+    titleKey: 'nav.plans',
+    icon: ClipboardList,
+    path: '/plans',
+  },
+  {
+    titleKey: 'nav.exercises',
+    icon: Library,
+    path: '/exercises',
+  },
+];
+
 const settingsItems = [
   {
     titleKey: 'nav.settingsProfile',
@@ -90,6 +110,9 @@ export const AppSidebar = () => {
   };
 
   const isSettingsActive = (path: string) => location.pathname === path;
+
+  const isTrainingActive = (path: string) =>
+    location.pathname === path || location.pathname.startsWith(`${path}/`);
 
   return (
     <Sidebar collapsible={'icon'} variant={'inset'}>
@@ -136,6 +159,33 @@ export const AppSidebar = () => {
                   <SidebarMenuButton
                     asChild
                     isActive={isActive(item.path)}
+                    tooltip={t(item.titleKey)}
+                  >
+                    <Link
+                      onClick={() => isMobile && setOpenMobile(false)}
+                      to={item.path}
+                    >
+                      <item.icon />
+
+                      <span>{t(item.titleKey)}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>{t('nav.training')}</SidebarGroupLabel>
+
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {trainingItems.map((item) => (
+                <SidebarMenuItem key={item.titleKey}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={isTrainingActive(item.path)}
                     tooltip={t(item.titleKey)}
                   >
                     <Link
