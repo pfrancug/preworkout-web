@@ -38,3 +38,6 @@ Desktop.ini
 secrets/
 .vercel
 .env*.local
+
+# Local owner data export (Firebase backup)
+private-export/
