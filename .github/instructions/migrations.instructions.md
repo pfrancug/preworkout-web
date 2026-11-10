@@ -20,4 +20,4 @@ Files are numbered sequentially: `NNN_short_description.sql` (e.g. `001_init.sql
 - **Dates** as `TEXT` `YYYY-MM-DD`; timestamps as ISO `TEXT` (`strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`)
 - **Booleans** as `INTEGER` with `CHECK (col IN (0, 1))`
 - **JSON** blobs as `TEXT` (e.g. `chat_messages.parts`)
-- After a schema change, update `server/repository.ts`, `shared/types.ts` and the `@lib/api` client together
+- After a schema change, update `server/repository.ts` (or `server/training/*.ts`), `shared/types.ts` / `shared/training.ts` and the `@lib/api` client together

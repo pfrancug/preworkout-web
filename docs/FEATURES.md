@@ -10,18 +10,23 @@ Code-oriented overview of the app. Setup/run instructions: [setup.md](./setup.md
 
 Routing: `src/AppRoutes.tsx`. Nav: `src/components/AppSidebar.tsx`. Page titles: `PAGE_TITLE_KEYS` in `src/components/AppLayout.tsx`.
 
-| Route                   | Page                      | Purpose                                                                      |
-| ----------------------- | ------------------------- | ---------------------------------------------------------------------------- |
-| `/`, `/dashboard`       | `MainPage`                | Charts / today overview (`TodayPanel`, spark charts)                         |
-| `/diary`                | `DiaryPage`               | Daily weight + macros table                                                  |
-| `/calendar`             | `CalendarPage`            | FullCalendar: activities and notes                                           |
-| `/calculator`           | `CalculatorPage`          | TDEE / calorie targets from the profile                                      |
-| `/chat`                 | `ChatPage`                | AI assistant (also available as the right-hand panel)                        |
-| `/settings`             | redirect                  | → `/settings/profile`                                                        |
-| `/settings/profile`     | `ProfileSettingsPage`     | Profile of the **active person**: name, age, height, sex, avatar             |
-| `/settings/categories`  | `CategoriesSettingsPage`  | Custom activity categories of the active person                              |
-| `/settings/preferences` | `PreferencesSettingsPage` | UI preferences, language, default calendar view (global)                     |
-| `/admin`                | `AdminPage`               | People management: list, create, edit, delete (with confirmation), switch to |
+| Route                            | Page                      | Purpose                                                                                                                                 |
+| -------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`, `/dashboard`                | `MainPage`                | Charts / today overview (`TodayPanel`, spark charts)                                                                                    |
+| `/diary`                         | `DiaryPage`               | Daily weight + macros table                                                                                                             |
+| `/calendar`                      | `CalendarPage`            | FullCalendar: activities and notes                                                                                                      |
+| `/calculator`                    | `CalculatorPage`          | TDEE / calorie targets from the profile                                                                                                 |
+| `/chat`                          | `ChatPage`                | AI assistant (also available as the right-hand panel)                                                                                   |
+| `/settings`                      | redirect                  | → `/settings/profile`                                                                                                                   |
+| `/settings/profile`              | `ProfileSettingsPage`     | Profile of the **active person**: name, age, height, sex, avatar                                                                        |
+| `/settings/categories`           | `CategoriesSettingsPage`  | Custom activity categories of the active person                                                                                         |
+| `/settings/preferences`          | `PreferencesSettingsPage` | UI preferences, language, default calendar view (global)                                                                                |
+| `/admin`                         | `AdminPage`               | People management: list, create, edit, delete (with confirmation), switch to                                                            |
+| `/workouts`                      | `WorkoutsPage`            | Workout log of the active person; start a session from a day of the active plan                                                         |
+| `/workouts/new`, `/workouts/:id` | `WorkoutEditorPage`       | Log / edit a session: exercises, sets (reps / hold / +kg / assistance / RPE / RIR / rest), plan targets. Query: `?date=`, `?plan=&day=` |
+| `/plans`                         | `PlansPage`               | Training plans; activate / deactivate (one active per person), delete                                                                   |
+| `/plans/new`, `/plans/:id`       | `PlanEditorPage`          | Plan (goal, dates, weeks), days, exercises with targets; "Log this day"                                                                 |
+| `/exercises`                     | `ExercisesPage`           | Exercise library: search, filters, progression chain, custom exercises                                                                  |
 
 Unknown paths redirect to `/`.
 
@@ -39,17 +44,22 @@ Unknown paths redirect to `/`.
 
 ## Data model (SQLite)
 
-Schema: `db/migrations/001_init.sql` (applied on server start, tracked in `schema_migrations`). SQL lives in `server/repository.ts`; shared types in `shared/types.ts`.
+Schema: `db/migrations/*.sql` (applied on server start, tracked in `schema_migrations`): `001_init` core, `002_training` training tables, `003_seed_exercises` exercise library seed. SQL lives in `server/repository.ts` and `server/training/*.ts`; shared types in `shared/types.ts` and `shared/training.ts` (zod).
 
-| Table                 | Contents                                                                                       |
-| --------------------- | ---------------------------------------------------------------------------------------------- |
-| `people`              | id, is_owner, profile (name, age, height, sex, avatar_url), categories_initialized, timestamps |
-| `app_preferences`     | Global UI preferences: key → JSON value                                                        |
-| `diary_entries`       | Per person: date, weight, macros, completed                                                    |
-| `activity_categories` | Per person: custom categories (name, icon, color, archived, order)                             |
-| `calendar_entries`    | Per person: date, activity/custom entry, time range, note                                      |
-| `calendar_notes`      | Per person: date → note                                                                        |
-| `chat_messages`       | Per person: AI chat history (`role`, `parts` JSON, optional attached dataset)                  |
+| Table                               | Contents                                                                                                                                                                                                                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `people`                            | id, is_owner, profile (name, age, height, sex, avatar_url), categories_initialized, timestamps                                                                                                                                                                      |
+| `app_preferences`                   | Global UI preferences: key → JSON value                                                                                                                                                                                                                             |
+| `diary_entries`                     | Per person: date, weight, macros, completed                                                                                                                                                                                                                         |
+| `activity_categories`               | Per person: custom categories (name, icon, color, archived, order)                                                                                                                                                                                                  |
+| `calendar_entries`                  | Per person: date, activity/custom entry, time range, note                                                                                                                                                                                                           |
+| `calendar_notes`                    | Per person: date → note                                                                                                                                                                                                                                             |
+| `chat_messages`                     | Per person: AI chat history (`role`, `parts` JSON, optional attached dataset)                                                                                                                                                                                       |
+| `exercises`                         | Shared library: name, `modality` (calisthenics now; gym/cardio/mobility ready), category, muscles, equipment, difficulty, `measurement` (reps / hold / reps_weight / distance_time), variants, prev/next progression links, source + license, `is_custom`, archived |
+| `training_plans`                    | Per person: name, goal, notes, start/end, weeks, `is_active` (max one per person)                                                                                                                                                                                   |
+| `plan_days`, `plan_exercises`       | Plan days (optional week) and exercises with targets: sets, reps/hold range, +kg, RPE, rest, progression target                                                                                                                                                     |
+| `workout_sessions`                  | Per person: date, title, activity category, optional calendar entry / plan day, duration, RPE, notes                                                                                                                                                                |
+| `workout_exercises`, `workout_sets` | Exercises of a session (variant, plan exercise link) and sets: reps, hold s, +kg, distance, time, assistance (+note), RPE, RIR, rest, warm-up, notes                                                                                                                |
 
 ---
 
@@ -57,21 +67,33 @@ Schema: `db/migrations/001_init.sql` (applied on server start, tracked in `schem
 
 Hono on `@hono/node-server`, run with `tsx`; binds to `127.0.0.1:${API_PORT:-3001}`. Vite (dev and preview) proxies `/api`. No auth, no rate limits.
 
-| Endpoint                                                                       | Purpose                                                                                                       |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `GET /api/health`                                                              | Liveness                                                                                                      |
-| `GET/PUT /api/preferences`                                                     | Global UI preferences                                                                                         |
-| `GET/POST /api/people`                                                         | List / create people                                                                                          |
-| `GET/PATCH/DELETE /api/people/:id`                                             | Read / update / delete a person (deleting `owner` → 403)                                                      |
-| `GET/PUT /api/people/:id/settings`                                             | Profile                                                                                                       |
-| `GET/PUT /api/people/:id/diary`                                                | Diary rows                                                                                                    |
-| `GET/PUT /api/people/:id/categories`                                           | Activity categories                                                                                           |
-| `GET/POST /api/people/:id/calendar/entries`, `PATCH/DELETE …/entries/:entryId` | Calendar entries                                                                                              |
-| `GET /api/people/:id/calendar/notes`, `PUT …/notes/:date`                      | Calendar notes                                                                                                |
-| `GET/PUT/DELETE /api/people/:id/messages`                                      | AI chat history                                                                                               |
-| `POST /api/ai/grok`                                                            | Streams Grok (`grok-4-1-fast-reasoning`) as SSE, with the `calculate_daily_calories` tool (`server/tools.ts`) |
+| Endpoint                                                                                            | Purpose                                                                                                       |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `GET /api/health`                                                                                   | Liveness                                                                                                      |
+| `GET/PUT /api/preferences`                                                                          | Global UI preferences                                                                                         |
+| `GET/POST /api/people`                                                                              | List / create people                                                                                          |
+| `GET/PATCH/DELETE /api/people/:id`                                                                  | Read / update / delete a person (deleting `owner` → 403)                                                      |
+| `GET/PUT /api/people/:id/settings`                                                                  | Profile                                                                                                       |
+| `GET/PUT /api/people/:id/diary`                                                                     | Diary rows                                                                                                    |
+| `GET/PUT /api/people/:id/categories`                                                                | Activity categories                                                                                           |
+| `GET/POST /api/people/:id/calendar/entries`, `PATCH/DELETE …/entries/:entryId`                      | Calendar entries                                                                                              |
+| `GET /api/people/:id/calendar/notes`, `PUT …/notes/:date`                                           | Calendar notes                                                                                                |
+| `GET/PUT/DELETE /api/people/:id/messages`                                                           | AI chat history                                                                                               |
+| `GET/POST /api/exercises`, `GET/PUT/DELETE /api/exercises/:id`                                      | Exercise library (delete only custom, unused exercises → else 409)                                            |
+| `GET/POST /api/people/:id/plans`, `GET/PUT/DELETE …/plans/:planId`, `POST …/plans/:planId/activate` | Training plans with days + exercises (full document PUT; items keep their ids)                                |
+| `GET/POST /api/people/:id/workouts[?from&to]`, `GET/PUT/DELETE …/workouts/:workoutId`               | Workout sessions with exercises + sets                                                                        |
+| `POST /api/ai/grok`                                                                                 | Streams Grok (`grok-4-1-fast-reasoning`) as SSE, with the `calculate_daily_calories` tool (`server/tools.ts`) |
 
 Client: `src/lib/api/*` (fetch + a small subscribe/invalidate store; mutations refetch). Env: `XAI_API_KEY` (AI only), optional `SQLITE_PATH`, `API_PORT`.
+
+---
+
+## Training (calisthenics first)
+
+- Exercise library seeded from [Martjn/calisthenics_exercises](https://huggingface.co/datasets/Martjn/calisthenics_exercises) (Apache-2.0) and [RafaelJaime/calisthenics_exercises](https://huggingface.co/datasets/RafaelJaime/calisthenics_exercises) (CC0): 254 exercises after merging duplicates, with progression chains. Generator + attribution: `db/seeds/` (`build_exercises.py`, `README.md`). Exercise data stays in English; the UI is translated.
+- Logging a session from a plan day prefills exercises, variants and sets from the targets and shows the target next to each exercise.
+- The calendar day view lists workouts of that day and links to logging one.
+- Gym later: add exercises with `modality = 'gym'` and `measurement = 'reps_weight'` (sets already store `weight_kg`); no schema change needed.
 
 ---
 
@@ -92,7 +114,7 @@ Client: `src/lib/api/*` (fetch + a small subscribe/invalidate store; mutations r
 
 ## i18n
 
-`i18next` — `src/i18n/locales/{en,pl}/`: `admin`, `calculator`, `calendar`, `chat`, `common`, `dashboard`, `diary`, `settings`.
+`i18next` — `src/i18n/locales/{en,pl}/`: `admin`, `calculator`, `calendar`, `chat`, `common`, `dashboard`, `diary`, `settings`, `training`.
 
 ---
 
@@ -107,12 +129,13 @@ Client: `src/lib/api/*` (fetch + a small subscribe/invalidate store; mutations r
 ## Key source map
 
 ```
-src/pages/           UI screens (admin/ = people dialogs, settings/, Calculator/)
-src/components/      Layout, sidebar + PersonSwitcher, calendar, chat, charts, ui/
+src/pages/           UI screens (admin/ = people dialogs, settings/, Calculator/, training/)
+src/components/      Layout, sidebar + PersonSwitcher, calendar, chat, charts, training/, ui/
 src/contexts/        ActivePerson, Settings, Data providers + hooks
 src/lib/api/         Fetch client for the local API
-server/              Hono API, SQLite access, Grok route
+server/              Hono API, SQLite access (repository.ts, training/), Grok route
 shared/              Types shared by src/ and server/
-db/migrations/       SQL schema migrations
+db/migrations/       SQL schema migrations (+ exercise seed)
+db/seeds/            Exercise seed generator + dataset attribution
 scripts/             import-owner-export.ts
 ```

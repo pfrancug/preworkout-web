@@ -80,7 +80,7 @@ db/migrations/    # NNN_name.sql, applied on server start (schema_migrations tab
 - **Forms**: react-hook-form + zod schemas — define schema above the form component, use `zodResolver`
 - **UI components**: Use shadcn/ui from `@components/ui/`; style with Tailwind + `cn()` utility
 - **Icons**: lucide-react; activity icons via `ICON_MAP` / `ActivityIcon` component
-- **Data helpers**: `save*` / `load*` / `subscribe*` in domain modules under `src/lib/api/` (e.g. `calendar.ts`, `settings.ts`), re-exported via the `@lib/api` barrel; server side SQL lives in `server/repository.ts`
+- **Data helpers**: `save*` / `load*` / `subscribe*` in domain modules under `src/lib/api/` (e.g. `calendar.ts`, `settings.ts`), re-exported via the `@lib/api` barrel; server side SQL lives in `server/repository.ts` and `server/training/*.ts`
 - **API**: local only, no auth (binds to `127.0.0.1`)
 - **Date handling**: Convert to `YYYY-MM-DD` in local timezone to avoid UTC shifts
 - **Special characters**: For dashes, bullets, and arrows in JSX/string literals, do not use raw Unicode glyphs — use constants from `@constants/display` and lucide icons instead:

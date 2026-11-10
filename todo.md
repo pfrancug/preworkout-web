@@ -274,8 +274,8 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ### 13.4 Ustrukturyzowane dane treningowe
 
-- [ ] Migracja: `workout_logs` (ćwiczenie, serie, powtórzenia / czas utrzymania, obciążenie, RPE, notatka; powiązanie z wpisem kalendarza), `training_plans` + pozycje + cykle (daty od–do).
-- [ ] API + UI do logowania wyników i edycji planu (per aktywna osoba), i18n PL+EN.
+- [x] Migracja: `workout_logs` (ćwiczenie, serie, powtórzenia / czas utrzymania, obciążenie, RPE, notatka; powiązanie z wpisem kalendarza), `training_plans` + pozycje + cykle (daty od–do). — `002_training.sql`: `workout_sessions` / `workout_exercises` / `workout_sets`, `training_plans` / `plan_days` / `plan_exercises`, `exercises` z `modality` pod późniejszą siłownię.
+- [x] API + UI do logowania wyników i edycji planu (per aktywna osoba), i18n PL+EN. — `/workouts`, `/plans`, `/exercises`, logowanie z dnia planu, treningi w widoku dnia kalendarza.
 - [ ] Analityka progresu ćwiczeń (max powtórzenia / czas / obciążenie, objętość) w raporcie cyklu.
 
 ### 13.5 Raporty (ocena wyników, podsumowanie cyklu)
@@ -290,7 +290,9 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ### 13.7 Baza wiedzy
 
-- [ ] Import [Martjn/calisthenics_exercises](https://huggingface.co/datasets/Martjn/calisthenics_exercises) (Apache-2.0) i [RafaelJaime/calisthenics_exercises](https://huggingface.co/datasets/RafaelJaime/calisthenics_exercises) (CC0) do `exercise_library` (źródło + licencja), FTS5, narzędzie `search_exercises`.
+- [x] Import [Martjn/calisthenics_exercises](https://huggingface.co/datasets/Martjn/calisthenics_exercises) (Apache-2.0) i [RafaelJaime/calisthenics_exercises](https://huggingface.co/datasets/RafaelJaime/calisthenics_exercises) (CC0) do tabeli `exercises` (źródło + licencja) — `003_seed_exercises.sql`, 254 ćwiczenia, generator w `db/seeds/`.
+- [ ] Wyszukiwanie FTS5 po bibliotece ćwiczeń + narzędzie AI `search_exercises`.
+- [ ] Seed siłowni (`modality = 'gym'`) z [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain) — patrz `docs/LOCAL-AI.md`.
 - [ ] `docs/coach/*.md` — metodyka trenera (progresje, deload, kryteria przejścia), wczytywana do promptów wg zadania.
 
 ### 13.8 Strojenie
