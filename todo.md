@@ -1,5 +1,7 @@
 # TODO — przepisanie na single-user / local-first (SQLite)
 
+> **Status (2026-11-10):** przepisanie zakończone — wszystkie punkty odhaczone (gałąź `feat/single-user-sqlite`). Otwarte zostają tylko „Do rozważenia” #4 (jeden język UI?) i #6 (Gemini) — poza zakresem.
+
 Plan na podstawie kodu, `docs/FEATURES.md`, `readme.md`, `docs/setup.md` oraz listy właściciela (Piotr, `piotr.francug@gmail.com`), z decyzjami z przeglądu planu.
 
 **Docelowy kształt:** aplikacja **tylko na lokalnym komputerze** (Vite + lokalny serwer API + SQLite na dysku). **Bez** auth/logowania, **bez** Vercel, **bez** Firebase, **bez** Capacitor/mobile. Właściciel = profil zarządzający; „osoby/klienci” tworzone ręcznie w DB. AI chat tylko dla właściciela, historia w SQLite, bez limitów.
@@ -232,10 +234,10 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ## 12. Porządki docs / deps (po implementacji)
 
-- [ ] `readme.md` — local-only, bez trainer/Firebase/Vercel/Auth/PWA mobile.
-- [ ] `docs/FEATURES.md`, `docs/setup.md` — stan docelowy.
-- [ ] `.github/instructions/*`, prompts.
-- [x] Dead deps po cleanup (`firebase*`, `@vercel/node`, `jose`, …). _(firebase, firebase-admin, @vercel/node, jose, @playwright/test usuniete)_
+- [x] `readme.md` — local-only, bez trainer/Firebase/Vercel/Auth/PWA mobile. _(Przepisany: opis, funkcje, `npm install`, `.env` z `XAI_API_KEY`, `npm run dev:all`, baza, `npm run import:owner`.)_
+- [x] `docs/FEATURES.md`, `docs/setup.md` — stan docelowy.
+- [x] `.github/instructions/*`, prompts. _(+ `copilot-instructions.md`: active person, brak testów; `new-page.prompt.md`: `AppRoutes.tsx` / `PAGE_TITLE_KEYS`, bez `TrainerRoute`.)_
+- [x] Dead deps po cleanup (`firebase*`, `@vercel/node`, `jose`, …). _(firebase, firebase-admin, @vercel/node, jose, @playwright/test usuniete; w sekcji 11 vitest / @vitest/coverage-v8 / @testing-library/\* / jsdom; skan `rg` po imporcie — usunięte nieużywane `date-fns`.)_
 
 ---
 
@@ -257,14 +259,14 @@ Pozostałe otwarte punkty (reszta z poprzedniej listy została zdecydowana i prz
 
 1. ~~**UX „osób” vs ekrany właściciela** — czy diary/calendar osoby edytuje się tymi samymi stronami co profil właściciela (przełącznik aktywnej osoby), czy tylko z `/admin`? Ustalić przed przepisaniem `DataContext`.~~ **Zdecydowane (właściciel):** globalny przełącznik aktywnej osoby — te same strony dla każdej osoby; preferencje UI (język, layout) globalne. Zrobione w sekcji 7.
 
-2. **Kształt lokalnego API** — jeden proces Node (AI + SQLite CRUD) vs Vite middleware vs dwa procesy; konkretny framework (surowy `node:http` / Express / Hono). Ważne: bez Vercel, bez auth, SQLite na dysku.
+2. ~~**Kształt lokalnego API** — jeden proces Node (AI + SQLite CRUD) vs Vite middleware vs dwa procesy; konkretny framework (surowy `node:http` / Express / Hono). Ważne: bez Vercel, bez auth, SQLite na dysku.~~ **Zdecydowane:** jeden proces Node (Hono + tsx, `server/`), Vite proxy `/api`; `npm run dev:all` (sekcja 5).
 
 3. ~~**Selektywny import z dumpa** — UI/CLI do wyboru: settings, diary, calendar, messages, (ew. świadomie trainer history mimo że feature znika). Domyślnie nie importować limits/messageSends/connectionów.~~ **Zdecydowane:** CLI `scripts/import-owner-export.ts` (sekcja 6.2); właściciel wybrał profil, dziennik, kalendarz i notatki.
 
-4. **i18n po wycięciu** — czy zostawić en+pl dla core UI, czy uprościć do jednego języka (właściciel PL). Martwe klucze trainer/auth/legal i tak usunąć.
+4. **i18n po wycięciu** — czy zostawić en+pl dla core UI, czy uprościć do jednego języka (właściciel PL). Martwe klucze trainer/auth/legal i tak usunąć. _(Stan: en+pl zostają; martwe klucze trainer/auth/legal/pwa/data usunięte. Wybór jednego języka — otwarte, decyzja właściciela.)_
 
-5. **Realtime UX** — zamienniki `onValue` (poll, ręczne invalidate, lekkie eventy w procesie Node). Nie blokuje startu, ale wpływa na odczucie „live” dashboardu.
+5. ~~**Realtime UX** — zamienniki `onValue` (poll, ręczne invalidate, lekkie eventy w procesie Node). Nie blokuje startu, ale wpływa na odczucie „live” dashboardu.~~ **Zdecydowane:** request/response + ręczne invalidate (refetch po każdej mutacji) w `src/lib/api/store.ts` (sekcja 6.2); bez pollingu.
 
-6. **Gemini** — w kodzie tylko Grok; ewentualnie dodać później świadomie, nie jest w zakresie cleanup.
+6. **Gemini** — w kodzie tylko Grok; ewentualnie dodać później świadomie, nie jest w zakresie cleanup. _(Otwarte — poza zakresem przepisania.)_
 
-7. **GDPR delete / anonymize** — `deleteAllUserData` nie portować; multi-user + retencja `messageSends` znika.
+7. ~~**GDPR delete / anonymize** — `deleteAllUserData` nie portować; multi-user + retencja `messageSends` znika.~~ **Zdecydowane:** nie portowane — usuwanie danych = usunięcie osoby w `/admin` (cascade); `/settings/data` i endpoint `DELETE /data` usunięte (sekcja 9).

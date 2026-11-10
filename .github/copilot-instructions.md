@@ -1,19 +1,19 @@
 # Project Guidelines
 
-Diet/fitness tracking SPA with trainer features, calendar, AI chat, and i18n (en/pl).
+Local-only, single-user diet/fitness tracker: diary, calendar, calorie calculator, AI chat (Grok), people management, i18n (en/pl).
 
-## Build and Test
+## Build and Check
 
 ```bash
 npm run dev          # Vite dev server (frontend, proxies /api → :3001)
 npm run dev:server   # Local API server (Hono + SQLite) on :3001, tsx watch
 npm run dev:all      # Both in parallel
 npm run build        # tsc -b + vite build
-npm run typecheck    # tsc -b (no emit)
+npm run typecheck    # tsc --noEmit (app, node, server configs)
 npm run lint         # eslint --fix
 npm run format       # prettier --write
-npm test             # Vitest — unit/component/rules tests
-npm run test:watch   # Vitest in watch mode
+npm run validate     # typecheck + lint
+npm run import:owner # one-off import of the old Firebase export (dry run unless --confirm)
 ```
 
 The app runs **only locally** (no Firebase, no Vercel, no deploy). Data lives in a SQLite file (`SQLITE_PATH`, default `data/preworkout.sqlite`).
@@ -28,14 +28,14 @@ src/
     ui/           # shadcn/ui primitives (New York style, lucide icons)
     dataTable/    # TanStack Table wrappers
     charts/       # Recharts wrappers
-  contexts/       # React Context — split: *Context.tsx (def), *Provider.tsx (impl), use*() hooks (useAuth, useSettings, useDataSet)
+  contexts/       # React Context — split: *Context.tsx (def), *Provider.tsx (impl), use*() hooks (useActivePerson, useSettings, useDataSet)
   hooks/          # Custom hooks (useCalendarData, useCalendarHandlers, useMobile, etc.)
-  pages/          # Route pages, nested folders for settings/ and trainer/
+  pages/          # Route pages, nested folders for settings/, admin/ (people dialogs), Calculator/
   i18n/           # i18next — en.ts + pl.ts in locales/
   types/          # Shared types in types.ts
   constants/      # App constants (SCREAMING_SNAKE_CASE)
   lib/            # Utilities (cn(), date helpers, validation)
-    api/          # Fetch client for the local API (settings, diary, calendar, categories, messages), barrel index.ts
+    api/          # Fetch client for the local API (settings, diary, calendar, categories, messages, people), barrel index.ts
   data/           # TanStack Table column definitions
   styles/         # globals.css (Tailwind), fullcalendar theme
 server/           # Local Node API (Hono via @hono/node-server, run by tsx)
@@ -47,9 +47,9 @@ shared/           # Pure types shared by src/ and server/
 db/migrations/    # NNN_name.sql, applied on server start (schema_migrations table)
 ```
 
-**Provider hierarchy** (top → bottom in `App.tsx`): BrowserRouter → SettingsProvider → DataProvider. Layout providers (`RightPanelProvider` → `SidebarProvider`) live in `AppLayout.tsx`.
+**Provider hierarchy** (top → bottom in `App.tsx`): BrowserRouter → ActivePersonProvider → PersonScope (keyed by the active person; remounts) → SettingsProvider → DataProvider. Layout providers (`RightPanelProvider` → `SidebarProvider`) live in `AppLayout.tsx`.
 
-**Data flow**: SQLite ↔ local API ↔ `@lib/api` (request/response; `subscribe*` helpers refetch after each mutation) ↔ Context providers with debounced saves (500ms). Client types use `Date` objects (`IRow`); stored types use `YYYY-MM-DD` strings (`IRowData`). All owner data is keyed by `OWNER_ID` (`people.id = 'owner'`).
+**Data flow**: SQLite ↔ local API ↔ `@lib/api` (request/response; `subscribe*` helpers refetch after each mutation) ↔ Context providers with debounced saves (500ms). Client types use `Date` objects (`IRow`); stored types use `YYYY-MM-DD` strings (`IRowData`). All per-person data is keyed by the **active person id** from `useActivePerson()` (switcher in the sidebar header, persisted in `localStorage`); the owner is the fixed `OWNER_ID` (`people.id = 'owner'`). UI preferences are global.
 
 ## Code Style
 
@@ -66,7 +66,7 @@ db/migrations/    # NNN_name.sql, applied on server start (schema_migrations tab
 
 - **One component per file** — each React component gets its own `.tsx` file, named after the component
 - **Keep files short** — if a file exceeds ~300 lines, split it into smaller modules. Extract sub-components, helpers, constants, and types
-- **Types colocated per directory** — every directory with `.tsx`/`.ts` files keeps its own `types.ts` for interfaces and types used by files in that folder (e.g. `src/components/types.ts`, `src/components/calendar/types.ts`, `src/components/DataTable/types.ts`, `src/hooks/types.ts`, `src/pages/trainer/types.ts`). Cross-cutting types shared across multiple directories go in `src/types/` grouped by domain
+- **Types colocated per directory** — every directory with `.tsx`/`.ts` files keeps its own `types.ts` for interfaces and types used by files in that folder (e.g. `src/components/types.ts`, `src/components/calendar/types.ts`, `src/components/DataTable/types.ts`, `src/hooks/types.ts`, `src/pages/admin/types.ts`). Cross-cutting types shared across multiple directories go in `src/types/` grouped by domain
 - **Zod schemas** stay colocated with the form component that uses them (exception to the types rule)
 - **Hooks in `hooks/`** — custom hooks go in `src/hooks/`, one hook per file
 - **Constants in `constants/`** — app constants go in `src/constants/`, grouped by domain
@@ -75,7 +75,7 @@ db/migrations/    # NNN_name.sql, applied on server start (schema_migrations tab
 ## Conventions
 
 - **Path aliases**: `@components/*`, `@contexts/*`, `@hooks/*`, `@lib/*`, `@pages/*`, `@app-types/*`, `@constants/*`, `@data/*`, `@i18n`, `@styles/*`
-- **Naming**: PascalCase components/files, camelCase functions, `I` prefix for data interfaces (`IRow`, `ITrainerConnection`), SCREAMING_SNAKE for constants
+- **Naming**: PascalCase components/files, camelCase functions, `I` prefix for data interfaces (`IRow`, `IPerson`), SCREAMING_SNAKE for constants
 - **i18n**: All user-facing strings via `useTranslation()` with dot.notation keys — never hardcode text
 - **Forms**: react-hook-form + zod schemas — define schema above the form component, use `zodResolver`
 - **UI components**: Use shadcn/ui from `@components/ui/`; style with Tailwind + `cn()` utility
@@ -94,8 +94,5 @@ db/migrations/    # NNN_name.sql, applied on server start (schema_migrations tab
 
 ## Testing
 
-- **Validation order**: Always run `npm run typecheck` and `npm run lint` before running tests. Fix any errors before proceeding to test execution
-- **Unit tests**: Colocated with source files (`*.test.ts`/`*.test.tsx`). Vitest + React Testing Library + jsdom
-- **Test files import explicitly**: `import { describe, expect, it } from 'vitest'` (vitest globals are enabled but explicit imports preferred)
-- **Mock pattern**: Use `vi.mock()` at the top of the file; mock the data layer as `@lib/api`
-- **No test-only exports**: Don't export functions solely for testing. Test through the public API
+- **No automated tests** — owner decision: do not write, fix or run tests; there is no test runner in the repo
+- **Validation**: run `npm run typecheck` and `npm run lint` (or `npm run validate`); the pre-commit hook runs lint-staged + typecheck

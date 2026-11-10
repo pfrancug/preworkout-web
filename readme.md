@@ -4,16 +4,13 @@
 
 **Fuel Your Gains**
 
-A fitness & nutrition tracking app with AI-powered insights and personal trainer features.
-
-[**preworkout.fit**](https://preworkout.fit/)
+A local, single-user fitness & nutrition tracker with an AI assistant. Runs entirely on your own computer.
 
 ![React](https://img.shields.io/badge/React_19-61DAFB?style=flat&logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript_5-3178C6?style=flat&logo=typescript&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind_CSS_4-06B6D4?style=flat&logo=tailwindcss&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat&logo=sqlite&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite_7-646CFF?style=flat&logo=vite&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=flat&logo=vitest&logoColor=white)
 
 </div>
 
@@ -21,45 +18,65 @@ A fitness & nutrition tracking app with AI-powered insights and personal trainer
 
 ## About
 
-PreWorkout helps you stay on top of your nutrition and fitness goals. Track your daily calorie intake, monitor your weight, calculate your calorie needs, and get personalized advice from an AI assistant. Personal trainers can connect with clients, manage training sessions, and monitor progress.
+PreWorkout helps you stay on top of nutrition and training: track daily calories, macros and weight, log activities on a calendar, calculate calorie needs, and ask an AI assistant (xAI Grok) for advice based on your data.
 
-> Available in **English** and **Polish** &middot; Works on desktop and mobile (PWA)
+It is a **local-only** tool: a Vite frontend plus a small Node API server on `127.0.0.1`, with all data in a SQLite file on disk. There is no login, no cloud backend and no deployment. The owner can also keep separate profiles for other people (e.g. clients) and switch between them.
 
-**Planned rewrite:** local-only single-user tool (SQLite on disk, no auth, no Firebase/Vercel/Capacitor). See [todo.md](todo.md) and the target-direction note in [docs/FEATURES.md](docs/FEATURES.md).
+> Available in **English** and **Polish**.
 
 ---
 
 ## Features
 
-For a code-oriented map of pages, data model, APIs, roles, AI limits, sharing, and tests (current app + planned target), see [docs/FEATURES.md](docs/FEATURES.md). Setup: [docs/setup.md](docs/setup.md).
+|     | Feature                | Description                                                                                   |
+| --- | ---------------------- | --------------------------------------------------------------------------------------------- |
+| 📊  | **Dashboard**          | Charts for weight, calories and protein trends, plus a today overview                         |
+| 📓  | **Diary**              | Daily weight and macros with inline editing, sorting and multi-day management                 |
+| 📅  | **Calendar**           | Activities with time ranges, notes and custom activity categories                             |
+| 🧮  | **Calorie Calculator** | TDEE calculator based on the profile and activity level, with deficit targets                 |
+| 🤖  | **AI Assistant**       | Streaming chat with Grok, optional diary attachment, history stored in SQLite, no limits      |
+| 👥  | **People**             | `/admin` manages people (create, edit, delete); a sidebar switcher selects whose data you see |
+| ⚙️  | **Settings**           | Profile of the active person, activity categories, preferences and language                   |
 
-|     | Feature                | Description                                                                                 |
-| --- | ---------------------- | ------------------------------------------------------------------------------------------- |
-| 📊  | **Dashboard**          | Real-time charts for weight, calories, and protein trends at a glance                       |
-| 📓  | **Diary**              | Track daily calorie and macro intake with inline editing, sorting, and multi-day management |
-| 📅  | **Calendar**           | Full calendar with activity tracking, time ranges, notes, and custom activity categories    |
-| 🧮  | **Calorie Calculator** | TDEE calculator based on your profile and activity level with deficit targets               |
-| 🤖  | **AI Assistant**       | Chat with Grok for personalized nutrition advice with streaming responses                   |
-| 🏋️  | **Personal Trainer**   | Trainer-client connections, training session management, packages, and payment tracking     |
-| 👁️  | **Trainee View**       | Trainers can view client diary data (read-only) and manage their calendar                   |
-| ⚙️  | **Settings**           | Profile, preferences, activity categories, language, and data import/export                 |
-| 🛡️  | **Admin Panel**        | User management, message limits, usage analytics, and trainer role assignment               |
-| 🔐  | **Auth**               | One-tap Google Sign-In with secure per-user data and role-based access                      |
+Code-oriented map: [docs/FEATURES.md](docs/FEATURES.md). Detailed setup: [docs/setup.md](docs/setup.md).
 
-### AI Assistant
+---
 
-- **Context-aware** — Tailored to your profile and goals
-- **Diary attachment** — Share your data with the AI for deeper analysis
-- **Streaming** — Responses appear in real-time with rate limiting
-- **Flexible** — Use as a full page or from the sidebar
+## Getting started
 
-### Personal Trainer
+Requires **Node.js 24+**.
 
-- **Invite system** — Trainers generate invite codes, clients connect via code
-- **Training sessions** — Schedule, complete, cancel, and reactivate sessions
-- **Session packages** — Group sessions into packages with payment tracking
-- **Calendar integration** — Training sessions appear on the calendar with add, edit, and cancel support
-- **Trainee monitoring** — Read-only access to client diary and calendar data
+```bash
+npm install
+cp .env.example .env     # then set XAI_API_KEY
+npm run dev:all          # Vite on http://localhost:5173 + API on 127.0.0.1:3001
+```
+
+`.env`:
+
+```env
+XAI_API_KEY=your-xai-key                  # needed only for the AI chat
+# SQLITE_PATH=./data/preworkout.sqlite    # optional, default shown
+# API_PORT=3001                           # optional
+```
+
+### Database
+
+- SQLite file at `SQLITE_PATH`, default `data/preworkout.sqlite` (`data/` is git-ignored, created on first start).
+- Schema migrations in `db/migrations/` are applied automatically when the server starts.
+- Backup: stop the server and copy the `.sqlite` file (plus `-wal` / `-shm` if present).
+
+### Importing the old Firebase export
+
+A one-off CLI imports chosen parts of the owner's old export (`private-export/<date>/owner/users.json`) into SQLite. It is a dry run unless `--confirm` is passed and replaces only the selected parts:
+
+```bash
+npm run import:owner -- --all                      # dry run: show what would be imported
+npm run import:owner -- --profile --diary --confirm
+npm run import:owner -- --calendar --notes --dir private-export/<folder> --person owner --confirm
+```
+
+Parts: `--profile`, `--diary`, `--calendar` (entries + activity categories), `--notes`, or `--all`.
 
 ---
 
@@ -70,11 +87,10 @@ For a code-oriented map of pages, data model, APIs, roles, AI limits, sharing, a
 | Frontend      | React 19, TypeScript 5, Vite 7, Tailwind CSS 4                       |
 | UI            | Radix UI, shadcn/ui (New York), Lucide icons, Recharts, FullCalendar |
 | State & Forms | React Context, react-hook-form, Zod                                  |
-| Backend       | Local Node server (Hono, tsx), runs on this machine only             |
+| Backend       | Local Node server (Hono, tsx), bound to `127.0.0.1`                  |
 | Database      | SQLite file on disk (better-sqlite3), SQL migrations in `db/`        |
 | AI            | xAI Grok (via AI SDK)                                                |
 | i18n          | i18next (English, Polish)                                            |
-| Testing       | Vitest, React Testing Library                                        |
 | Code Quality  | ESLint, Prettier, Husky, lint-staged                                 |
 
 ---

@@ -13,10 +13,10 @@ Create a new page for this React SPA. Follow these steps:
    - Wrap content in a container with consistent page padding
    - Keep the page file focused — extract sub-components into separate files, types into `src/types/` (use existing domain file or create a new one), hooks into `src/hooks/`, and constants into `src/constants/`
 
-2. **Register the route** in [src/App.tsx](../../src/App.tsx):
-   - Add a `<Route>` element in the authenticated routes section
-   - Add the route to the `pageTitleKeys` map with the matching i18n key
-   - Use `<TrainerRoute>` wrapper if the page is trainer-only
+2. **Register the route** in [src/AppRoutes.tsx](../../src/AppRoutes.tsx):
+   - Add a `<Route>` element inside `PageRoutes`
+   - Add the route to the `PAGE_TITLE_KEYS` map in [src/components/AppLayout.tsx](../../src/components/AppLayout.tsx) with the matching i18n key
+   - Per-person data: read the active person via `useActivePerson()` / the existing contexts, never hardcode `OWNER_ID`
 
 3. **Add sidebar navigation** in [src/components/AppSidebar.tsx](../../src/components/AppSidebar.tsx):
    - Add the page to the appropriate nav group

@@ -49,17 +49,27 @@ Vite proxies `/api` to the API server (`API_PORT`, default `3001`). The server b
 
 ## NPM Scripts
 
-| Script                  | Command                            | Description                        |
-| ----------------------- | ---------------------------------- | ---------------------------------- |
-| `npm run dev`           | `vite`                             | Frontend dev server (`:5173`)      |
-| `npm run dev:server`    | `tsx watch server/index.ts`        | API + SQLite server (`:3001`)      |
-| `npm run dev:all`       | `concurrently … dev dev:server`    | Both in parallel                   |
-| `npm run start:server`  | `tsx server/index.ts`              | API server without watch           |
-| `npm run build`         | `tsc -b && vite build`             | Production frontend build          |
-| `npm run preview`       | `vite preview`                     | Preview build (proxies `/api` too) |
-| `npm run typecheck`     | `tsc --noEmit` (app, node, server) | Type checking (no emit)            |
-| `npm run lint`          | `eslint . --fix`                   | Lint and auto-fix                  |
-| `npm run format`        | `prettier --write .`               | Format all files                   |
-| `npm run test`          | `vitest run`                       | Unit tests (not maintained)        |
-| `npm run test:watch`    | `vitest`                           | Tests in watch mode                |
-| `npm run test:coverage` | `vitest run --coverage`            | Tests with coverage                |
+| Script                 | Command                              | Description                                |
+| ---------------------- | ------------------------------------ | ------------------------------------------ |
+| `npm run dev`          | `vite`                               | Frontend dev server (`:5173`)              |
+| `npm run dev:server`   | `tsx watch server/index.ts`          | API + SQLite server (`:3001`)              |
+| `npm run dev:all`      | `concurrently … dev dev:server`      | Both in parallel                           |
+| `npm run start:server` | `tsx server/index.ts`                | API server without watch                   |
+| `npm run build`        | `tsc -b && vite build`               | Production frontend build                  |
+| `npm run preview`      | `vite preview`                       | Preview build (proxies `/api` too)         |
+| `npm run import:owner` | `tsx scripts/import-owner-export.ts` | Import the old Firebase export (see below) |
+| `npm run typecheck`    | `tsc --noEmit` (app, node, server)   | Type checking (no emit)                    |
+| `npm run lint`         | `eslint . --fix`                     | Lint and auto-fix                          |
+| `npm run format`       | `prettier --write .`                 | Format all files                           |
+| `npm run validate`     | `typecheck && lint`                  | Full static check                          |
+
+There are no automated tests (owner decision). The Husky `pre-commit` hook runs lint-staged (ESLint + Prettier on staged files) and `npm run typecheck`.
+
+## Importing the old Firebase export
+
+```bash
+npm run import:owner -- --all                        # dry run
+npm run import:owner -- --profile --diary --calendar --notes --confirm
+```
+
+Reads `private-export/<folder>/owner/users.json` (newest folder by default, or `--dir <path>`) and replaces the selected parts of one person (`--person <id>`, default `owner`) in a single transaction. Nothing is written without `--confirm`. Messages, preferences, limits and trainer data are never imported.
