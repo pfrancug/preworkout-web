@@ -11,6 +11,7 @@ import { openDatabase } from './db.ts';
 import { loadEnv } from './env.ts';
 import { createDataRoutes } from './routes/data.ts';
 import { createGrokRoutes } from './routes/grok.ts';
+import { createExerciseRoutes } from './routes/training.ts';
 
 loadEnv();
 
@@ -21,6 +22,7 @@ const app = new Hono().basePath('/api');
 app.get('/health', (c) => c.json({ ok: true }));
 app.route('/', createGrokRoutes());
 app.route('/', createDataRoutes(db));
+app.route('/', createExerciseRoutes(db));
 
 app.onError((err, c) => {
   console.error(err);

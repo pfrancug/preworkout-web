@@ -1,0 +1,207 @@
+/**
+ * Training domain (exercise library, plans, workout logs): types + zod schemas
+ * shared by the local API (validation) and the frontend (forms, client).
+ * Calisthenics first; `modality` / `measurement` are the extension points for gym.
+ */
+import { z } from 'zod';
+
+export const EXERCISE_MODALITIES = [
+  'calisthenics',
+  'gym',
+  'cardio',
+  'mobility',
+  'other',
+] as const;
+export const EXERCISE_CATEGORIES = [
+  'push',
+  'pull',
+  'legs',
+  'core',
+  'skill',
+  'mobility',
+  'explosive',
+] as const;
+export const EXERCISE_DIFFICULTIES = [
+  'beginner',
+  'intermediate',
+  'advanced',
+  'elite',
+] as const;
+export const EXERCISE_MEASUREMENTS = [
+  'reps',
+  'hold',
+  'reps_weight',
+  'distance_time',
+] as const;
+export const ASSISTANCE_TYPES = ['none', 'band', 'partner', 'other'] as const;
+
+export type ExerciseModality = (typeof EXERCISE_MODALITIES)[number];
+export type ExerciseCategory = (typeof EXERCISE_CATEGORIES)[number];
+export type ExerciseDifficulty = (typeof EXERCISE_DIFFICULTIES)[number];
+export type ExerciseMeasurement = (typeof EXERCISE_MEASUREMENTS)[number];
+export type AssistanceType = (typeof ASSISTANCE_TYPES)[number];
+
+const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const text = (max: number) => z.string().trim().max(max);
+const optNumber = z.number().finite().nonnegative().nullable();
+const optInt = z.number().int().nonnegative().nullable();
+
+// Exercise library
+
+export const exerciseInputSchema = z.object({
+  name: text(120).min(1),
+  modality: z.enum(EXERCISE_MODALITIES),
+  category: z.enum(EXERCISE_CATEGORIES),
+  muscles: z.array(text(60)).max(20),
+  equipment: z.array(text(60)).max(20),
+  family: text(120).nullable(),
+  difficulty: z.enum(EXERCISE_DIFFICULTIES).nullable(),
+  measurement: z.enum(EXERCISE_MEASUREMENTS),
+  description: text(2000),
+  variants: z.array(text(200)).max(20),
+  prevExerciseId: z.string().nullable(),
+  nextExerciseId: z.string().nullable(),
+  archived: z.boolean(),
+});
+
+export type IExerciseInput = z.infer<typeof exerciseInputSchema>;
+
+export interface IExerciseLink {
+  source: string;
+  type: string;
+  url: string;
+  license: string | null;
+}
+
+export interface IExercise extends IExerciseInput {
+  id: string;
+  aliases: string[];
+  source: string;
+  sourceLicense: string | null;
+  sourceUrl: string | null;
+  links: IExerciseLink[];
+  isCustom: boolean;
+}
+
+// Training plans
+
+export const planExerciseSchema = z.object({
+  id: z.string().min(1).max(64),
+  exerciseId: z.string().min(1),
+  variant: text(200).nullable(),
+  targetSets: optInt,
+  targetRepsMin: optInt,
+  targetRepsMax: optInt,
+  targetHoldMin: optNumber,
+  targetHoldMax: optNumber,
+  targetWeightKg: optNumber,
+  targetRpe: z.number().min(0).max(10).nullable(),
+  restSeconds: optInt,
+  progressionTarget: text(500),
+  notes: text(1000),
+});
+
+export const planDaySchema = z.object({
+  id: z.string().min(1).max(64),
+  week: z.number().int().positive().nullable(),
+  name: text(120).min(1),
+  notes: text(1000),
+  exercises: z.array(planExerciseSchema).max(40),
+});
+
+export const planInputSchema = z.object({
+  name: text(120).min(1),
+  goal: text(500),
+  notes: text(2000),
+  startDate: DATE.nullable(),
+  endDate: DATE.nullable(),
+  weeks: z.number().int().positive().max(104).nullable(),
+  isActive: z.boolean(),
+  days: z.array(planDaySchema).max(60),
+});
+
+export type IPlanExercise = z.infer<typeof planExerciseSchema>;
+export type IPlanDay = z.infer<typeof planDaySchema>;
+export type ITrainingPlanInput = z.infer<typeof planInputSchema>;
+
+export interface ITrainingPlan extends ITrainingPlanInput {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ITrainingPlanSummary {
+  id: string;
+  name: string;
+  goal: string;
+  startDate: string | null;
+  endDate: string | null;
+  weeks: number | null;
+  isActive: boolean;
+  dayCount: number;
+  updatedAt: string;
+}
+
+// Workout logs
+
+export const workoutSetSchema = z.object({
+  isWarmup: z.boolean(),
+  reps: optInt,
+  holdSeconds: optNumber,
+  weightKg: optNumber,
+  distanceM: optNumber,
+  durationSeconds: optInt,
+  assistance: z.enum(ASSISTANCE_TYPES),
+  assistanceNote: text(200),
+  rpe: z.number().min(0).max(10).nullable(),
+  rir: z.number().int().min(0).max(10).nullable(),
+  restSeconds: optInt,
+  notes: text(500),
+});
+
+export const workoutExerciseSchema = z.object({
+  id: z.string().min(1).max(64),
+  exerciseId: z.string().min(1),
+  planExerciseId: z.string().nullable(),
+  variant: text(200).nullable(),
+  notes: text(1000),
+  sets: z.array(workoutSetSchema).max(50),
+});
+
+export const workoutInputSchema = z.object({
+  date: DATE,
+  title: text(120),
+  categoryId: z.string().nullable(),
+  calendarEntryId: z.string().nullable(),
+  planDayId: z.string().nullable(),
+  durationMin: z.number().int().nonnegative().max(1440).nullable(),
+  rpe: z.number().min(0).max(10).nullable(),
+  notes: text(4000),
+  exercises: z.array(workoutExerciseSchema).max(60),
+});
+
+export type IWorkoutSet = z.infer<typeof workoutSetSchema>;
+export type IWorkoutExercise = z.infer<typeof workoutExerciseSchema>;
+export type IWorkoutInput = z.infer<typeof workoutInputSchema>;
+
+export interface IWorkout extends IWorkoutInput {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IWorkoutSummary {
+  id: string;
+  date: string;
+  title: string;
+  categoryId: string | null;
+  planDayId: string | null;
+  planDayName: string | null;
+  planName: string | null;
+  durationMin: number | null;
+  rpe: number | null;
+  exerciseCount: number;
+  setCount: number;
+  /** Exercise names in order (for list display). */
+  exerciseNames: string[];
+}

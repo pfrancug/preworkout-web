@@ -1,0 +1,312 @@
+/**
+ * Training REST API:
+ *   /api/exercises                       exercise library (shared by all people)
+ *   /api/people/:personId/plans          training plans
+ *   /api/people/:personId/workouts       workout logs
+ */
+import type { DB } from '../db.ts';
+import type { Context, Hono } from 'hono';
+import type { ZodType } from 'zod';
+
+import { Hono as HonoApp } from 'hono';
+
+import {
+  exerciseInputSchema,
+  planInputSchema,
+  workoutInputSchema,
+} from '../../shared/training.ts';
+import * as exercisesRepo from '../training/exercises.ts';
+import * as plansRepo from '../training/plans.ts';
+import * as workoutsRepo from '../training/workouts.ts';
+
+type PersonApp = Hono<{ Variables: { personId: string } }>;
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Parse + validate a JSON body; returns the data or a 400 response. */
+const parseBody = async <T>(
+  c: Context,
+  schema: ZodType<T>,
+): Promise<{ data: T } | { response: Response }> => {
+  const body: unknown = await c.req.json().catch(() => undefined);
+  const result = schema.safeParse(body);
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    const where = issue?.path.join('.') || 'body';
+
+    return {
+      response: c.json(
+        { error: `Invalid ${where}: ${issue?.message ?? 'invalid'}` },
+        400,
+      ),
+    };
+  }
+
+  return { data: result.data };
+};
+
+export const createExerciseRoutes = (db: DB) => {
+  const app = new HonoApp();
+
+  app.get('/exercises', (c) => c.json(exercisesRepo.listExercises(db)));
+
+  app.get('/exercises/:id', (c) => {
+    const exercise = exercisesRepo.getExercise(db, c.req.param('id'));
+
+    return exercise
+      ? c.json(exercise)
+      : c.json({ error: 'Exercise not found' }, 404);
+  });
+
+  app.post('/exercises', async (c) => {
+    const parsed = await parseBody(c, exerciseInputSchema);
+    if ('response' in parsed) {
+      return parsed.response;
+    }
+    const { prevExerciseId, nextExerciseId } = parsed.data;
+    const missing = exercisesRepo.missingExerciseIds(
+      db,
+      [prevExerciseId, nextExerciseId].filter((id): id is string => !!id),
+    );
+    if (missing.length > 0) {
+      return c.json({ error: `Unknown exercise: ${missing[0]}` }, 400);
+    }
+
+    return c.json(exercisesRepo.createExercise(db, parsed.data), 201);
+  });
+
+  app.put('/exercises/:id', async (c) => {
+    const parsed = await parseBody(c, exerciseInputSchema);
+    if ('response' in parsed) {
+      return parsed.response;
+    }
+    const id = c.req.param('id');
+    const { prevExerciseId, nextExerciseId } = parsed.data;
+    if (prevExerciseId === id || nextExerciseId === id) {
+      return c.json({ error: 'An exercise cannot link to itself' }, 400);
+    }
+    const missing = exercisesRepo.missingExerciseIds(
+      db,
+      [prevExerciseId, nextExerciseId].filter((x): x is string => !!x),
+    );
+    if (missing.length > 0) {
+      return c.json({ error: `Unknown exercise: ${missing[0]}` }, 400);
+    }
+    const exercise = exercisesRepo.updateExercise(db, id, parsed.data);
+
+    return exercise
+      ? c.json(exercise)
+      : c.json({ error: 'Exercise not found' }, 404);
+  });
+
+  app.delete('/exercises/:id', (c) => {
+    const result = exercisesRepo.deleteExercise(db, c.req.param('id'));
+    switch (result) {
+      case 'ok':
+        return c.body(null, 204);
+      case 'not_found':
+        return c.json({ error: 'Exercise not found' }, 404);
+      case 'not_custom':
+        return c.json(
+          { error: 'Library exercises cannot be deleted; archive them' },
+          409,
+        );
+      default:
+        return c.json(
+          { error: 'Exercise is used in plans or workouts; archive it' },
+          409,
+        );
+    }
+  });
+
+  return app;
+};
+
+export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
+  // Training plans
+  person.get('/plans', (c) =>
+    c.json(plansRepo.listPlans(db, c.get('personId'))),
+  );
+
+  person.get('/plans/:planId', (c) => {
+    const plan = plansRepo.getPlan(
+      db,
+      c.get('personId'),
+      c.req.param('planId'),
+    );
+
+    return plan ? c.json(plan) : c.json({ error: 'Plan not found' }, 404);
+  });
+
+  const validatePlan = (
+    planId: string | null,
+    data: Parameters<typeof plansRepo.createPlan>[2],
+  ): string | null => {
+    const missing = exercisesRepo.missingExerciseIds(
+      db,
+      data.days.flatMap((d) => d.exercises.map((e) => e.exerciseId)),
+    );
+    if (missing.length > 0) {
+      return `Unknown exercise: ${missing[0]}`;
+    }
+    const ids = data.days.flatMap((d) => [
+      d.id,
+      ...d.exercises.map((e) => e.id),
+    ]);
+    if (new Set(ids).size !== ids.length) {
+      return 'Duplicate day / exercise ids';
+    }
+    if (plansRepo.foreignPlanItemIds(db, planId, data).length > 0) {
+      return 'Day / exercise ids belong to another plan';
+    }
+    if (data.startDate && data.endDate && data.endDate < data.startDate) {
+      return 'End date is before start date';
+    }
+
+    return null;
+  };
+
+  person.post('/plans', async (c) => {
+    const parsed = await parseBody(c, planInputSchema);
+    if ('response' in parsed) {
+      return parsed.response;
+    }
+    const error = validatePlan(null, parsed.data);
+    if (error) {
+      return c.json({ error }, 400);
+    }
+
+    return c.json(
+      plansRepo.createPlan(db, c.get('personId'), parsed.data),
+      201,
+    );
+  });
+
+  person.put('/plans/:planId', async (c) => {
+    const parsed = await parseBody(c, planInputSchema);
+    if ('response' in parsed) {
+      return parsed.response;
+    }
+    const planId = c.req.param('planId');
+    const error = validatePlan(planId, parsed.data);
+    if (error) {
+      return c.json({ error }, 400);
+    }
+    const plan = plansRepo.updatePlan(
+      db,
+      c.get('personId'),
+      planId,
+      parsed.data,
+    );
+
+    return plan ? c.json(plan) : c.json({ error: 'Plan not found' }, 404);
+  });
+
+  person.post('/plans/:planId/activate', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      active?: unknown;
+    };
+    const active = body.active !== false;
+    const ok = plansRepo.setPlanActive(
+      db,
+      c.get('personId'),
+      c.req.param('planId'),
+      active,
+    );
+
+    return ok ? c.body(null, 204) : c.json({ error: 'Plan not found' }, 404);
+  });
+
+  person.delete('/plans/:planId', (c) =>
+    plansRepo.deletePlan(db, c.get('personId'), c.req.param('planId'))
+      ? c.body(null, 204)
+      : c.json({ error: 'Plan not found' }, 404),
+  );
+
+  // Workout logs
+  person.get('/workouts', (c) => {
+    const from = c.req.query('from') ?? null;
+    const to = c.req.query('to') ?? null;
+    if ((from && !DATE_RE.test(from)) || (to && !DATE_RE.test(to))) {
+      return c.json({ error: 'Invalid date range' }, 400);
+    }
+
+    return c.json(workoutsRepo.listWorkouts(db, c.get('personId'), from, to));
+  });
+
+  person.get('/workouts/:workoutId', (c) => {
+    const workout = workoutsRepo.getWorkout(
+      db,
+      c.get('personId'),
+      c.req.param('workoutId'),
+    );
+
+    return workout
+      ? c.json(workout)
+      : c.json({ error: 'Workout not found' }, 404);
+  });
+
+  const validateWorkout = (
+    personId: string,
+    data: Parameters<typeof workoutsRepo.createWorkout>[2],
+  ): string | null => {
+    const missing = exercisesRepo.missingExerciseIds(
+      db,
+      data.exercises.map((e) => e.exerciseId),
+    );
+    if (missing.length > 0) {
+      return `Unknown exercise: ${missing[0]}`;
+    }
+    if (
+      data.planDayId &&
+      !plansRepo.planDayBelongsTo(db, personId, data.planDayId)
+    ) {
+      return 'Unknown plan day';
+    }
+
+    return null;
+  };
+
+  person.post('/workouts', async (c) => {
+    const parsed = await parseBody(c, workoutInputSchema);
+    if ('response' in parsed) {
+      return parsed.response;
+    }
+    const error = validateWorkout(c.get('personId'), parsed.data);
+    if (error) {
+      return c.json({ error }, 400);
+    }
+
+    return c.json(
+      workoutsRepo.createWorkout(db, c.get('personId'), parsed.data),
+      201,
+    );
+  });
+
+  person.put('/workouts/:workoutId', async (c) => {
+    const parsed = await parseBody(c, workoutInputSchema);
+    if ('response' in parsed) {
+      return parsed.response;
+    }
+    const error = validateWorkout(c.get('personId'), parsed.data);
+    if (error) {
+      return c.json({ error }, 400);
+    }
+    const workout = workoutsRepo.updateWorkout(
+      db,
+      c.get('personId'),
+      c.req.param('workoutId'),
+      parsed.data,
+    );
+
+    return workout
+      ? c.json(workout)
+      : c.json({ error: 'Workout not found' }, 404);
+  });
+
+  person.delete('/workouts/:workoutId', (c) =>
+    workoutsRepo.deleteWorkout(db, c.get('personId'), c.req.param('workoutId'))
+      ? c.body(null, 204)
+      : c.json({ error: 'Workout not found' }, 404),
+  );
+};
