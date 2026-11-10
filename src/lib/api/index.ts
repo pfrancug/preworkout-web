@@ -2,7 +2,6 @@
 
 export * from './activity-categories';
 export * from './calendar';
-export * from './data-transfer';
 export * from './diary';
 export * from './http';
 export * from './messages';

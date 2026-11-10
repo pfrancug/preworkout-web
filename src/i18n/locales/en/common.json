@@ -27,7 +27,6 @@
     "settingsProfile": "Profile",
     "settingsCategories": "Activities",
     "settingsPreferences": "Preferences",
-    "settingsData": "Data & Account",
     "admin": "People",
     "administration": "Management",
     "anonymous": "Anonymous",
@@ -36,9 +35,5 @@
     "owner": "Owner",
     "switchPerson": "Switch person",
     "managePeople": "Manage people"
-  },
-  "pwa": {
-    "title": "Install PreWorkout",
-    "description": "Tap the Share button, then \"Add to Home Screen\" for a native app experience."
   }
 }

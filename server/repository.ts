@@ -516,26 +516,7 @@ export const replaceMessages = (
   })();
 };
 
-// Export / import / delete
-
-export const exportPersonData = (db: DB, personId: string): IAllUserData => {
-  const messages = getMessages(db, personId);
-  const data = getDiary(db, personId);
-  const calendarEntries = getCalendarEntries(db, personId);
-  const calendarNotes = getCalendarNotes(db, personId);
-
-  return {
-    settings: getSettings(db, personId),
-    preferences: getPreferences(db),
-    messages: messages.length ? messages : null,
-    data: data.length ? data : null,
-    calendarEntries: Object.keys(calendarEntries).length
-      ? calendarEntries
-      : null,
-    calendarNotes: Object.keys(calendarNotes).length ? calendarNotes : null,
-    activityCategories: getCategories(db, personId),
-  };
-};
+// Import (used by scripts/import-owner-export.ts)
 
 export const importPersonData = (
   db: DB,
@@ -575,31 +556,6 @@ export const importPersonData = (
     }
     if (data.activityCategories) {
       replaceCategories(db, personId, data.activityCategories);
-    }
-  })();
-};
-
-/** Delete all data of a person but keep the person row (profile reset to empty). */
-export const deletePersonData = (db: DB, personId: string): void => {
-  db.transaction(() => {
-    for (const table of [
-      'diary_entries',
-      'activity_categories',
-      'calendar_entries',
-      'calendar_notes',
-      'chat_messages',
-    ]) {
-      db.prepare(`DELETE FROM ${table} WHERE person_id = ?`).run(personId);
-    }
-    db.prepare(
-      `UPDATE people SET name = '', age = '', height = '', sex = '', avatar_url = NULL,
-         categories_initialized = 0, updated_at = ? WHERE id = ?`,
-    ).run(now(), personId);
-    const person = db
-      .prepare('SELECT is_owner FROM people WHERE id = ?')
-      .get(personId) as { is_owner: number } | undefined;
-    if (person?.is_owner === 1) {
-      db.prepare('DELETE FROM app_preferences').run();
     }
   })();
 };

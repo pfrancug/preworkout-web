@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 
 import { useSettings } from '@contexts/useSettings';
 import { cn } from '@lib/utils';
+import { Slot } from 'radix-ui';
 import { createContext, useCallback, useContext, useState } from 'react';
 
 const PANEL_WIDTH = '28rem';
@@ -91,17 +92,16 @@ export const RightPanelTrigger = ({
 }) => {
   const { toggle } = useRightPanel();
 
+  // Slot: the child (e.g. a <Button>) is the clickable element — no nested <button>
   return (
-    <button
-      disabled={disabled}
+    <Slot.Root
       onClick={disabled ? undefined : toggle}
-      type={'button'}
       className={cn(
         'cursor-pointer disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
     >
       {children}
-    </button>
+    </Slot.Root>
   );
 };

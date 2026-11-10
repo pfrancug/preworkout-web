@@ -5,7 +5,6 @@ import chat from './chat.json';
 import common from './common.json';
 import dashboard from './dashboard.json';
 import diary from './diary.json';
-import legal from './legal.json';
 import settings from './settings.json';
 
 export const en = {
@@ -17,5 +16,4 @@ export const en = {
   ...chat,
   ...calculator,
   ...settings,
-  ...legal,
 };

@@ -1,6 +1,5 @@
 import type {
   IActivityCategory,
-  IAllUserData,
   ICalendarEntry,
   IChatMessage,
   IPersonInput,
@@ -209,25 +208,6 @@ export const createDataRoutes = (db: DB) => {
   });
   person.delete('/messages', (c) => {
     repo.replaceMessages(db, c.get('personId'), []);
-
-    return c.body(null, 204);
-  });
-
-  // Export / import / delete all data of a person
-  person.get('/export', (c) =>
-    c.json(repo.exportPersonData(db, c.get('personId'))),
-  );
-  person.post('/import', async (c) => {
-    const data = await c.req.json<Partial<IAllUserData>>();
-    if (!data || typeof data !== 'object' || Array.isArray(data)) {
-      return c.json({ error: 'Invalid import payload' }, 400);
-    }
-    repo.importPersonData(db, c.get('personId'), data);
-
-    return c.body(null, 204);
-  });
-  person.delete('/data', (c) => {
-    repo.deletePersonData(db, c.get('personId'));
 
     return c.body(null, 204);
   });

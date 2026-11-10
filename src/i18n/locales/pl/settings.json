@@ -28,10 +28,6 @@
         "label": "Domyślny widok"
       }
     },
-    "data": {
-      "pageTitle": "Dane i konto",
-      "pageDescription": "Zarządzaj eksportem, importem danych i kontem."
-    },
     "categories": {
       "pageTitle": "Kategorie aktywności",
       "pageDescription": "Twórz i zarządzaj typami aktywności w kalendarzu.",
@@ -84,26 +80,6 @@
       "removeSuccess": "Zdjęcie profilowe usunięte.",
       "removeError": "Nie udało się usunąć zdjęcia.",
       "invalidType": "Proszę wybrać plik graficzny."
-    },
-    "dataAccount": {
-      "title": "Twoje dane",
-      "description": "Pobierz lub zaimportuj swoje dane.",
-      "downloadData": "Pobierz moje dane",
-      "downloadSuccess": "Dane zostały pobrane.",
-      "downloadError": "Nie udało się pobrać danych.",
-      "deleteData": "Usuń wszystkie dane",
-      "deleteDataConfirm": "Czy na pewno chcesz usunąć wszystkie dane? Obejmuje to dziennik, wiadomości i ustawienia. Tej operacji nie można cofnąć.",
-      "deleteDataSuccess": "Wszystkie dane zostały usunięte.",
-      "deleteDataError": "Nie udało się usunąć danych.",
-      "importData": "Importuj dane",
-      "importConfirm": "To nadpisze istniejące dane zaimportowanym plikiem. Czy na pewno?",
-      "importSuccess": "Dane zaimportowane pomyślnie.",
-      "importError": "Nie udało się zaimportować danych. Upewnij się, że plik jest prawidłowym eksportem PreWorkout."
-    },
-    "dangerZone": {
-      "title": "Strefa zagrożenia",
-      "description": "Nieodwracalne i destrukcyjne działania.",
-      "deleteDataDescription": "Usuń wszystkie wpisy dziennika, wiadomości i ustawienia."
     }
   }
 }

@@ -1,4 +1,3 @@
-import { IOSInstallPrompt } from '@components/IOSInstallPrompt';
 import { Toaster } from '@components/ui/sonner';
 import { ActivePersonProvider } from '@contexts/ActivePersonProvider';
 import { PersonScope } from '@contexts/PersonScope';
@@ -24,7 +23,6 @@ export const App = () => {
       <ActivePersonProvider>
         <PersonScope>
           <AppRoutes />
-          <IOSInstallPrompt />
         </PersonScope>
       </ActivePersonProvider>
 

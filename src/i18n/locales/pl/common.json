@@ -27,7 +27,6 @@
     "settingsProfile": "Profil",
     "settingsCategories": "Aktywności",
     "settingsPreferences": "Preferencje",
-    "settingsData": "Dane i konto",
     "admin": "Osoby",
     "administration": "Zarządzanie",
     "anonymous": "Anonim",
@@ -36,9 +35,5 @@
     "owner": "Właściciel",
     "switchPerson": "Przełącz osobę",
     "managePeople": "Zarządzaj osobami"
-  },
-  "pwa": {
-    "title": "Zainstaluj PreWorkout",
-    "description": "Kliknij przycisk Udostępnij, a następnie \"Dodaj do ekranu początkowego\"."
   }
 }

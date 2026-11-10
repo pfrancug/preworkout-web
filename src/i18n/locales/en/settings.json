@@ -28,10 +28,6 @@
         "label": "Default View"
       }
     },
-    "data": {
-      "pageTitle": "Data & Account",
-      "pageDescription": "Manage your data exports, imports, and account."
-    },
     "categories": {
       "pageTitle": "Activity Categories",
       "pageDescription": "Create and manage your activity types for the calendar.",
@@ -84,26 +80,6 @@
       "removeSuccess": "Profile photo removed.",
       "removeError": "Failed to remove photo.",
       "invalidType": "Please select an image file."
-    },
-    "dataAccount": {
-      "title": "Your Data",
-      "description": "Download or import your data.",
-      "downloadData": "Download My Data",
-      "downloadSuccess": "Your data has been downloaded.",
-      "downloadError": "Failed to download data.",
-      "deleteData": "Delete All Data",
-      "deleteDataConfirm": "Are you sure you want to delete all your data? This includes your diary, messages, and settings. This action cannot be undone.",
-      "deleteDataSuccess": "All your data has been deleted.",
-      "deleteDataError": "Failed to delete data.",
-      "importData": "Import Data",
-      "importConfirm": "This will overwrite your existing data with the imported file. Are you sure?",
-      "importSuccess": "Data imported successfully.",
-      "importError": "Failed to import data. Make sure the file is a valid PreWorkout export."
-    },
-    "dangerZone": {
-      "title": "Danger Zone",
-      "description": "Irreversible and destructive actions.",
-      "deleteDataDescription": "Remove all diary entries, messages, and settings."
     }
   }
 }

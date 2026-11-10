@@ -83,7 +83,7 @@ export interface IChatMessage<TDataset = unknown> {
   role: string;
 }
 
-/** Full export / import payload of one person's data. */
+/** Import payload of one person's data (scripts/import-owner-export.ts). */
 export interface IAllUserData {
   settings: IUserSettings | null;
   preferences: IUserPreferences | null;

@@ -1,6 +1,5 @@
 export type {
   IActivityCategory,
-  IAllUserData,
   ICalendarEntries,
   ICalendarEntry,
   ICalendarNotes,

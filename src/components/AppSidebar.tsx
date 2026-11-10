@@ -1,5 +1,4 @@
 import { PersonSwitcher } from '@components/PersonSwitcher';
-import { Avatar, AvatarFallback, AvatarImage } from '@components/ui/avatar';
 import {
   Sidebar,
   SidebarContent,
@@ -14,12 +13,10 @@ import {
 } from '@components/ui/sidebar';
 import { useSidebar } from '@components/ui/sidebar-context';
 import { useSettings } from '@contexts/useSettings';
-import { getInitials } from '@lib/person';
 import {
   BookOpen,
   Calculator,
   CalendarDays,
-  Database,
   Dumbbell,
   Globe,
   Home,
@@ -76,21 +73,13 @@ const settingsItems = [
     icon: SlidersHorizontal,
     path: '/settings/preferences',
   },
-  {
-    titleKey: 'nav.settingsData',
-    icon: Database,
-    path: '/settings/data',
-  },
 ];
 
 export const AppSidebar = () => {
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const { isMobile, setOpenMobile } = useSidebar();
-  const { settings, changeLanguage } = useSettings();
-
-  const displayName = settings.name || t('nav.anonymous');
-  const initials = getInitials(displayName);
+  const { changeLanguage } = useSettings();
 
   const isActive = (path: string) => {
     if (path === '/dashboard') {
@@ -229,31 +218,6 @@ export const AppSidebar = () => {
               <Globe />
 
               <span>{i18n.language === 'pl' ? 'English' : 'Polski'}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              asChild
-              size={'lg'}
-              tooltip={t('nav.settingsProfile')}
-            >
-              <Link
-                onClick={() => isMobile && setOpenMobile(false)}
-                to={'/settings/profile'}
-              >
-                <Avatar className={'h-8 w-8 rounded-lg'}>
-                  <AvatarImage alt={displayName} src={settings.avatarUrl} />
-
-                  <AvatarFallback className={'rounded-lg'}>
-                    {initials}
-                  </AvatarFallback>
-                </Avatar>
-
-                <div className={'grid flex-1 text-left text-sm leading-tight'}>
-                  <span className={'truncate font-medium'}>{displayName}</span>
-                </div>
-              </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

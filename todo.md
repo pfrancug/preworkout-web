@@ -104,7 +104,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 - [x] API: usunąć sprawdzanie Bearer Firebase JWT z `api/ai/grok.ts` (`verifyFirebaseToken`), cały `api/lib/verify-token.ts`, `api/lib/auth.ts` (+ testy). Lokalne `/api/ai/grok` **bez** auth (apliacja tylko na localhost).
 - [x] Usunąć custom claims / skrypty: `scripts/set-admin.ts`; logikę `isAdmin` opartą o token — `/admin` dostępne lokalnie jak reszta UI właściciela.
 - [x] Usunąć zależność od `updateUserDirectory` przy „logowaniu”.
-- [ ] Wyczyścić i18n `auth.json` i linki login/privacy z UI. _(Zrobione: `auth.json`, `nav.logout`, `legal.backToLogin`, wszystkie linki do logowania. Zostały linki do `/privacy` i `/terms` w `DataSettingsPage` — znikają razem ze stronami w sekcji 9.)_
+- [x] Wyczyścić i18n `auth.json` i linki login/privacy z UI. _(`auth.json`, `nav.logout`, `legal.backToLogin`, linki do logowania; linki `/privacy` i `/terms` zniknęły razem z `DataSettingsPage` w sekcji 9.)_
 
 ---
 
@@ -201,10 +201,10 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 **Co → co:** self-serve SaaS pages → brak (backup = skrypt 1.1; zarządzanie danymi lokalnie).
 
-- [ ] Usunąć `/settings/data` → `DataSettingsPage`; wpisy w sidebar / title map.
-- [ ] Helpery `importAllUserData` / `loadAllUserData` / `validate-import` — tylko jeśli potrzebne skryptowi migracji; inaczej usunąć.
-- [ ] Usunąć `/privacy`, `/terms` (`PrivacyPage`, `TermsPage` + testy) i linki.
-- [ ] Usunąć i18n `legal.json`, `settings.dataAccount.*`.
+- [x] Usunąć `/settings/data` → `DataSettingsPage`; wpisy w sidebar / title map.
+- [x] Helpery `importAllUserData` / `loadAllUserData` / `validate-import` — tylko jeśli potrzebne skryptowi migracji; inaczej usunąć. _(Usunięte razem z endpointami `/export`, `/import`, `DELETE /data`; skrypt importu używa tylko `importPersonData` z `server/repository.ts`.)_
+- [x] Usunąć `/privacy`, `/terms` (`PrivacyPage`, `TermsPage` + testy) i linki.
+- [x] Usunąć i18n `legal.json`, `settings.dataAccount.*`. _(+ `settings.data`, `settings.dangerZone`, `nav.settingsData`)_
 - [x] Usunąć e2e `account-deletion.spec.ts`.
 
 ---
@@ -213,9 +213,9 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 **Decyzja:** apka **tylko** na lokalnym komputerze — Capacitor i plany mobile wyrzucamy.
 
-- [ ] Usunąć `docs/TODO-capacitor-mobile.md`.
-- [ ] Przeskanować repo pod kątem wzmianek Capacitor / native iOS / `@capacitor/*` i usunąć (obecnie głównie ten doc; brak zainstalowanych paczek Capacitor).
-- [ ] Usunąć / uprościć `IOSInstallPrompt` i PWA-orientowany copy (readme „mobile (PWA)”), skoro target = local desktop browser/tool.
+- [x] Usunąć `docs/TODO-capacitor-mobile.md`.
+- [x] Przeskanować repo pod kątem wzmianek Capacitor / native iOS / `@capacitor/*` i usunąć (obecnie głównie ten doc; brak zainstalowanych paczek Capacitor).
+- [x] Usunąć / uprościć `IOSInstallPrompt` i PWA-orientowany copy (readme „mobile (PWA)”), skoro target = local desktop browser/tool. _(Usunięty `IOSInstallPrompt` + i18n `pwa.*`, meta `apple-mobile-web-app-*` i `apple-touch-icon`. Manifestu ani service workera nie było — nie dodajemy.)_
 
 ---
 
