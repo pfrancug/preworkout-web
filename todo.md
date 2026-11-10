@@ -119,10 +119,10 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 - [x] Usunąć skrypty npm: `firebase:deploy:rules`, `firebase:emulators`; plik `.env.test` (emulatory); flagę `VITE_USE_EMULATORS`.
 - [x] Usunąć `tests/database-rules.test.ts` i e2e oparte o emulatory. _(Razem z `e2e/` i `playwright.config.ts`; usunięte też `@playwright/test`, `test:e2e*`, `dev:test`.)_
 - [x] Usunąć deps: `firebase`, `firebase-admin`, `jose` (było tylko pod JWT Firebase).
-- [ ] Usunąć env: wszystkie `VITE_FIREBASE_*`, `FIREBASE_SERVICE_ACCOUNT` z `.env.example` / lokalnych `.env*`; zaktualizować `docs/setup.md`. _(Zrobione w `.env.example` i `docs/setup.md`. Zostaje lokalny `.env` właściciela — usuwa właściciel.)_
+- [x] Usunąć env: wszystkie `VITE_FIREBASE_*`, `FIREBASE_SERVICE_ACCOUNT` z `.env.example` / lokalnych `.env*`; zaktualizować `docs/setup.md`. _(Zrobione 2026-11-10: lokalny .env ma tylko XAI_API_KEY, secrets/ usuniete.)_
 - [x] Usunąć instrukcje: `.github/instructions/firebase.instructions.md`, fragmenty firebase w `migrations.instructions.md` / Copilot. _(`migrations.instructions.md` i `api.instructions.md` przepisane pod SQL / `server/`.)_
 - [x] Usunąć stare migracje RTDB: `migrations/001-*.ts` … `006-*.ts` (nie mylić z nowymi migracjami SQL).
-- [ ] Po eksporcie/purge: usunąć lokalnie `secrets/google-credentials.json` / service account (katalog `secrets/` już w gitignore) — nie trzymać zbędnie. _(Do zrobienia ręcznie przez właściciela — repo już go nie używa.)_
+- [x] Po eksporcie/purge: usunąć lokalnie `secrets/google-credentials.json` / service account (katalog `secrets/` już w gitignore) — nie trzymać zbędnie. _(Zrobione 2026-11-10: lokalny .env ma tylko XAI_API_KEY, secrets/ usuniete.)_
 - [x] Usunąć skrypty Admin one-off po użyciu: `export-owner-data`, `purge-other-users`, `set-admin`, `set-trainer` (albo przenieść poza repo).
 
 ---
@@ -139,7 +139,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
   - mały lokalny serwer Node (np. `server/` albo `scripts/dev-server.ts` / Express / native `node:http`) serwujący m.in. `POST /api/ai/grok` (logika ze `api/ai/grok.ts` + `tools.ts`, bez Edge `runtime` / bez auth);
   - ten sam proces (lub towarzyszący) obsługuje CRUD SQLite dla frontendu (REST lub RPC) — decyzja implementacyjna, byle lokalnie na dysku.
 - [x] npm scripts: np. `dev` (Vite), `dev:server` (API+SQLite), ewentualnie `dev:all` (równolegle); bez `vercel`. _(+ `start:server`.)_
-- [ ] Env **lokalny** `.env` (gitignore): zostaje co najmniej `XAI_API_KEY`; ścieżka do DB opcjonalnie `SQLITE_PATH=./data/preworkout.sqlite` (katalog `data/` w gitignore). Brak Firebase/Vercel secrets. _(Kod czyta tylko `XAI_API_KEY`, opcjonalnie `SQLITE_PATH` / `API_PORT`; linie Firebase w lokalnym `.env` usuwa właściciel.)_
+- [x] Env **lokalny** `.env` (gitignore): zostaje co najmniej `XAI_API_KEY`; ścieżka do DB opcjonalnie `SQLITE_PATH=./data/preworkout.sqlite` (katalog `data/` w gitignore). Brak Firebase/Vercel secrets. _(Zrobione 2026-11-10: lokalny .env ma tylko XAI_API_KEY, secrets/ usuniete.)_
 - [x] Zaktualizować `.env.example` pod ten zestaw.
 - [x] Usunąć wzmianki Vercel z `docs/setup.md`, badge/tech stack w readme (przy porządkach docs). _(`docs/FEATURES.md` — przy porządkach w sekcji 12.)_
 
