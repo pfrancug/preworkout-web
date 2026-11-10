@@ -223,10 +223,10 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 **Zasada właściciela:** testów (vitest / e2e) **nie piszemy, nie poprawiamy i nie utrzymujemy**. Plik testu, który odwołuje się do usuniętego kodu, po prostu kasujemy zamiast go edytować.
 
-- [ ] `package.json`: `test` / `test:e2e` / `validate` — no-op lub `validate` bez testów.
-- [ ] Husky: `.husky/pre-commit` = lint-staged + typecheck (już bez testów); ewentualnie poluzować typecheck w trakcie pół-migracji.
+- [x] `package.json`: `test` / `test:e2e` / `validate` — no-op lub `validate` bez testów. _(Skrypty `test*` usunięte, `validate` = typecheck + lint. Usunięte wszystkie pliki `*.test.*`, `src/test/`, `vitest.config.ts` i deps vitest / @vitest/coverage-v8 / @testing-library/\* / jsdom.)_
+- [x] Husky: `.husky/pre-commit` = lint-staged + typecheck (już bez testów); ewentualnie poluzować typecheck w trakcie pół-migracji.
 - [x] Nie naprawiać starych e2e / rules tests — i tak znikają z Firebase/Vercel. _(e2e i rules tests usuniete w sekcji 4)_
-- [ ] Brak GitHub Actions workflows do wyłączania (tylko Copilot w `.github/`).
+- [x] Brak GitHub Actions workflows do wyłączania (tylko Copilot w `.github/`). _(Potwierdzone: brak `.github/workflows/`.)_
 
 ---
 
