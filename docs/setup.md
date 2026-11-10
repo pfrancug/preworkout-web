@@ -66,14 +66,6 @@ VITE_FIREBASE_MEASUREMENT_ID=
 | `npm run test:e2e:ui`   | `npx playwright test --ui`          | E2E tests with interactive UI   |
 | `npm run preview`       | `vite preview`                      | Preview production build        |
 
-## Admin Scripts
-
-```bash
-npx tsx scripts/set-admin.ts <USER_UID>      # Grant admin claim
-```
-
-Requires `GOOGLE_APPLICATION_CREDENTIALS` env var pointing to a Firebase service account key file.
-
 ## Firebase Emulators
 
 ```bash

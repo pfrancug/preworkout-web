@@ -44,15 +44,12 @@ const getPageTitleKey = (pathname: string): string => {
   return 'nav.dashboard';
 };
 
-interface AuthenticatedLayoutProps {
+interface AppLayoutProps {
   chatContent: ReactNode;
   children: ReactNode;
 }
 
-export const AuthenticatedLayout = ({
-  chatContent,
-  children,
-}: AuthenticatedLayoutProps) => {
+export const AppLayout = ({ chatContent, children }: AppLayoutProps) => {
   const { t } = useTranslation();
   const { preferences } = useSettings();
   const location = useLocation();

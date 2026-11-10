@@ -12,8 +12,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@components/ui/tooltip';
+import { OWNER_ID } from '@constants/owner';
 import { CHAT_ROLES } from '@constants/storage';
-import { useAuth } from '@contexts/useAuth';
 import { useSettings } from '@contexts/useSettings';
 import {
   clearUserMessages,
@@ -54,7 +54,6 @@ const LoadingDots = () => (
 export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
   const { t } = useTranslation();
   const { settings } = useSettings();
-  const { user } = useAuth();
   const navigate = useNavigate();
 
   const isPage = variant === 'page';
@@ -142,18 +141,14 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
 
   // Load remaining daily message count
   useEffect(() => {
-    if (!user) {
-      return;
-    }
-
     const load = async () => {
-      const { disabled, remaining } = await loadChatLimitStatus(user.uid);
+      const { disabled, remaining } = await loadChatLimitStatus(OWNER_ID);
       setIsChatDisabled(disabled);
       setRemainingMessages(remaining);
     };
 
     load();
-  }, [user]);
+  }, []);
 
   // Initialize with welcome message on first render
   useEffect(() => {
@@ -167,13 +162,9 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
 
   // Subscribe to messages from Firebase for logged-in user (load only)
   useEffect(() => {
-    if (!user) {
-      return;
-    }
-
     let isFirst = true;
     const unsubscribe = subscribeToUserMessages(
-      user.uid,
+      OWNER_ID,
       (firebaseMessages) => {
         if (firebaseMessages.length > 0) {
           setMessages(firebaseMessages);
@@ -194,7 +185,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
     );
 
     return () => unsubscribe();
-  }, [user]);
+  }, []);
 
   const isAnimating = useRef(false);
 
@@ -208,7 +199,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
   }, [messages]);
 
   const handleSubmit = async () => {
-    if (!user || isChatDisabled || isLimitReached) {
+    if (isChatDisabled || isLimitReached) {
       return;
     }
 
@@ -303,7 +294,6 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
       systemInstruction,
       messages: aiMessages,
       userMessage: userMessageContent,
-      authToken: await user.getIdToken(),
     };
 
     const callbacks = {
@@ -349,10 +339,10 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
     } finally {
       setIsStreaming(false);
       // Save to Firebase after streaming completes
-      if (user && finalMessages.length > 1) {
+      if (finalMessages.length > 1) {
         try {
-          await saveUserMessages(user.uid, finalMessages);
-          const remaining = await getRemainingMessages(user.uid);
+          await saveUserMessages(OWNER_ID, finalMessages);
+          const remaining = await getRemainingMessages(OWNER_ID);
           setRemainingMessages(remaining);
         } catch {
           toast.error(t('common.saveError'));
@@ -525,7 +515,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
 
       {/* Input */}
       <div className={'shrink-0 px-4 pt-4 pb-6'}>
-        {user && !isUnlimited && (
+        {!isUnlimited && (
           <p
             className={cn(
               'mb-2 text-center text-xs',
@@ -630,11 +620,9 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
                       )}
                       onClick={() => {
                         setMessages((prev) => [prev[0]]);
-                        if (user) {
-                          clearUserMessages(user.uid).catch(() => {
-                            toast.error(t('common.saveError'));
-                          });
-                        }
+                        clearUserMessages(OWNER_ID).catch(() => {
+                          toast.error(t('common.saveError'));
+                        });
                       }}
                     >
                       <Trash2 className={'h-3.5 w-3.5'} />

@@ -14,7 +14,6 @@ import { Input } from '@components/ui/input';
 import { Label } from '@components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@components/ui/radio-group';
 import { Separator } from '@components/ui/separator';
-import { useAuth } from '@contexts/useAuth';
 import { useSettings } from '@contexts/useSettings';
 import { cropToSquareDataUrl } from '@lib/image';
 import { Camera, Loader2, Save } from 'lucide-react';
@@ -24,7 +23,6 @@ import { toast } from 'sonner';
 
 export const ProfileSettingsPage = () => {
   const { t } = useTranslation();
-  const { user } = useAuth();
   const { settings, saveSettings } = useSettings();
   const [formData, setFormData] = useState<IUserSettings>(settings);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
@@ -52,7 +50,7 @@ export const ProfileSettingsPage = () => {
   };
 
   const handleAvatarUpload = async (e: ChangeEvent<HTMLInputElement>) => {
-    if (!user || !e.target.files?.[0]) {
+    if (!e.target.files?.[0]) {
       return;
     }
 
@@ -80,10 +78,6 @@ export const ProfileSettingsPage = () => {
   };
 
   const handleAvatarRemove = async () => {
-    if (!user) {
-      return;
-    }
-
     setIsUploadingAvatar(true);
     try {
       const updated = { ...formData, avatarUrl: '' };

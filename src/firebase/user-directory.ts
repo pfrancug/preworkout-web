@@ -5,27 +5,6 @@ import { onValue } from 'firebase/database';
 
 import { database } from './db';
 
-export const updateUserDirectory = async (
-  userId: string,
-  email: string,
-  googleDisplayName: string,
-): Promise<void> => {
-  const entryRef = ref(database, `userDirectory/${userId}`);
-
-  // Only set displayName on first login; afterwards it's managed via settings
-  const existingName = await get(
-    ref(database, `userDirectory/${userId}/displayName`),
-  );
-  const updates: Record<string, string> = {
-    email,
-    lastLogin: new Date().toISOString(),
-  };
-  if (!existingName.exists() || !existingName.val()) {
-    updates.displayName = googleDisplayName;
-  }
-  await update(entryRef, updates);
-};
-
 /** Update only the display name in userDirectory (for settings sync). */
 export const updateUserDisplayName = async (
   userId: string,

@@ -6,18 +6,10 @@ export const streamFromGrok = async (
   config: IAIConfig,
   callbacks: StreamCallbacks,
 ): Promise<void> => {
-  const { authToken, ...body } = config;
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
-  if (authToken) {
-    headers['Authorization'] = `Bearer ${authToken}`;
-  }
-
   const res = await fetch('/api/ai/grok', {
     method: 'POST',
-    headers,
-    body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(config),
   });
 
   if (!res.ok) {

@@ -95,11 +95,6 @@
       "deleteDataConfirm": "Czy na pewno chcesz usunąć wszystkie dane? Obejmuje to dziennik, wiadomości i ustawienia. Tej operacji nie można cofnąć.",
       "deleteDataSuccess": "Wszystkie dane zostały usunięte.",
       "deleteDataError": "Nie udało się usunąć danych.",
-      "deleteAccount": "Usuń konto",
-      "deleteAccountDescription": "Trwale usuń konto i wszystkie powiązane dane. Spowoduje to odłączenie logowania Google i nie może zostać cofnięte.",
-      "deleteAccountConfirm": "Czy na pewno chcesz trwale usunąć swoje konto? Wszystkie dane zostaną utracone i tej operacji nie można cofnąć.",
-      "deleteAccountSuccess": "Twoje konto zostało usunięte.",
-      "deleteAccountError": "Nie udało się usunąć konta. Może być konieczne ponowne zalogowanie.",
       "importData": "Importuj dane",
       "importConfirm": "To nadpisze istniejące dane zaimportowanym plikiem. Czy na pewno?",
       "importSuccess": "Dane zaimportowane pomyślnie.",
@@ -108,8 +103,7 @@
     "dangerZone": {
       "title": "Strefa zagrożenia",
       "description": "Nieodwracalne i destrukcyjne działania.",
-      "deleteDataDescription": "Usuń wszystkie wpisy dziennika, wiadomości i ustawienia.",
-      "deleteAccountDescription": "Trwale usuń konto i odłącz logowanie Google."
+      "deleteDataDescription": "Usuń wszystkie wpisy dziennika, wiadomości i ustawienia."
     }
   }
 }

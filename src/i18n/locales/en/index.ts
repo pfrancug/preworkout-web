@@ -1,5 +1,4 @@
 import admin from './admin.json';
-import auth from './auth.json';
 import calculator from './calculator.json';
 import calendar from './calendar.json';
 import chat from './chat.json';
@@ -12,7 +11,6 @@ import settings from './settings.json';
 export const en = {
   ...common,
   ...admin,
-  ...auth,
   ...dashboard,
   ...diary,
   ...calendar,

@@ -6,7 +6,7 @@ import type {
 } from '@firebase-config/database';
 
 import { DEFAULT_CATEGORIES } from '@constants/activities';
-import { useAuth } from '@contexts/useAuth';
+import { OWNER_ID } from '@constants/owner';
 import {
   subscribeToActivityCategories,
   subscribeToCalendarEntries,
@@ -19,20 +19,16 @@ import { useCalendarHandlers } from './useCalendarHandlers';
 export const useCalendarData = ({
   userId: propUserId,
 }: UseCalendarDataOptions) => {
-  const { user } = useAuth();
-
   const [calendarEntries, setCalendarEntries] =
     useState<ICalendarEntries | null>(null);
   const [calendarNotes, setCalendarNotes] = useState<ICalendarNotes | null>(
     null,
   );
   const [categories, setCategories] = useState<IActivityCategory[]>([]);
-  const targetUserId = propUserId || user?.uid;
+  const targetUserId = propUserId || OWNER_ID;
+
   // Calendar data subscriptions
   useEffect(() => {
-    if (!targetUserId) {
-      return;
-    }
     const unsubs: (() => void)[] = [];
 
     unsubs.push(subscribeToCalendarEntries(targetUserId, setCalendarEntries));
@@ -87,7 +83,6 @@ export const useCalendarData = ({
   }, [calendarEntries]);
 
   const handlers = useCalendarHandlers({
-    user,
     categories,
   });
 

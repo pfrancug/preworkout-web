@@ -96,15 +96,15 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 **Co → co:** Google Sign-In + guards + claims + weryfikacja tokenów na API → brak; aplikacja otwiera się od razu jako właściciel.
 
-- [ ] Usunąć `LoginPage` i trasę `/login`; `AppRoutes` bez rozgałęzienia authenticated/unauthenticated.
-- [ ] Usunąć / zastąpić `AuthenticatedLayout` zwykłym layoutem (bez czekania na `user`).
-- [ ] Usunąć `AuthProvider`, `AuthContext`, `useAuth`, testy auth; nie zastępować PIN/OAuth.
-- [ ] Usunąć `src/firebase/auth.ts` (`signInWithGoogle`, `logoutUser`, `reauthenticate`, `deleteAccount`, emulator helpers / `__testSignIn`).
-- [ ] Usunąć e2e auth: `e2e/auth-flows.spec.ts`, helpery `e2e/auth.ts`, seed kont testowych zależnych od Auth.
-- [ ] API: usunąć sprawdzanie Bearer Firebase JWT z `api/ai/grok.ts` (`verifyFirebaseToken`), cały `api/lib/verify-token.ts`, `api/lib/auth.ts` (+ testy). Lokalne `/api/ai/grok` **bez** auth (apliacja tylko na localhost).
-- [ ] Usunąć custom claims / skrypty: `scripts/set-admin.ts`; logikę `isAdmin` opartą o token — `/admin` dostępne lokalnie jak reszta UI właściciela.
-- [ ] Usunąć zależność od `updateUserDirectory` przy „logowaniu”.
-- [ ] Wyczyścić i18n `auth.json` i linki login/privacy z UI.
+- [x] Usunąć `LoginPage` i trasę `/login`; `AppRoutes` bez rozgałęzienia authenticated/unauthenticated.
+- [x] Usunąć / zastąpić `AuthenticatedLayout` zwykłym layoutem (bez czekania na `user`).
+- [x] Usunąć `AuthProvider`, `AuthContext`, `useAuth`, testy auth; nie zastępować PIN/OAuth. Tam, gdzie warstwa danych wciąż potrzebuje id, używamy stałej `OWNER_ID` z `src/constants/owner.ts`.
+- [x] Usunąć `src/firebase/auth.ts` (`signInWithGoogle`, `logoutUser`, `reauthenticate`, `deleteAccount`, emulator helpers / `__testSignIn`).
+- [x] Usunąć e2e auth: `e2e/auth-flows.spec.ts`, helpery `e2e/auth.ts`, seed kont testowych zależnych od Auth.
+- [x] API: usunąć sprawdzanie Bearer Firebase JWT z `api/ai/grok.ts` (`verifyFirebaseToken`), cały `api/lib/verify-token.ts`, `api/lib/auth.ts` (+ testy). Lokalne `/api/ai/grok` **bez** auth (apliacja tylko na localhost).
+- [x] Usunąć custom claims / skrypty: `scripts/set-admin.ts`; logikę `isAdmin` opartą o token — `/admin` dostępne lokalnie jak reszta UI właściciela.
+- [x] Usunąć zależność od `updateUserDirectory` przy „logowaniu”.
+- [ ] Wyczyścić i18n `auth.json` i linki login/privacy z UI. _(Zrobione: `auth.json`, `nav.logout`, `legal.backToLogin`, wszystkie linki do logowania. Zostały linki do `/privacy` i `/terms` w `DataSettingsPage` — znikają razem ze stronami w sekcji 9.)_
 
 ---
 
@@ -189,7 +189,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 **Co → co:** limity dzienne / mode admina / `messageSends` → brak; historia w SQLite.
 
-- [ ] Usunąć `api/lib/check-message-limit.ts` (+ test) i wywołanie z grok handlera.
+- [x] Usunąć `api/lib/check-message-limit.ts` (+ test) i wywołanie z grok handlera. _(Zrobione przy sekcji 3 — limit wymagał tokenu Firebase.)_
 - [ ] Usunąć client limit UI (`loadChatLimitStatus`, remaining/disabled w `Chat` / `ChatPage`).
 - [ ] Nie przenosić `limits` / `messageSends` do SQLite; usunąć analytics oparte o nie (`getUserUsageStats`, `AdminAnalyticsCard`).
 - [ ] Zostawić streaming Grok + `api/ai/tools.ts`; persistence → tabela `chat_messages` (sekcja 6.1).
@@ -205,7 +205,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 - [ ] Helpery `importAllUserData` / `loadAllUserData` / `validate-import` — tylko jeśli potrzebne skryptowi migracji; inaczej usunąć.
 - [ ] Usunąć `/privacy`, `/terms` (`PrivacyPage`, `TermsPage` + testy) i linki.
 - [ ] Usunąć i18n `legal.json`, `settings.dataAccount.*`.
-- [ ] Usunąć e2e `account-deletion.spec.ts`.
+- [x] Usunąć e2e `account-deletion.spec.ts`.
 
 ---
 
@@ -219,7 +219,9 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ---
 
-## 11. Wyłączenie testów (na teraz)
+## 11. Testy — nie piszemy (zasada właściciela)
+
+**Zasada właściciela:** testów (vitest / e2e) **nie piszemy, nie poprawiamy i nie utrzymujemy**. Plik testu, który odwołuje się do usuniętego kodu, po prostu kasujemy zamiast go edytować.
 
 - [ ] `package.json`: `test` / `test:e2e` / `validate` — no-op lub `validate` bez testów.
 - [ ] Husky: `.husky/pre-commit` = lint-staged + typecheck (już bez testów); ewentualnie poluzować typecheck w trakcie pół-migracji.

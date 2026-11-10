@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card';
-import { useAuth } from '@contexts/useAuth';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 
 const formatBold = (text: string): ReactNode[] =>
   text
@@ -14,7 +13,6 @@ const formatBold = (text: string): ReactNode[] =>
 export const PrivacyPage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { user } = useAuth();
 
   return (
     <div className={'mx-auto w-full max-w-3xl p-4 lg:p-6'}>
@@ -85,21 +83,14 @@ export const PrivacyPage = () => {
           </section>
 
           <div className={'border-t pt-4'}>
-            {user ? (
-              <button
-                className={'text-primary hover:underline cursor-pointer'}
-                onClick={() => navigate(-1)}
-                type={'button'}
-              >
-                <ArrowLeft className={'mr-1 inline size-4'} />
-                {t('legal.backToSettings')}
-              </button>
-            ) : (
-              <Link className={'text-primary hover:underline'} to={'/login'}>
-                <ArrowLeft className={'mr-1 inline size-4'} />
-                {t('legal.backToLogin')}
-              </Link>
-            )}
+            <button
+              className={'text-primary hover:underline cursor-pointer'}
+              onClick={() => navigate(-1)}
+              type={'button'}
+            >
+              <ArrowLeft className={'mr-1 inline size-4'} />
+              {t('legal.backToSettings')}
+            </button>
           </div>
         </CardContent>
       </Card>

@@ -2,6 +2,7 @@ import type { IUserPreferences, IUserSettings } from './SettingsContext';
 import type { ReactNode } from 'react';
 
 import { Loader } from '@components/Loader';
+import { OWNER_ID } from '@constants/owner';
 import {
   loadUserPreferences,
   loadUserSettings,
@@ -9,13 +10,7 @@ import {
   saveUserSettings,
   updateUserDisplayName,
 } from '@firebase-config/database';
-import {
-  startTransition,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { startTransition, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
@@ -24,27 +19,16 @@ import {
   defaultSettings,
   SettingsContext,
 } from './SettingsContext';
-import { useAuth } from './useAuth';
 
-const fetchUserSettings = async (
-  userId: string | null,
-): Promise<IUserSettings> => {
-  if (!userId) {
-    return defaultSettings;
-  }
-
+const fetchUserSettings = async (userId: string): Promise<IUserSettings> => {
   const firebaseSettings = await loadUserSettings(userId);
 
   return firebaseSettings ?? defaultSettings;
 };
 
 const fetchUserPreferences = async (
-  userId: string | null,
+  userId: string,
 ): Promise<{ preferences: IUserPreferences; isNew: boolean }> => {
-  if (!userId) {
-    return { preferences: defaultPreferences, isNew: false };
-  }
-
   const firebasePreferences = await loadUserPreferences(userId);
 
   return firebasePreferences
@@ -64,48 +48,24 @@ type SettingsState =
     };
 
 export const SettingsProvider = ({ children }: { children: ReactNode }) => {
-  const { user, loading: authLoading } = useAuth();
   const { i18n } = useTranslation();
   const [state, setState] = useState<SettingsState>({ status: 'loading' });
-  const prevUserId = useRef<string | null | undefined>(undefined);
 
-  // Load settings from Firebase when user changes
+  // Load owner settings once on mount
   useEffect(() => {
-    const currentUserId = user?.uid ?? null;
-
-    // Skip if user hasn't changed (but not on first run)
-    if (
-      prevUserId.current !== undefined &&
-      currentUserId === prevUserId.current
-    ) {
-      return;
-    }
-
-    prevUserId.current = currentUserId;
-
-    // Reset to loading state for new user
-    startTransition(() => {
-      setState({ status: 'loading' });
-    });
-
-    Promise.all([
-      fetchUserSettings(currentUserId),
-      fetchUserPreferences(currentUserId),
-    ])
+    Promise.all([fetchUserSettings(OWNER_ID), fetchUserPreferences(OWNER_ID)])
       .then(([loadedSettings, { preferences, isNew }]) => {
         // For new users, save the detected browser language to preferences
-        const loadedPreferences =
-          isNew && currentUserId
-            ? { ...preferences, language: i18n.language }
-            : preferences;
+        const loadedPreferences = isNew
+          ? { ...preferences, language: i18n.language }
+          : preferences;
 
-        if (isNew && currentUserId) {
-          saveUserPreferences(currentUserId, loadedPreferences).catch(() => {});
+        if (isNew) {
+          saveUserPreferences(OWNER_ID, loadedPreferences).catch(() => {});
         }
 
-        // Apply saved language preference (only for authenticated users)
+        // Apply saved language preference
         if (
-          currentUserId &&
           loadedPreferences.language &&
           loadedPreferences.language !== i18n.language
         ) {
@@ -131,7 +91,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
           });
         });
       });
-  }, [user, i18n]);
+  }, [i18n]);
 
   const updatePreference = useCallback(
     (field: keyof IUserPreferences, value: boolean | string) => {
@@ -141,16 +101,14 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
         }
 
         const updated = { ...prev.preferences, [field]: value };
-        if (user) {
-          saveUserPreferences(user.uid, updated).catch(() => {
-            toast.error(i18n.t('settings.savePreferencesError'));
-          });
-        }
+        saveUserPreferences(OWNER_ID, updated).catch(() => {
+          toast.error(i18n.t('settings.savePreferencesError'));
+        });
 
         return { ...prev, preferences: updated };
       });
     },
-    [user, i18n],
+    [i18n],
   );
 
   const changeLanguage = useCallback(
@@ -164,29 +122,27 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
 
   const saveSettings = useCallback(
     async (newSettings: IUserSettings) => {
-      if (user) {
-        try {
-          await saveUserSettings(user.uid, newSettings);
-          // Sync display name to userDirectory (admin user list)
-          updateUserDisplayName(user.uid, newSettings.name).catch(() => {});
-          setState((prev) => {
-            if (prev.status !== 'loaded') {
-              return prev;
-            }
+      try {
+        await saveUserSettings(OWNER_ID, newSettings);
+        // Sync display name to userDirectory (admin user list)
+        updateUserDisplayName(OWNER_ID, newSettings.name).catch(() => {});
+        setState((prev) => {
+          if (prev.status !== 'loaded') {
+            return prev;
+          }
 
-            return { ...prev, settings: newSettings };
-          });
-        } catch {
-          toast.error(i18n.t('settings.saveSettingsError'));
-          throw new Error('Save failed');
-        }
+          return { ...prev, settings: newSettings };
+        });
+      } catch {
+        toast.error(i18n.t('settings.saveSettingsError'));
+        throw new Error('Save failed');
       }
     },
-    [user, i18n],
+    [i18n],
   );
 
-  // Don't render children until auth and settings are loaded
-  if (authLoading || state.status === 'loading') {
+  // Don't render children until settings are loaded
+  if (state.status === 'loading') {
     return <Loader />;
   }
 

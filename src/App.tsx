@@ -1,6 +1,5 @@
 import { IOSInstallPrompt } from '@components/IOSInstallPrompt';
 import { Toaster } from '@components/ui/sonner';
-import { AuthProvider } from '@contexts/AuthProvider';
 import { DataProvider } from '@contexts/DataProvider';
 import { SettingsProvider } from '@contexts/SettingsProvider';
 import { useEffect } from 'react';
@@ -22,15 +21,13 @@ export const App = () => {
 
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <SettingsProvider>
-          <DataProvider>
-            <AppRoutes />
-            <IOSInstallPrompt />
-            <Toaster />
-          </DataProvider>
-        </SettingsProvider>
-      </AuthProvider>
+      <SettingsProvider>
+        <DataProvider>
+          <AppRoutes />
+          <IOSInstallPrompt />
+          <Toaster />
+        </DataProvider>
+      </SettingsProvider>
     </BrowserRouter>
   );
 };

@@ -13,5 +13,4 @@ export interface IAIConfig {
   systemInstruction: string;
   messages: IChatMessage[];
   userMessage: string;
-  authToken?: string;
 }

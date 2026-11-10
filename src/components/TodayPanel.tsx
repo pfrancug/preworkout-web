@@ -20,7 +20,7 @@ import { Switch } from '@components/ui/switch';
 import { Textarea } from '@components/ui/textarea';
 import { ACTIVITY_COLOR_MAP, DEFAULT_CATEGORIES } from '@constants/activities';
 import { EM_DASH } from '@constants/display';
-import { useAuth } from '@contexts/useAuth';
+import { OWNER_ID } from '@constants/owner';
 import { useDataSet } from '@contexts/useDataSet';
 import {
   createCalendarEntry,
@@ -41,7 +41,6 @@ const formatDateKey = (date: Date) =>
 
 export const TodayPanel = () => {
   const { t, i18n } = useTranslation();
-  const { user } = useAuth();
   const navigate = useNavigate();
   const { dataSet, setDataSet } = useDataSet();
 
@@ -63,17 +62,13 @@ export const TodayPanel = () => {
   const [categories, setCategories] = useState<IActivityCategory[]>([]);
 
   useEffect(() => {
-    if (!user) {
-      return;
-    }
-
     const unsubEntries = subscribeToCalendarEntries(
-      user.uid,
+      OWNER_ID,
       setCalendarEntries,
     );
-    const unsubNotes = subscribeToCalendarNotes(user.uid, setCalendarNotes);
+    const unsubNotes = subscribeToCalendarNotes(OWNER_ID, setCalendarNotes);
     const unsubCategories = subscribeToActivityCategories(
-      user.uid,
+      OWNER_ID,
       setCategories,
       DEFAULT_CATEGORIES,
     );
@@ -83,7 +78,7 @@ export const TodayPanel = () => {
       unsubNotes();
       unsubCategories();
     };
-  }, [user]);
+  }, []);
 
   const todayEntries: ICalendarEntry[] = calendarEntries?.[todayKey]
     ? Object.values(calendarEntries[todayKey])
@@ -95,17 +90,13 @@ export const TodayPanel = () => {
 
   const toggleActivity = useCallback(
     async (activityId: string) => {
-      if (!user) {
-        return;
-      }
-
       const existing = activityEntries.find((e) => e.activityId === activityId);
 
       try {
         if (existing) {
-          await deleteCalendarEntry(user.uid, todayKey, existing.id);
+          await deleteCalendarEntry(OWNER_ID, todayKey, existing.id);
         } else {
-          await createCalendarEntry(user.uid, todayKey, {
+          await createCalendarEntry(OWNER_ID, todayKey, {
             type: 'activity',
             activityId,
             time: null,
@@ -115,7 +106,7 @@ export const TodayPanel = () => {
         toast.error(t('common.saveError'));
       }
     },
-    [user, activityEntries, todayKey, t],
+    [activityEntries, todayKey, t],
   );
 
   const noteTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -131,22 +122,18 @@ export const TodayPanel = () => {
 
   const handleNoteChange = useCallback(
     (value: string) => {
-      if (!user) {
-        return;
-      }
-
       if (noteTimerRef.current) {
         clearTimeout(noteTimerRef.current);
       }
       noteTimerRef.current = setTimeout(async () => {
         try {
-          await saveCalendarNote(user.uid, todayKey, value);
+          await saveCalendarNote(OWNER_ID, todayKey, value);
         } catch {
           toast.error(t('common.saveError'));
         }
       }, 500);
     },
-    [user, todayKey, t],
+    [todayKey, t],
   );
 
   // Diary data for today

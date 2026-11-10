@@ -95,11 +95,6 @@
       "deleteDataConfirm": "Are you sure you want to delete all your data? This includes your diary, messages, and settings. This action cannot be undone.",
       "deleteDataSuccess": "All your data has been deleted.",
       "deleteDataError": "Failed to delete data.",
-      "deleteAccount": "Delete Account",
-      "deleteAccountDescription": "Permanently delete your account and all associated data. This will remove your Google sign-in connection and cannot be undone.",
-      "deleteAccountConfirm": "Are you sure you want to permanently delete your account? All your data will be lost and this action cannot be undone.",
-      "deleteAccountSuccess": "Your account has been deleted.",
-      "deleteAccountError": "Failed to delete account. You may need to sign in again before deleting.",
       "importData": "Import Data",
       "importConfirm": "This will overwrite your existing data with the imported file. Are you sure?",
       "importSuccess": "Data imported successfully.",
@@ -108,8 +103,7 @@
     "dangerZone": {
       "title": "Danger Zone",
       "description": "Irreversible and destructive actions.",
-      "deleteDataDescription": "Remove all diary entries, messages, and settings.",
-      "deleteAccountDescription": "Permanently delete your account and disconnect Google sign-in."
+      "deleteDataDescription": "Remove all diary entries, messages, and settings."
     }
   }
 }

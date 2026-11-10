@@ -16,7 +16,6 @@ import {
   TableHeader,
   TableRow,
 } from '@components/ui/table';
-import { useAuth } from '@contexts/useAuth';
 import {
   getUserAvatarUrl,
   getUserLimitModeForAdmin,
@@ -27,7 +26,6 @@ import {
 import { Activity, Loader2, ShieldCheck, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { AdminAnalyticsCard } from './admin/AdminAnalyticsCard';
@@ -35,16 +33,11 @@ import { AdminUserRow } from './admin/AdminUserRow';
 
 export const AdminPage = () => {
   const { t } = useTranslation();
-  const { isAdmin } = useAuth();
   const [users, setUsers] = useState<IUserWithLimits[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingUser, setSavingUser] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isAdmin) {
-      return;
-    }
-
     const unsubscribe = subscribeToUserDirectory(
       async (directory: Record<string, IUserDirectoryEntry> | null) => {
         if (!directory) {
@@ -130,7 +123,7 @@ export const AdminPage = () => {
     );
 
     return () => unsubscribe();
-  }, [isAdmin]);
+  }, []);
 
   const handleLimitModeChange = useCallback(
     async (uid: string, mode: MessageLimitMode) => {
@@ -149,10 +142,6 @@ export const AdminPage = () => {
     },
     [t],
   );
-
-  if (!isAdmin) {
-    return <Navigate replace to={'/'} />;
-  }
 
   return (
     <div

@@ -70,7 +70,7 @@ export interface IRowData {
   completed?: boolean;
 }
 
-// User Directory (populated on login, admin-readable)
+// User Directory (admin-readable)
 // Fields are optional because PII is removed on account deletion while analytics are retained
 export interface IUserDirectoryEntry {
   email?: string;

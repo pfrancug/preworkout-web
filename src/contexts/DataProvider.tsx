@@ -2,6 +2,7 @@ import type { IRow } from '@app-types/types';
 import type { IRowData } from '@firebase-config/database';
 import type { ReactNode } from 'react';
 
+import { OWNER_ID } from '@constants/owner';
 import { loadUserData, saveUserData } from '@firebase-config/database';
 import { fromFirebaseFormat } from '@lib/data-format';
 import { ensureTodayAndFillGaps } from '@lib/diary';
@@ -15,7 +16,6 @@ import {
 import { toast } from 'sonner';
 
 import { DataContext } from './DataContext';
-import { useAuth } from './useAuth';
 
 // Convert IRow to IRowData for Firebase storage
 // Format date as YYYY-MM-DD in local timezone to avoid UTC shift
@@ -39,36 +39,13 @@ type DataState =
   | { status: 'loaded'; data: IRow[] | null };
 
 export const DataProvider = ({ children }: { children: ReactNode }) => {
-  const { user } = useAuth();
   const [state, setState] = useState<DataState>({ status: 'loading' });
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const prevUserId = useRef<string | null>(null);
   const pendingSaveRef = useRef<IRow[] | null>(null);
 
-  // Load data once on user change
+  // Load data once on mount
   useEffect(() => {
-    const userId = user?.uid ?? null;
-
-    // Only reload if user changed
-    if (userId === prevUserId.current) {
-      return;
-    }
-
-    prevUserId.current = userId;
-
-    if (!userId) {
-      startTransition(() => {
-        setState({ status: 'loaded', data: null });
-      });
-
-      return;
-    }
-
-    startTransition(() => {
-      setState({ status: 'loading' });
-    });
-
-    loadUserData(userId).then((data) => {
+    loadUserData(OWNER_ID).then((data) => {
       startTransition(() => {
         const rows = data ? fromFirebaseFormat(data) : [];
 
@@ -78,7 +55,7 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
         });
       });
     });
-  }, [user]);
+  }, []);
 
   const dataSet = state.status === 'loaded' ? state.data : null;
   const isLoading = state.status === 'loading';
@@ -98,21 +75,19 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
       });
 
       // Schedule debounced save (uses ref to get latest data)
-      if (user) {
-        if (saveTimeoutRef.current) {
-          clearTimeout(saveTimeoutRef.current);
-        }
-        saveTimeoutRef.current = setTimeout(() => {
-          const dataToSave = pendingSaveRef.current;
-          if (dataToSave) {
-            saveUserData(user.uid, toFirebaseFormat(dataToSave)).catch(() => {
-              toast.error('Failed to save data.');
-            });
-          }
-        }, 500);
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current);
       }
+      saveTimeoutRef.current = setTimeout(() => {
+        const dataToSave = pendingSaveRef.current;
+        if (dataToSave) {
+          saveUserData(OWNER_ID, toFirebaseFormat(dataToSave)).catch(() => {
+            toast.error('Failed to save data.');
+          });
+        }
+      }, 500);
     },
-    [user],
+    [],
   );
 
   // Flush pending save on unmount to prevent data loss
@@ -123,16 +98,15 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
       }
 
       const dataToSave = pendingSaveRef.current;
-      const userId = user?.uid;
-      if (dataToSave && userId) {
+      if (dataToSave) {
         // Fire-and-forget: save pending data before unmount
-        saveUserData(userId, toFirebaseFormat(dataToSave)).catch(() => {
+        saveUserData(OWNER_ID, toFirebaseFormat(dataToSave)).catch(() => {
           // Can't show toast during unmount, fail silently
         });
         pendingSaveRef.current = null;
       }
     };
-  }, [user]);
+  }, []);
 
   return (
     <DataContext.Provider value={{ dataSet, setDataSet, isLoading }}>

@@ -8,9 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@components/ui/card';
-import { Separator } from '@components/ui/separator';
-import { useAuth } from '@contexts/useAuth';
-import { deleteAccount, reauthenticate } from '@firebase-config/auth';
+import { OWNER_ID } from '@constants/owner';
 import {
   deleteAllUserData,
   importAllUserData,
@@ -18,24 +16,18 @@ import {
 } from '@firebase-config/database';
 import { validateImportData } from '@lib/validate-import';
 import { Download, Trash2, Upload } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 
 export const DataSettingsPage = () => {
   const { t } = useTranslation();
-  const { user, isAdmin } = useAuth();
-  const [isDeleting, setIsDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleDownloadData = async () => {
-    if (!user) {
-      return;
-    }
-
     try {
-      const allData = await loadAllUserData(user.uid);
+      const allData = await loadAllUserData(OWNER_ID);
       const blob = new Blob([JSON.stringify(allData, null, 2)], {
         type: 'application/json',
       });
@@ -52,7 +44,7 @@ export const DataSettingsPage = () => {
   };
 
   const handleImportData = async (e: ChangeEvent<HTMLInputElement>) => {
-    if (!user || !e.target.files?.[0]) {
+    if (!e.target.files?.[0]) {
       return;
     }
 
@@ -72,7 +64,7 @@ export const DataSettingsPage = () => {
         return;
       }
 
-      await importAllUserData(user.uid, data);
+      await importAllUserData(OWNER_ID, data);
       toast.success(t('settings.dataAccount.importSuccess'));
       window.location.reload();
     } catch {
@@ -81,10 +73,6 @@ export const DataSettingsPage = () => {
   };
 
   const handleDeleteData = async () => {
-    if (!user) {
-      return;
-    }
-
     const confirmed = window.confirm(
       t('settings.dataAccount.deleteDataConfirm'),
     );
@@ -93,38 +81,11 @@ export const DataSettingsPage = () => {
     }
 
     try {
-      await deleteAllUserData(user.uid);
+      await deleteAllUserData(OWNER_ID);
       toast.success(t('settings.dataAccount.deleteDataSuccess'));
       window.location.reload();
     } catch {
       toast.error(t('settings.dataAccount.deleteDataError'));
-    }
-  };
-
-  const handleDeleteAccount = async () => {
-    if (!user) {
-      return;
-    }
-
-    const confirmed = window.confirm(
-      t('settings.dataAccount.deleteAccountConfirm'),
-    );
-    if (!confirmed) {
-      return;
-    }
-
-    setIsDeleting(true);
-    try {
-      // Re-auth first — if user cancels popup, no data is lost
-      await reauthenticate();
-      // Delete data while user still has valid auth token
-      await deleteAllUserData(user.uid);
-      // Finally delete the auth account
-      await deleteAccount();
-      toast.success(t('settings.dataAccount.deleteAccountSuccess'));
-    } catch {
-      toast.error(t('settings.dataAccount.deleteAccountError'));
-      setIsDeleting(false);
     }
   };
 
@@ -160,25 +121,21 @@ export const DataSettingsPage = () => {
               {t('settings.dataAccount.downloadData')}
             </Button>
 
-            {isAdmin && (
-              <>
-                <Button
-                  onClick={() => fileInputRef.current?.click()}
-                  variant={'outline'}
-                >
-                  <Upload className={'mr-2 h-4 w-4'} />
-                  {t('settings.dataAccount.importData')}
-                </Button>
+            <Button
+              onClick={() => fileInputRef.current?.click()}
+              variant={'outline'}
+            >
+              <Upload className={'mr-2 h-4 w-4'} />
+              {t('settings.dataAccount.importData')}
+            </Button>
 
-                <input
-                  accept={'.json'}
-                  className={'hidden'}
-                  onChange={handleImportData}
-                  ref={fileInputRef}
-                  type={'file'}
-                />
-              </>
-            )}
+            <input
+              accept={'.json'}
+              className={'hidden'}
+              onChange={handleImportData}
+              ref={fileInputRef}
+              type={'file'}
+            />
           </div>
         </CardContent>
       </Card>
@@ -195,50 +152,23 @@ export const DataSettingsPage = () => {
         </CardHeader>
 
         <CardContent className={'space-y-4'}>
-          {isAdmin && (
-            <>
-              <div className={'flex items-center justify-between'}>
-                <div>
-                  <p className={'text-sm font-medium'}>
-                    {t('settings.dataAccount.deleteData')}
-                  </p>
-                  <p className={'text-sm text-muted-foreground'}>
-                    {t('settings.dangerZone.deleteDataDescription')}
-                  </p>
-                </div>
-
-                <Button
-                  className={'ml-4 shrink-0'}
-                  onClick={handleDeleteData}
-                  variant={'outline'}
-                >
-                  <Trash2 className={'mr-2 h-4 w-4'} />
-                  {t('settings.dataAccount.deleteData')}
-                </Button>
-              </div>
-
-              <Separator />
-            </>
-          )}
-
           <div className={'flex items-center justify-between'}>
             <div>
               <p className={'text-sm font-medium'}>
-                {t('settings.dataAccount.deleteAccount')}
+                {t('settings.dataAccount.deleteData')}
               </p>
               <p className={'text-sm text-muted-foreground'}>
-                {t('settings.dataAccount.deleteAccountDescription')}
+                {t('settings.dangerZone.deleteDataDescription')}
               </p>
             </div>
 
             <Button
               className={'ml-4 shrink-0'}
-              disabled={isDeleting}
-              onClick={handleDeleteAccount}
-              variant={'destructive'}
+              onClick={handleDeleteData}
+              variant={'outline'}
             >
               <Trash2 className={'mr-2 h-4 w-4'} />
-              {t('settings.dataAccount.deleteAccount')}
+              {t('settings.dataAccount.deleteData')}
             </Button>
           </div>
         </CardContent>

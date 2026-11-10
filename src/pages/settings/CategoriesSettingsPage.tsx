@@ -18,7 +18,7 @@ import {
   ACTIVITY_COLORS,
   DEFAULT_CATEGORIES,
 } from '@constants/activities';
-import { useAuth } from '@contexts/useAuth';
+import { OWNER_ID } from '@constants/owner';
 import {
   loadCalendarEntries,
   saveActivityCategories,
@@ -39,7 +39,6 @@ import { toast } from 'sonner';
 
 export const CategoriesSettingsPage = () => {
   const { t } = useTranslation();
-  const { user } = useAuth();
   const [categories, setCategories] = useState<IActivityCategory[]>([]);
   const [usedActivityIds, setUsedActivityIds] = useState<Set<string>>(
     new Set(),
@@ -54,18 +53,14 @@ export const CategoriesSettingsPage = () => {
   const [editColor, setEditColor] = useState(ACTIVITY_COLORS[0].id);
 
   useEffect(() => {
-    if (!user) {
-      return;
-    }
-
     const unsub = subscribeToActivityCategories(
-      user.uid,
+      OWNER_ID,
       setCategories,
       DEFAULT_CATEGORIES,
     );
 
     // Load calendar entries to determine which categories are in use
-    loadCalendarEntries(user.uid).then((entries) => {
+    loadCalendarEntries(OWNER_ID).then((entries) => {
       if (!entries) {
         return;
       }
@@ -82,10 +77,10 @@ export const CategoriesSettingsPage = () => {
     });
 
     return unsub;
-  }, [user]);
+  }, []);
 
   const handleAdd = async () => {
-    if (!user || !newName.trim()) {
+    if (!newName.trim()) {
       return;
     }
 
@@ -102,7 +97,7 @@ export const CategoriesSettingsPage = () => {
     ];
 
     try {
-      await saveActivityCategories(user.uid, updated);
+      await saveActivityCategories(OWNER_ID, updated);
       setNewName('');
       setNewIcon('dumbbell');
       setNewColor(ACTIVITY_COLORS[0].id);
@@ -113,10 +108,6 @@ export const CategoriesSettingsPage = () => {
   };
 
   const handleDelete = async (categoryId: string) => {
-    if (!user) {
-      return;
-    }
-
     if (usedActivityIds.has(categoryId)) {
       toast.error(t('settings.categories.inUseError'));
 
@@ -125,7 +116,7 @@ export const CategoriesSettingsPage = () => {
 
     const updated = categories.filter((c) => c.id !== categoryId);
     try {
-      await saveActivityCategories(user.uid, updated);
+      await saveActivityCategories(OWNER_ID, updated);
       toast.success(t('settings.categories.deleteSuccess'));
     } catch {
       toast.error(t('common.saveError'));
@@ -144,7 +135,7 @@ export const CategoriesSettingsPage = () => {
   };
 
   const saveEdit = async () => {
-    if (!user || !editingId || !editName.trim()) {
+    if (!editingId || !editName.trim()) {
       return;
     }
 
@@ -155,7 +146,7 @@ export const CategoriesSettingsPage = () => {
     );
 
     try {
-      await saveActivityCategories(user.uid, updated);
+      await saveActivityCategories(OWNER_ID, updated);
       setEditingId(null);
       toast.success(t('settings.categories.editSuccess'));
     } catch {
@@ -164,16 +155,12 @@ export const CategoriesSettingsPage = () => {
   };
 
   const handleArchive = async (categoryId: string) => {
-    if (!user) {
-      return;
-    }
-
     const updated = categories.map((c) =>
       c.id === categoryId ? { ...c, archived: true } : c,
     );
 
     try {
-      await saveActivityCategories(user.uid, updated);
+      await saveActivityCategories(OWNER_ID, updated);
       toast.success(t('settings.categories.archiveSuccess'));
     } catch {
       toast.error(t('common.saveError'));
@@ -181,10 +168,6 @@ export const CategoriesSettingsPage = () => {
   };
 
   const handleUnarchive = async (categoryId: string) => {
-    if (!user) {
-      return;
-    }
-
     const updated = categories.map((c) => {
       if (c.id !== categoryId) {
         return c;
@@ -196,7 +179,7 @@ export const CategoriesSettingsPage = () => {
     });
 
     try {
-      await saveActivityCategories(user.uid, updated);
+      await saveActivityCategories(OWNER_ID, updated);
       toast.success(t('settings.categories.unarchiveSuccess'));
     } catch {
       toast.error(t('common.saveError'));

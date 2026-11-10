@@ -1,13 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@components/ui/avatar';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@components/ui/dropdown-menu';
-import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -20,25 +12,20 @@ import {
   SidebarMenuItem,
 } from '@components/ui/sidebar';
 import { useSidebar } from '@components/ui/sidebar-context';
-import { useAuth } from '@contexts/useAuth';
 import { useSettings } from '@contexts/useSettings';
-import { logoutUser } from '@firebase-config/auth';
 import {
   BookOpen,
   Calculator,
   CalendarDays,
-  ChevronsUpDown,
   Database,
   Dumbbell,
   Globe,
   Home,
-  LogOut,
   MessageSquare,
   ShieldCheck,
   SlidersHorizontal,
   Tags,
   User,
-  UserRound,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
@@ -98,11 +85,9 @@ export const AppSidebar = () => {
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const { isMobile, setOpenMobile } = useSidebar();
-  const { user, isAdmin } = useAuth();
   const { settings, changeLanguage } = useSettings();
 
   const displayName = settings.name || t('nav.anonymous');
-  const email = user?.email || '';
   const initials = displayName
     .split(' ')
     .map((n) => n[0])
@@ -205,32 +190,30 @@ export const AppSidebar = () => {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {isAdmin && (
-          <SidebarGroup>
-            <SidebarGroupLabel>{t('nav.administration')}</SidebarGroupLabel>
+        <SidebarGroup>
+          <SidebarGroupLabel>{t('nav.administration')}</SidebarGroupLabel>
 
-            <SidebarGroupContent>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={location.pathname === '/admin'}
-                    tooltip={t('nav.admin')}
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={location.pathname === '/admin'}
+                  tooltip={t('nav.admin')}
+                >
+                  <Link
+                    onClick={() => isMobile && setOpenMobile(false)}
+                    to={'/admin'}
                   >
-                    <Link
-                      onClick={() => isMobile && setOpenMobile(false)}
-                      to={'/admin'}
-                    >
-                      <ShieldCheck />
+                    <ShieldCheck />
 
-                      <span>{t('nav.admin')}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
+                    <span>{t('nav.admin')}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter>
@@ -249,97 +232,28 @@ export const AppSidebar = () => {
           </SidebarMenuItem>
 
           <SidebarMenuItem>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <SidebarMenuButton
-                  size={'lg'}
-                  className={
-                    'data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground'
-                  }
-                >
-                  <Avatar className={'h-8 w-8 rounded-lg'}>
-                    <AvatarImage alt={displayName} src={settings.avatarUrl} />
-
-                    <AvatarFallback className={'rounded-lg'}>
-                      {initials}
-                    </AvatarFallback>
-                  </Avatar>
-
-                  <div
-                    className={'grid flex-1 text-left text-sm leading-tight'}
-                  >
-                    <span className={'truncate font-medium'}>
-                      {displayName}
-                    </span>
-
-                    <span className={'truncate text-xs text-muted-foreground'}>
-                      {email}
-                    </span>
-                  </div>
-
-                  <ChevronsUpDown className={'ml-auto size-4'} />
-                </SidebarMenuButton>
-              </DropdownMenuTrigger>
-
-              <DropdownMenuContent
-                align={'end'}
-                side={isMobile ? 'bottom' : 'right'}
-                sideOffset={4}
-                className={
-                  'w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-lg'
-                }
+            <SidebarMenuButton
+              asChild
+              size={'lg'}
+              tooltip={t('nav.settingsProfile')}
+            >
+              <Link
+                onClick={() => isMobile && setOpenMobile(false)}
+                to={'/settings/profile'}
               >
-                <DropdownMenuLabel className={'p-0 font-normal'}>
-                  <div
-                    className={
-                      'flex items-center gap-2 px-1 py-1.5 text-left text-sm'
-                    }
-                  >
-                    <Avatar className={'h-8 w-8 rounded-lg'}>
-                      <AvatarImage alt={displayName} src={settings.avatarUrl} />
+                <Avatar className={'h-8 w-8 rounded-lg'}>
+                  <AvatarImage alt={displayName} src={settings.avatarUrl} />
 
-                      <AvatarFallback className={'rounded-lg'}>
-                        {initials}
-                      </AvatarFallback>
-                    </Avatar>
+                  <AvatarFallback className={'rounded-lg'}>
+                    {initials}
+                  </AvatarFallback>
+                </Avatar>
 
-                    <div
-                      className={'grid flex-1 text-left text-sm leading-tight'}
-                    >
-                      <span className={'truncate font-medium'}>
-                        {displayName}
-                      </span>
-
-                      <span
-                        className={'truncate text-xs text-muted-foreground'}
-                      >
-                        {email}
-                      </span>
-                    </div>
-                  </div>
-                </DropdownMenuLabel>
-
-                <DropdownMenuSeparator />
-
-                {isAdmin && (
-                  <>
-                    <DropdownMenuItem disabled>
-                      <UserRound />
-
-                      {t('nav.admin')}
-                    </DropdownMenuItem>
-
-                    <DropdownMenuSeparator />
-                  </>
-                )}
-
-                <DropdownMenuItem onClick={() => logoutUser()}>
-                  <LogOut />
-
-                  {t('nav.logout')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                <div className={'grid flex-1 text-left text-sm leading-tight'}>
+                  <span className={'truncate font-medium'}>{displayName}</span>
+                </div>
+              </Link>
+            </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
