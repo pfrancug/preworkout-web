@@ -19,6 +19,7 @@
     "validate": "npm run typecheck && npm run lint"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "2.0.36",
     "@ai-sdk/xai": "3.0.71",
     "@fullcalendar/core": "6.1.20",
     "@fullcalendar/daygrid": "6.1.20",

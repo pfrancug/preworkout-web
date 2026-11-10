@@ -474,13 +474,15 @@ interface MessageRow {
   role: string;
   parts: string;
   attached_dataset: string | null;
+  provider: string | null;
+  model: string | null;
 }
 
 export const getMessages = (db: DB, personId: string): IChatMessage[] =>
   (
     db
       .prepare(
-        `SELECT role, parts, attached_dataset FROM chat_messages
+        `SELECT role, parts, attached_dataset, provider, model FROM chat_messages
          WHERE person_id = ? ORDER BY sort_index, id`,
       )
       .all(personId) as MessageRow[]
@@ -490,6 +492,8 @@ export const getMessages = (db: DB, personId: string): IChatMessage[] =>
     ...(r.attached_dataset
       ? { attachedDataset: JSON.parse(r.attached_dataset) as unknown[] }
       : {}),
+    ...(r.provider ? { provider: r.provider } : {}),
+    ...(r.model ? { model: r.model } : {}),
   }));
 
 /** Replace the whole chat history of a person (the client saves the full list). */
@@ -499,8 +503,8 @@ export const replaceMessages = (
   messages: IChatMessage[],
 ): void => {
   const insert = db.prepare(
-    `INSERT INTO chat_messages (person_id, role, parts, attached_dataset, sort_index)
-     VALUES (?, ?, ?, ?, ?)`,
+    `INSERT INTO chat_messages (person_id, role, parts, attached_dataset, sort_index, provider, model)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
   );
   db.transaction(() => {
     db.prepare('DELETE FROM chat_messages WHERE person_id = ?').run(personId);
@@ -511,6 +515,8 @@ export const replaceMessages = (
         JSON.stringify(m.parts ?? []),
         m.attachedDataset ? JSON.stringify(m.attachedDataset) : null,
         i,
+        typeof m.provider === 'string' ? m.provider.slice(0, 20) : null,
+        typeof m.model === 'string' ? m.model.slice(0, 100) : null,
       );
     });
   })();

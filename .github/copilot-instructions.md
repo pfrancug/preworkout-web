@@ -1,6 +1,6 @@
 # Project Guidelines
 
-Local-only, single-user diet/fitness tracker: diary, calendar, calorie calculator, AI chat (Grok), people management, i18n (en/pl).
+Local-only, single-user diet/fitness tracker: diary, calendar, calorie calculator, AI chat (xAI Grok or a local Ollama model), people management, i18n (en/pl).
 
 ## Build and Check
 
@@ -42,7 +42,7 @@ server/           # Local Node API (Hono via @hono/node-server, run by tsx)
   index.ts        # Entry: env, DB open + migrations, routes
   db.ts           # better-sqlite3 connection + SQL migration runner
   repository.ts   # SQL queries per domain
-  routes/         # data.ts (REST CRUD /api/people/:personId/...), grok.ts (POST /api/ai/grok)
+  routes/         # data.ts (REST CRUD /api/people/:personId/...), ai.ts (AI status + chat), analytics.ts
 shared/           # Pure types shared by src/ and server/
 db/migrations/    # NNN_name.sql, applied on server start (schema_migrations table)
 ```

@@ -1,4 +1,13 @@
 export type {
+  AiErrorCode,
+  AiProvider,
+  IAiChatRequest,
+  IAiProviderStatus,
+  IAiStatus,
+  IAiStreamMeta,
+  ILocalAiStatus,
+} from '../../../shared/ai';
+export type {
   IAnalyticsSummary,
   ICategoryCount,
   ICycleReport,

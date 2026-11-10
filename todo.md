@@ -252,13 +252,13 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ### 13.1 Provider + przełącznik
 
-- [ ] `server/ai/provider.ts`: `xai` (`@ai-sdk/xai`) / `local` (`@ai-sdk/openai-compatible`, `OLLAMA_BASE_URL` + `/v1`, `OLLAMA_MODEL`, `OLLAMA_FALLBACK_MODEL`, `OLLAMA_NUM_CTX`).
-- [ ] Ogólny endpoint `POST /api/people/:personId/ai/chat` (SSE jak dziś); `/api/ai/grok` usunąć lub przekierować.
-- [ ] `GET /api/ai/status` — dostępność xAI (klucz) i Ollamy (`/api/tags`, czy model pobrany).
-- [ ] `aiProvider: 'xai' | 'local'` w `app_preferences` (globalnie, domyślnie `xai`).
-- [ ] Przełącznik w nagłówku czatu + w Preferencjach; wyłączona opcja z podpowiedzią, gdy provider niedostępny; bez automatycznego fallbacku na xAI.
-- [ ] Zapisywać provider + model przy odpowiedziach / raportach.
-- [ ] i18n PL+EN, `.env.example`, `docs/setup.md`, `docs/FEATURES.md`.
+- [x] `server/ai/provider.ts`: `xai` (`@ai-sdk/xai`) / `local` (`@ai-sdk/openai-compatible`, `OLLAMA_BASE_URL` + `/v1`, `OLLAMA_MODEL`, `OLLAMA_FALLBACK_MODEL`). `OLLAMA_NUM_CTX` odpada — kontekst ustawia Ollama (`OLLAMA_CONTEXT_LENGTH`), API zgodne z OpenAI go nie przyjmuje.
+- [x] Ogólny endpoint `POST /api/people/:personId/ai/chat` (SSE jak dziś); `/api/ai/grok` usunięty.
+- [x] `GET /api/ai/status` — dostępność xAI (klucz) i Ollamy (`/api/tags`, czy model pobrany).
+- [x] `aiProvider: 'xai' | 'local'` w `app_preferences` (globalnie, domyślnie `xai`).
+- [x] Przełącznik w nagłówku czatu + w Preferencjach; wyłączona opcja z podpowiedzią, gdy provider niedostępny; bez automatycznego fallbacku na xAI.
+- [x] Zapisywać provider + model przy odpowiedziach / raportach. — odpowiedzi czatu (`004_chat_provider.sql`); raporty dojdą w 13.5.
+- [x] i18n PL+EN, `.env.example`, `docs/setup.md`, `docs/FEATURES.md`.
 
 ### 13.2 Analityka deterministyczna
 
@@ -269,9 +269,10 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ### 13.3 Narzędzia i kontekst
 
-- [ ] Narzędzia read-only przypięte do `personId` po stronie serwera: `get_profile`, `get_nutrition_summary`, `get_weight_trend`, `get_training_summary`, `get_notes`, `get_cycle_report` (+ istniejące `calculate_daily_calories`).
-- [ ] Blok faktów (profil + analityka 7/28 dni + surowe ~14 dni) zamiast wysyłania całego datasetu z klienta.
-- [ ] Prompty per zadanie (`chat`, `evaluate`, `adjust_plan`, `cycle_summary`), odpowiedź w języku UI; pre-fetch raportu dla zadań raportowych; `stopWhen` maks. 4 kroki.
+- [x] Narzędzia read-only przypięte do `personId` po stronie serwera: `get_profile`, `get_nutrition_summary`, `get_weight_trend`, `get_training_summary`, `get_notes`, `get_cycle_report` (+ istniejące `calculate_daily_calories`) — oraz `get_exercise_progress` i `search_exercises` (LIKE, bez FTS5).
+- [x] Blok faktów (profil + analityka 7/28 dni + surowe ~14 dni) zamiast wysyłania całego datasetu z klienta — `server/ai/context.ts` (+ aktywny plan, ostatnie treningi).
+- [x] Prompt `chat`, odpowiedź w języku UI, `stopWhen` maks. 4 kroki (lokalnie; xAI 5).
+- [ ] Prompty `evaluate`, `adjust_plan`, `cycle_summary` + pre-fetch raportu dla zadań raportowych (razem z 13.5 / 13.6).
 
 ### 13.4 Ustrukturyzowane dane treningowe
 

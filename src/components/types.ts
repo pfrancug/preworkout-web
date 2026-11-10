@@ -35,6 +35,9 @@ export interface Message {
   attachedDataset?: IRow[];
   parts: { text: string }[];
   role: string;
+  /** Provider / model that wrote an assistant message */
+  provider?: string;
+  model?: string;
 }
 
 export interface FullCalendarViewProps {

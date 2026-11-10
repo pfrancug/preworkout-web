@@ -18,7 +18,10 @@ server/
   training/        # SQL for exercises, plans, workouts (exercises.ts, plans.ts, workouts.ts)
   routes/data.ts   # REST CRUD: /api/preferences, /api/people/:personId/...
   routes/training.ts # /api/exercises + /api/people/:personId/{plans,workouts} (zod-validated)
-  routes/grok.ts   # POST /api/ai/grok (SSE stream)
+  routes/ai.ts     # GET /api/ai/status, POST /api/people/:personId/ai/chat (SSE stream)
+  routes/analytics.ts # GET /api/people/:personId/analytics/{summary,exercises,cycle}
+  ai/              # provider.ts (xAI / Ollama), tools.ts (person-scoped read-only tools), context.ts (fact pack)
+  analytics/       # deterministic stats (weight, nutrition, training, exercise progress)
   tools.ts         # AI SDK tools (calculate_daily_calories)
 shared/types.ts    # Types shared with the frontend
 shared/training.ts # zod schemas + types for exercises, plans, workouts

@@ -17,6 +17,8 @@ export const saveUserMessages = async (
     role: msg.role,
     parts: msg.parts,
     ...(msg.attachedDataset ? { attachedDataset: msg.attachedDataset } : {}),
+    ...(msg.provider ? { provider: msg.provider } : {}),
+    ...(msg.model ? { model: msg.model } : {}),
   }));
 
   await request('PUT', `${personPath(personId)}/messages`, cleaned);

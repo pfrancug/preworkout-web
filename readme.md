@@ -18,7 +18,7 @@ A local, single-user fitness & nutrition tracker with an AI assistant. Runs enti
 
 ## About
 
-PreWorkout helps you stay on top of nutrition and training: track daily calories, macros and weight, log activities on a calendar, calculate calorie needs, and ask an AI assistant (xAI Grok) for advice based on your data.
+PreWorkout helps you stay on top of nutrition and training: track daily calories, macros and weight, log activities on a calendar, calculate calorie needs, and ask an AI assistant (xAI Grok or a local Ollama model) for advice based on your data.
 
 It is a **local-only** tool: a Vite frontend plus a small Node API server on `127.0.0.1`, with all data in a SQLite file on disk. There is no login, no cloud backend and no deployment. The owner can also keep separate profiles for other people (e.g. clients) and switch between them.
 
@@ -34,7 +34,7 @@ It is a **local-only** tool: a Vite frontend plus a small Node API server on `12
 | 📓  | **Diary**              | Daily weight and macros with inline editing, sorting and multi-day management                 |
 | 📅  | **Calendar**           | Activities with time ranges, notes and custom activity categories                             |
 | 🧮  | **Calorie Calculator** | TDEE calculator based on the profile and activity level, with deficit targets                 |
-| 🤖  | **AI Assistant**       | Streaming chat with Grok, optional diary attachment, history stored in SQLite, no limits      |
+| 🤖  | **AI Assistant**       | Streaming chat with Grok or a local model, code-computed facts + tools, history in SQLite     |
 | 👥  | **People**             | `/admin` manages people (create, edit, delete); a sidebar switcher selects whose data you see |
 | ⚙️  | **Settings**           | Profile of the active person, activity categories, preferences and language                   |
 
@@ -89,7 +89,7 @@ Parts: `--profile`, `--diary`, `--calendar` (entries + activity categories), `--
 | State & Forms | React Context, react-hook-form, Zod                                  |
 | Backend       | Local Node server (Hono, tsx), bound to `127.0.0.1`                  |
 | Database      | SQLite file on disk (better-sqlite3), SQL migrations in `db/`        |
-| AI            | xAI Grok (via AI SDK)                                                |
+| AI            | xAI Grok or Ollama (via AI SDK)                                      |
 | i18n          | i18next (English, Polish)                                            |
 | Code Quality  | ESLint, Prettier, Husky, lint-staged                                 |
 

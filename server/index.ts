@@ -1,5 +1,5 @@
 /**
- * Local API server: AI chat proxy + SQLite-backed CRUD for the app data.
+ * Local API server: AI chat (xAI or local Ollama) + SQLite-backed CRUD and analytics.
  * Runs on this machine only (binds to 127.0.0.1); Vite proxies `/api` here.
  *
  *   npm run dev:server   # tsx watch server/index.ts
@@ -9,8 +9,8 @@ import { Hono } from 'hono';
 
 import { openDatabase } from './db.ts';
 import { loadEnv } from './env.ts';
+import { createAiRoutes } from './routes/ai.ts';
 import { createDataRoutes } from './routes/data.ts';
-import { createGrokRoutes } from './routes/grok.ts';
 import { createExerciseRoutes } from './routes/training.ts';
 
 loadEnv();
@@ -20,7 +20,7 @@ const { db, path, applied } = openDatabase();
 const app = new Hono().basePath('/api');
 
 app.get('/health', (c) => c.json({ ok: true }));
-app.route('/', createGrokRoutes());
+app.route('/', createAiRoutes());
 app.route('/', createDataRoutes(db));
 app.route('/', createExerciseRoutes(db));
 

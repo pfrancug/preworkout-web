@@ -26,6 +26,16 @@
         "title": "Calendar",
         "description": "Choose the default view when opening the calendar.",
         "label": "Default View"
+      },
+      "ai": {
+        "title": "AI assistant",
+        "description": "Choose who answers in the chat: xAI Grok (cloud) or a local model via Ollama (data stays on this computer).",
+        "noFallback": "There is no automatic fallback: if the selected provider is unavailable, the chat shows an error.",
+        "ready": "Ready",
+        "readyLocal": "Ready ({{url}})",
+        "installed": "Pulled models: {{models}}",
+        "statusError": "Could not check the AI status (is the API server running?).",
+        "refresh": "Check again"
       }
     },
     "categories": {

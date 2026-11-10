@@ -1,4 +1,4 @@
-import type { IAnalyticsSummary } from './types';
+import type { IAiStatus, IAnalyticsSummary } from './types';
 
 import { personPath, request } from './http';
 
@@ -11,3 +11,7 @@ export const loadAnalyticsSummary = (
     'GET',
     `${personPath(personId)}/analytics/summary?days=${days}`,
   );
+
+/** xAI key presence + Ollama reachability / pulled models. */
+export const loadAiStatus = (): Promise<IAiStatus> =>
+  request<IAiStatus>('GET', '/ai/status');

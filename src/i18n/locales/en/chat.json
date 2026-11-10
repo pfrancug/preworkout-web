@@ -16,6 +16,16 @@
       "description": "Adding your details will help personalize answers and give you better recommendations.",
       "goToSettings": "Go to Settings",
       "skip": "Skip"
+    },
+    "provider": {
+      "label": "AI model",
+      "xai": "xAI Grok",
+      "local": "Local (Ollama)"
+    },
+    "errors": {
+      "xai_key_missing": "xAI is not configured: set XAI_API_KEY in .env and restart the server.",
+      "ollama_unreachable": "Ollama is not running. Start it (ollama serve or the Ollama app) and try again.",
+      "ollama_model_missing": "The local model {{model}} is not downloaded. Run: ollama pull {{model}}"
     }
   }
 }

@@ -1,7 +1,8 @@
 import type { ChatProps, Message } from './types';
-import type { IAIConfig } from '@lib/ai/types';
+import type { IAiChatRequest, IAiStreamMeta } from '@lib/api';
 import type { ChangeEvent, KeyboardEvent } from 'react';
 
+import { AiProviderSelect } from '@components/ai/AiProviderSelect';
 import { Alert, AlertDescription, AlertTitle } from '@components/ui/alert';
 import { Button } from '@components/ui/button';
 import { ScrollArea } from '@components/ui/scroll-area';
@@ -15,7 +16,8 @@ import {
 import { CHAT_ROLES } from '@constants/storage';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useSettings } from '@contexts/useSettings';
-import { streamFromGrok } from '@lib/ai';
+import { useAiStatus } from '@hooks/useAiStatus';
+import { AiChatError, streamChat } from '@lib/ai';
 import {
   clearUserMessages,
   saveUserMessages,
@@ -50,9 +52,10 @@ const LoadingDots = () => (
 );
 
 export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { activePersonId } = useActivePerson();
-  const { settings } = useSettings();
+  const { settings, preferences, updatePreference } = useSettings();
+  const { status: aiStatus, refresh: refreshAiStatus } = useAiStatus();
   const navigate = useNavigate();
 
   const isPage = variant === 'page';
@@ -215,34 +218,16 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
       emptyModelMessage,
     ];
 
-    // Build system instruction with user settings
-    const userInfo = [];
-    if (settings.name) {
-      userInfo.push(`Name: ${settings.name}`);
-    }
-    if (settings.age) {
-      userInfo.push(`Age: ${settings.age}`);
-    }
-    if (settings.height) {
-      userInfo.push(`Height: ${settings.height}cm`);
-    }
-
-    const baseInstruction =
-      userInfo.length > 0
-        ? `You are a helpful fitness and nutrition assistant. The user's profile: ${userInfo.join(', ')}. Use this information to provide personalized advice.`
-        : 'You are a helpful fitness and nutrition assistant.';
-
-    // Build conversation context: keep last 20 messages as full context,
-    // summarize older messages into a compact prefix for the system prompt
+    // Older messages are summarized into a short prefix; the server adds
+    // the profile + code-computed facts to the system prompt.
     const MAX_RECENT = 20;
     let conversationSummary = '';
-    let recentMessages = messages;
+    let recentMessages = messages.filter((m) => m.parts[0]?.text);
 
-    if (messages.length > MAX_RECENT) {
-      const olderMessages = messages.slice(0, -MAX_RECENT);
-      recentMessages = messages.slice(-MAX_RECENT);
+    if (recentMessages.length > MAX_RECENT) {
+      const olderMessages = recentMessages.slice(0, -MAX_RECENT);
+      recentMessages = recentMessages.slice(-MAX_RECENT);
 
-      // Build a compact summary of older conversation topics
       const olderUserMessages = olderMessages
         .filter((m) => m.role === 'user')
         .map((m) => m.parts[0].text.substring(0, 150))
@@ -254,66 +239,57 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
         .join(' | ');
 
       conversationSummary =
-        `\n\nEarlier in this conversation, the user asked about: ${olderUserMessages.substring(0, 1000)}` +
+        `Earlier in this conversation, the user asked about: ${olderUserMessages.substring(0, 1000)}` +
         `\nYour earlier responses covered: ${olderModelMessages.substring(0, 1000)}` +
         `\nUse this context to maintain continuity but focus on the recent messages.`;
     }
 
-    const systemInstruction = baseInstruction + conversationSummary;
-
-    const aiMessages = recentMessages.map((m) => ({
-      role: (m.role === 'model' ? 'assistant' : 'user') as
-        | 'user'
-        | 'assistant'
-        | 'system',
-      content: m.parts[0].text,
-    }));
-
-    const aiConfig: IAIConfig = {
-      systemInstruction,
-      messages: aiMessages,
+    const request: IAiChatRequest = {
+      provider: preferences.aiProvider,
+      lang: i18n.language,
+      messages: recentMessages.map((m) => ({
+        role: m.role === 'model' ? 'assistant' : 'user',
+        content: m.parts[0].text,
+      })),
       userMessage: userMessageContent,
+      conversationSummary: conversationSummary || undefined,
     };
 
-    const callbacks = {
-      onChunk: (text: string) => {
-        const modelMessage: Message = {
-          role: 'model',
-          parts: [{ text }],
-        };
-        finalMessages = [...messages, newUserMessage, modelMessage];
-        setMessages(finalMessages);
-      },
-      onComplete: () => {
-        // Handled in finally block
-      },
-      onError: (error: Error) => {
-        console.error('AI error:', error);
-      },
-    };
-
-    const tryStream = async (): Promise<boolean> => {
-      try {
-        await streamFromGrok(aiConfig, callbacks);
-
-        return true;
-      } catch (error) {
-        console.error('Grok failed:', error);
-
-        return false;
-      }
-    };
+    let meta: IAiStreamMeta | null = null;
 
     try {
-      const success = await tryStream();
-
-      if (!success) {
-        const errorMessage: Message = {
-          role: 'model',
-          parts: [{ text: t('chat.errorGenerating') }],
-        };
-        finalMessages = [...messages, newUserMessage, errorMessage];
-        setMessages(finalMessages);
+      await streamChat(activePersonId, request, {
+        onMeta: (m) => {
+          meta = m;
+        },
+        onChunk: (text) => {
+          const modelMessage: Message = {
+            role: 'model',
+            parts: [{ text }],
+            ...(meta ?? {}),
+          };
+          finalMessages = [...messages, newUserMessage, modelMessage];
+          setMessages(finalMessages);
+        },
+      });
+    } catch (error) {
+      console.error('AI error:', error);
+      const code = error instanceof AiChatError ? error.code : null;
+      const model =
+        preferences.aiProvider === 'local'
+          ? (aiStatus?.local.model ?? '')
+          : (aiStatus?.xai.model ?? '');
+      const detail = code
+        ? t(`chat.errors.${code}`, { model })
+        : `${t('chat.errorGenerating')}${error instanceof Error ? `: ${error.message}` : ''}`;
+      const errorMessage: Message = {
+        role: 'model',
+        parts: [{ text: detail }],
+      };
+      finalMessages = [...messages, newUserMessage, errorMessage];
+      setMessages(finalMessages);
+      if (code) {
+        void refreshAiStatus();
       }
     } finally {
       setIsStreaming(false);
@@ -469,6 +445,19 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
                       )}
                     </div>
 
+                    {!isUser && message.model && !isCurrentlyStreaming && (
+                      <span
+                        className={cn(
+                          'text-[10px]',
+                          isPage
+                            ? 'text-muted-foreground/70'
+                            : 'text-sidebar-foreground/40',
+                        )}
+                      >
+                        {message.model}
+                      </span>
+                    )}
+
                     {message.attachedDataset && (
                       <div
                         className={cn(
@@ -584,6 +573,19 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
                   <TooltipContent>{t('chat.clearChat')}</TooltipContent>
                 </Tooltip>
               </TooltipProvider>
+
+              <AiProviderSelect
+                status={aiStatus}
+                value={preferences.aiProvider}
+                className={
+                  isPage
+                    ? 'border-0 bg-transparent text-muted-foreground shadow-none'
+                    : 'border-0 bg-transparent text-sidebar-foreground/60 shadow-none'
+                }
+                onChange={(provider) =>
+                  updatePreference('aiProvider', provider)
+                }
+              />
             </div>
 
             <Button

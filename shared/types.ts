@@ -26,6 +26,8 @@ export interface IUserPreferences {
   chatPanelOpen: boolean;
   language: string;
   defaultCalendarView: 'month' | 'week';
+  /** AI chat provider: xAI Grok or a local Ollama model (global) */
+  aiProvider: 'xai' | 'local';
 }
 
 export interface IActivityCategory {
@@ -81,6 +83,9 @@ export interface IChatMessage<TDataset = unknown> {
   attachedDataset?: TDataset[];
   parts: { text: string }[];
   role: string;
+  /** Provider / model that wrote an assistant message */
+  provider?: string;
+  model?: string;
 }
 
 /** Import payload of one person's data (scripts/import-owner-export.ts). */

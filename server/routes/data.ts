@@ -12,6 +12,7 @@ import type { DB } from '../db.ts';
 import { Hono } from 'hono';
 
 import * as repo from '../repository.ts';
+import { registerAiRoutes } from './ai.ts';
 import { registerAnalyticsRoutes } from './analytics.ts';
 import { registerTrainingRoutes } from './training.ts';
 
@@ -217,6 +218,7 @@ export const createDataRoutes = (db: DB) => {
   // Training plans + workout logs
   registerTrainingRoutes(person, db);
   registerAnalyticsRoutes(person, db);
+  registerAiRoutes(person, db);
 
   app.route('/people/:personId', person);
 

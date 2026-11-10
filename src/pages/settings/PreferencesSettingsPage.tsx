@@ -1,3 +1,4 @@
+import { AiSettingsCard } from '@components/ai/AiSettingsCard';
 import {
   Card,
   CardContent,
@@ -121,6 +122,8 @@ export const PreferencesSettingsPage = () => {
           </div>
         </CardContent>
       </Card>
+
+      <AiSettingsCard />
 
       <Card>
         <CardHeader>

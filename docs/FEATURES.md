@@ -36,7 +36,7 @@ Unknown paths redirect to `/`.
 
 - Table `people`; the owner is the fixed row `id = 'owner'` (`OWNER_ID` in `src/constants/owner.ts`), cannot be deleted.
 - `PersonSwitcher` in the sidebar header lists the owner + all people. The choice is stored in `localStorage` (`preworkout.activePersonId`) and falls back to the owner if the person no longer exists.
-- `ActivePersonProvider` (`useActivePerson()`) holds the people list and active id. `PersonScope` remounts `SettingsProvider` + `DataProvider` when the active person changes, so every page (dashboard, diary, calendar, categories, calculator, profile, AI chat history and the dataset sent to Grok) works on that person's data.
+- `ActivePersonProvider` (`useActivePerson()`) holds the people list and active id. `PersonScope` remounts `SettingsProvider` + `DataProvider` when the active person changes, so every page (dashboard, diary, calendar, categories, calculator, profile, AI chat history and the AI facts/tools) works on that person's data.
 - App preferences (language, sidebar/chat panel state, calendar view) are global, not per person.
 - Deleting a person cascades to all of their data (`ON DELETE CASCADE`).
 
@@ -44,7 +44,7 @@ Unknown paths redirect to `/`.
 
 ## Data model (SQLite)
 
-Schema: `db/migrations/*.sql` (applied on server start, tracked in `schema_migrations`): `001_init` core, `002_training` training tables, `003_seed_exercises` exercise library seed. SQL lives in `server/repository.ts` and `server/training/*.ts`; shared types in `shared/types.ts` and `shared/training.ts` (zod).
+Schema: `db/migrations/*.sql` (applied on server start, tracked in `schema_migrations`): `001_init` core, `002_training` training tables, `003_seed_exercises` exercise library seed, `004_chat_provider` provider/model per chat message. SQL lives in `server/repository.ts` and `server/training/*.ts`; shared types in `shared/types.ts` and `shared/training.ts` (zod).
 
 | Table                               | Contents                                                                                                                                                                                                                                                            |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -54,7 +54,7 @@ Schema: `db/migrations/*.sql` (applied on server start, tracked in `schema_migra
 | `activity_categories`               | Per person: custom categories (name, icon, color, archived, order)                                                                                                                                                                                                  |
 | `calendar_entries`                  | Per person: date, activity/custom entry, time range, note                                                                                                                                                                                                           |
 | `calendar_notes`                    | Per person: date → note                                                                                                                                                                                                                                             |
-| `chat_messages`                     | Per person: AI chat history (`role`, `parts` JSON, optional attached dataset)                                                                                                                                                                                       |
+| `chat_messages`                     | Per person: AI chat history (`role`, `parts` JSON, optional attached dataset, `provider` + `model` of answers)                                                                                                                                                      |
 | `exercises`                         | Shared library: name, `modality` (calisthenics now; gym/cardio/mobility ready), category, muscles, equipment, difficulty, `measurement` (reps / hold / reps_weight / distance_time), variants, prev/next progression links, source + license, `is_custom`, archived |
 | `training_plans`                    | Per person: name, goal, notes, start/end, weeks, `is_active` (max one per person)                                                                                                                                                                                   |
 | `plan_days`, `plan_exercises`       | Plan days (optional week) and exercises with targets: sets, reps/hold range, +kg, RPE, rest, progression target                                                                                                                                                     |
@@ -67,25 +67,26 @@ Schema: `db/migrations/*.sql` (applied on server start, tracked in `schema_migra
 
 Hono on `@hono/node-server`, run with `tsx`; binds to `127.0.0.1:${API_PORT:-3001}`. Vite (dev and preview) proxies `/api`. No auth, no rate limits.
 
-| Endpoint                                                                                                     | Purpose                                                                                                                       |
-| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/health`                                                                                            | Liveness                                                                                                                      |
-| `GET/PUT /api/preferences`                                                                                   | Global UI preferences                                                                                                         |
-| `GET/POST /api/people`                                                                                       | List / create people                                                                                                          |
-| `GET/PATCH/DELETE /api/people/:id`                                                                           | Read / update / delete a person (deleting `owner` → 403)                                                                      |
-| `GET/PUT /api/people/:id/settings`                                                                           | Profile                                                                                                                       |
-| `GET/PUT /api/people/:id/diary`                                                                              | Diary rows                                                                                                                    |
-| `GET/PUT /api/people/:id/categories`                                                                         | Activity categories                                                                                                           |
-| `GET/POST /api/people/:id/calendar/entries`, `PATCH/DELETE …/entries/:entryId`                               | Calendar entries                                                                                                              |
-| `GET /api/people/:id/calendar/notes`, `PUT …/notes/:date`                                                    | Calendar notes                                                                                                                |
-| `GET/PUT/DELETE /api/people/:id/messages`                                                                    | AI chat history                                                                                                               |
-| `GET/POST /api/exercises`, `GET/PUT/DELETE /api/exercises/:id`                                               | Exercise library (delete only custom, unused exercises → else 409)                                                            |
-| `GET/POST /api/people/:id/plans`, `GET/PUT/DELETE …/plans/:planId`, `POST …/plans/:planId/activate`          | Training plans with days + exercises (full document PUT; items keep their ids)                                                |
-| `GET/POST /api/people/:id/workouts[?from&to]`, `GET/PUT/DELETE …/workouts/:workoutId`                        | Workout sessions with exercises + sets                                                                                        |
-| `GET /api/people/:id/analytics/summary?days=` (or `from`/`to`), `…/analytics/exercises`, `…/analytics/cycle` | Code-computed stats: weight trend, nutrition, activities/workouts, per-exercise progress; cycle report vs the previous period |
-| `POST /api/ai/grok`                                                                                          | Streams Grok (`grok-4-1-fast-reasoning`) as SSE, with the `calculate_daily_calories` tool (`server/tools.ts`)                 |
+| Endpoint                                                                                                     | Purpose                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/health`                                                                                            | Liveness                                                                                                                                                                  |
+| `GET/PUT /api/preferences`                                                                                   | Global UI preferences                                                                                                                                                     |
+| `GET/POST /api/people`                                                                                       | List / create people                                                                                                                                                      |
+| `GET/PATCH/DELETE /api/people/:id`                                                                           | Read / update / delete a person (deleting `owner` → 403)                                                                                                                  |
+| `GET/PUT /api/people/:id/settings`                                                                           | Profile                                                                                                                                                                   |
+| `GET/PUT /api/people/:id/diary`                                                                              | Diary rows                                                                                                                                                                |
+| `GET/PUT /api/people/:id/categories`                                                                         | Activity categories                                                                                                                                                       |
+| `GET/POST /api/people/:id/calendar/entries`, `PATCH/DELETE …/entries/:entryId`                               | Calendar entries                                                                                                                                                          |
+| `GET /api/people/:id/calendar/notes`, `PUT …/notes/:date`                                                    | Calendar notes                                                                                                                                                            |
+| `GET/PUT/DELETE /api/people/:id/messages`                                                                    | AI chat history                                                                                                                                                           |
+| `GET/POST /api/exercises`, `GET/PUT/DELETE /api/exercises/:id`                                               | Exercise library (delete only custom, unused exercises → else 409)                                                                                                        |
+| `GET/POST /api/people/:id/plans`, `GET/PUT/DELETE …/plans/:planId`, `POST …/plans/:planId/activate`          | Training plans with days + exercises (full document PUT; items keep their ids)                                                                                            |
+| `GET/POST /api/people/:id/workouts[?from&to]`, `GET/PUT/DELETE …/workouts/:workoutId`                        | Workout sessions with exercises + sets                                                                                                                                    |
+| `GET /api/people/:id/analytics/summary?days=` (or `from`/`to`), `…/analytics/exercises`, `…/analytics/cycle` | Code-computed stats: weight trend, nutrition, activities/workouts, per-exercise progress; cycle report vs the previous period                                             |
+| `GET /api/ai/status`                                                                                         | xAI key present? Ollama reachable, which models are pulled, model in use                                                                                                  |
+| `POST /api/people/:id/ai/chat`                                                                               | SSE chat (`meta` → `text` chunks → `[DONE]`, or `error`) with the chosen provider, person-scoped tools and the fact pack; `503` + `code` when the provider is unavailable |
 
-Client: `src/lib/api/*` (fetch + a small subscribe/invalidate store; mutations refetch). Env: `XAI_API_KEY` (AI only), optional `SQLITE_PATH`, `API_PORT`.
+Client: `src/lib/api/*` (fetch + a small subscribe/invalidate store; mutations refetch). Env: `XAI_API_KEY` (xAI only), `OLLAMA_BASE_URL` / `OLLAMA_MODEL` / `OLLAMA_FALLBACK_MODEL` (local AI), optional `XAI_MODEL`, `SQLITE_PATH`, `API_PORT`.
 
 ---
 
@@ -108,10 +109,11 @@ Client: `src/lib/api/*` (fetch + a small subscribe/invalidate store; mutations r
 
 ## AI chat
 
-- UI: `ChatPage`, `Chat` component; the diary can be attached as context.
-- History persisted per person in `chat_messages`; no quotas or usage tracking.
-- Only Grok (xAI) is wired; there is no Gemini provider.
-- Planned: a local model via Ollama with an xAI ⇄ local switch — see [LOCAL-AI.md](./LOCAL-AI.md) and `todo.md` section 13.
+- UI: `ChatPage`, `Chat` component; provider switch in the chat toolbar and in Preferences (`AiSettingsCard`, with live status). The diary can still be attached to a message.
+- Providers (`server/ai/provider.ts`): **xAI** Grok (`XAI_MODEL`, default `grok-4-1-fast-reasoning`) or **local** Ollama via its OpenAI-compatible API (`OLLAMA_BASE_URL`, default `http://127.0.0.1:11434`; `OLLAMA_MODEL`, default `qwen3.5:9b`; optional `OLLAMA_FALLBACK_MODEL`, used only when the main model is not pulled). Global preference `aiProvider` (default `xai`). **No automatic fallback to xAI** — if the chosen provider is unavailable the chat shows the reason (no key / Ollama not running / `ollama pull <model>`).
+- Context (`server/ai/context.ts`): the server builds the system prompt — answer language from the UI, profile + a fact pack of code-computed stats (7 and 28 days), last 14 diary rows, active plan, last 5 workouts. The model is told to use these numbers, not recompute them.
+- Tools (`server/ai/tools.ts`, read-only, bound to the `personId` from the URL): `get_profile`, `get_weight_trend`, `get_nutrition_summary`, `get_training_summary`, `get_exercise_progress`, `get_notes`, `get_cycle_report`, `search_exercises` (keyword search in the library), `calculate_daily_calories`. Max 5 steps (xAI) / 4 (local).
+- History persisted per person in `chat_messages` with the provider + model of each answer (shown under the message); no quotas or usage tracking. No Gemini. Design notes: [LOCAL-AI.md](./LOCAL-AI.md).
 
 ---
 
@@ -142,7 +144,7 @@ src/pages/           UI screens (admin/ = people dialogs, settings/, Calculator/
 src/components/      Layout, sidebar + PersonSwitcher, calendar, chat, charts, training/, ui/
 src/contexts/        ActivePerson, Settings, Data providers + hooks
 src/lib/api/         Fetch client for the local API
-server/              Hono API, SQLite access (repository.ts, training/), analytics/, Grok route
+server/              Hono API, SQLite access (repository.ts, training/), analytics/, ai/ (providers, tools, fact pack)
 shared/              Types shared by src/ and server/
 db/migrations/       SQL schema migrations (+ exercise seed)
 db/seeds/            Exercise seed generator + dataset attribution

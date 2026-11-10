@@ -169,6 +169,7 @@ Te same narzędzia działają dla xAI i Ollamy (AI SDK, jeden kod). Dla modeli 4
 - Env: `OLLAMA_BASE_URL` (domyślnie `http://127.0.0.1:11434`), `OLLAMA_MODEL` (domyślnie `qwen3.5:9b`), opcjonalnie `OLLAMA_FALLBACK_MODEL` (`qwen3.5:4b-q4_K_M`), `OLLAMA_NUM_CTX` (8192).
 - `GET /api/ai/status` → dostępność xAI (jest klucz) i Ollamy (`/api/tags`, czy model pobrany); UI wyłącza opcję z podpowiedzią, gdy niedostępna. Brak automatycznego przełączania na xAI (dane mają zostać lokalnie, jeśli tak wybrano).
 - W odpowiedzi/raporcie zapisywać provider + model.
+- **Zrobione (2026-11-11):** `num_ctx` nie da się ustawić przez API zgodne z OpenAI — kontekst ustawia się po stronie Ollamy (`OLLAMA_CONTEXT_LENGTH=8192`), więc `OLLAMA_NUM_CTX` w aplikacji odpada.
 
 ---
 

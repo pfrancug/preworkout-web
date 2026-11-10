@@ -26,6 +26,16 @@
         "title": "Kalendarz",
         "description": "Wybierz domyślny widok po otwarciu kalendarza.",
         "label": "Domyślny widok"
+      },
+      "ai": {
+        "title": "Asystent AI",
+        "description": "Wybierz, kto odpowiada w czacie: xAI Grok (chmura) albo lokalny model przez Ollamę (dane zostają na tym komputerze).",
+        "noFallback": "Nie ma automatycznego przełączania: gdy wybrany provider jest niedostępny, czat pokaże błąd.",
+        "ready": "Gotowe",
+        "readyLocal": "Gotowe ({{url}})",
+        "installed": "Pobrane modele: {{models}}",
+        "statusError": "Nie udało się sprawdzić statusu AI (czy serwer API działa?).",
+        "refresh": "Sprawdź ponownie"
       }
     },
     "categories": {

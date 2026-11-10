@@ -1,0 +1,174 @@
+/**
+ * Read-only AI tools, bound on the server to the person from the URL — the
+ * model never passes a person id, so it cannot read another person's data.
+ */
+import type { DB } from '../db.ts';
+
+import { tool } from 'ai';
+import { z } from 'zod';
+
+import { nutritionSummary, weightTrend } from '../analytics/body.ts';
+import {
+  cycleReport,
+  exerciseProgress,
+  latestWeight,
+  resolveRange,
+  todayKey,
+} from '../analytics/index.ts';
+import { trainingSummary } from '../analytics/training.ts';
+import { getSettings } from '../repository.ts';
+import { calculateCaloriesTool } from '../tools.ts';
+import { searchExercises } from './knowledge.ts';
+
+const rangeInput = z.object({
+  from: z.string().optional().describe('Start date YYYY-MM-DD'),
+  to: z.string().optional().describe('End date YYYY-MM-DD (default today)'),
+  days: z
+    .number()
+    .optional()
+    .describe('Length in days when "from" is not given (default 28)'),
+});
+
+const NOTE_LIMIT = 300;
+
+export const getNotes = (
+  db: DB,
+  personId: string,
+  range: { from: string; to: string },
+  limit = 30,
+) => {
+  const notes = db
+    .prepare(
+      `SELECT date, note, NULL AS activity FROM calendar_notes
+       WHERE person_id = ? AND date BETWEEN ? AND ? AND note != ''
+       UNION ALL
+       SELECT e.date, e.note, COALESCE(c.name, e.name) AS activity
+       FROM calendar_entries e
+       LEFT JOIN activity_categories c ON c.person_id = e.person_id AND c.id = e.activity_id
+       WHERE e.person_id = ? AND e.date BETWEEN ? AND ? AND COALESCE(e.note, '') != ''
+       ORDER BY date DESC LIMIT ?`,
+    )
+    .all(
+      personId,
+      range.from,
+      range.to,
+      personId,
+      range.from,
+      range.to,
+      limit,
+    ) as {
+    date: string;
+    note: string;
+    activity: string | null;
+  }[];
+
+  return notes.map((n) => ({
+    ...n,
+    note:
+      n.note.length > NOTE_LIMIT ? `${n.note.slice(0, NOTE_LIMIT)}...` : n.note,
+  }));
+};
+
+export const getProfile = (db: DB, personId: string) => {
+  const settings = getSettings(db, personId);
+  const today = todayKey();
+
+  return {
+    today,
+    name: settings?.name || null,
+    age: Number(settings?.age) || null,
+    heightCm: Number(settings?.height) || null,
+    sex: settings?.sex || null,
+    latestWeight: latestWeight(db, personId, today),
+  };
+};
+
+export const createPersonTools = (db: DB, personId: string) => ({
+  get_profile: tool({
+    description:
+      'Profile of the person: age, height, sex, latest weight, today.',
+    inputSchema: z.object({}),
+    execute: async () => getProfile(db, personId),
+  }),
+  get_weight_trend: tool({
+    description:
+      'Weight trend for a date range: 7-day averages, kg/week slope, change, min/max.',
+    inputSchema: rangeInput,
+    execute: async (input) => {
+      const range = resolveRange(input);
+
+      return { range, ...weightTrend(db, personId, range) };
+    },
+  }),
+  get_nutrition_summary: tool({
+    description:
+      'Average kcal and macros on logged days, protein g/kg, logging adherence for a date range.',
+    inputSchema: rangeInput,
+    execute: async (input) => {
+      const range = resolveRange(input);
+
+      return { range, ...nutritionSummary(db, personId, range) };
+    },
+  }),
+  get_training_summary: tool({
+    description:
+      'Calendar activities by category, logged workouts, training days and gaps for a date range.',
+    inputSchema: rangeInput,
+    execute: async (input) => {
+      const range = resolveRange(input);
+
+      return { range, ...trainingSummary(db, personId, range) };
+    },
+  }),
+  get_exercise_progress: tool({
+    description:
+      'Per-exercise progress from the workout log (max reps, max hold seconds, max added kg, volume) vs the previous period.',
+    inputSchema: rangeInput.extend({
+      exercise: z
+        .string()
+        .optional()
+        .describe('Filter by exercise name (substring)'),
+    }),
+    execute: async ({ exercise, ...input }) => {
+      const range = resolveRange(input);
+      const all = exerciseProgress(db, personId, range);
+      const q = exercise?.trim().toLowerCase();
+
+      return {
+        range,
+        exercises: q
+          ? all.filter((e) => e.name.toLowerCase().includes(q))
+          : all,
+      };
+    },
+  }),
+  get_notes: tool({
+    description:
+      'Calendar notes and activity notes (newest first, shortened) for a date range.',
+    inputSchema: rangeInput,
+    execute: async (input) => {
+      const range = resolveRange(input);
+
+      return { range, notes: getNotes(db, personId, range) };
+    },
+  }),
+  get_cycle_report: tool({
+    description:
+      'Full report for a training cycle (weight, nutrition, training, exercise progress) plus the same-length previous period.',
+    inputSchema: rangeInput,
+    execute: async (input) => cycleReport(db, personId, resolveRange(input)),
+  }),
+  search_exercises: tool({
+    description:
+      'Search the calisthenics exercise library (progressions, difficulty, muscles).',
+    inputSchema: z.object({
+      query: z.string().describe('Exercise name, muscle or skill, in English'),
+      difficulty: z
+        .enum(['beginner', 'intermediate', 'advanced', 'elite'])
+        .optional(),
+    }),
+    execute: async ({ query, difficulty }) =>
+      searchExercises(db, query, difficulty),
+  }),
+  calculate_daily_calories: calculateCaloriesTool,
+});
