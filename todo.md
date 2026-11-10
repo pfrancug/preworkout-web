@@ -6,7 +6,7 @@ Plan na podstawie kodu, `docs/FEATURES.md`, `readme.md`, `docs/setup.md` oraz li
 
 **Zasada kolejności:** (1) pełny eksport Piotra → gitignored folder, (2) dopiero potem skrypt usuwania innych użytkowników, (3) usuwanie funkcji / Firebase / Vercel / auth, (4) SQLite + lokalne API, (5) admin = people, AI bez quota.
 
-Ta gałąź (`cursor/feat-single-user-sqlite-bb66`) zawiera tylko dokumentację i ten plik — **bez** zmian w kodzie aplikacji i **bez** uruchamiania skryptów na żywej bazie.
+Praca idzie na **lokalnej** gałęzi `feat/single-user-sqlite` — **bez** PR-ów, **bez** push i **bez** cloud agentów; wszystkie zmiany są robione lokalnie i po prostu commitowane.
 
 ---
 
@@ -14,24 +14,26 @@ Ta gałąź (`cursor/feat-single-user-sqlite-bb66`) zawiera tylko dokumentację 
 
 ### 0.1 Gałąź rewrite
 
-- [x] Utworzono gałąź feature od `main`: `cursor/feat-single-user-sqlite-bb66` (ten PR planistyczny).
-- [ ] Kolejne PR-y implementacyjne: osobne gałęzie według poniższych grup (albo kontynuacja z tej bazy po merge planu).
+- [x] Utworzono lokalną gałąź feature od `main`: `feat/single-user-sqlite`.
+- [x] Bez PR-ów: kolejne etapy commitowane lokalnie na tej samej gałęzi (bez push).
 
 ### 0.2 Ignorowanie lokalnego eksportu
 
-- [ ] Dodać do `.gitignore` katalog eksportu, np. `private-export/` (obecnie jest `secrets/`, ale nie ma ścieżki na dump właściciela).
+- [x] Dodać do `.gitignore` katalog eksportu, np. `private-export/` (obecnie jest `secrets/`, ale nie ma ścieżki na dump właściciela).
 
 ---
 
 ## 1. Backup Firebase — najpierw eksport, potem purge
 
-> Skrypty dopiero napisać; **nie uruchamiać** na produkcji w tym PR. Wymagają service account (`FIREBASE_SERVICE_ACCOUNT` / `secrets/google-credentials.json`) — tylko na czas eksportu/purge, potem do usunięcia (sekcja 4).
+> ✅ Zrobione: `scripts/export-owner-data.ts` i `scripts/purge-other-users.ts` napisane i uruchomione (eksport → weryfikacja → dry-run → purge). Wymagają service account (`FIREBASE_SERVICE_ACCOUNT` / `secrets/google-credentials.json`) — tylko na czas eksportu/purge, potem do usunięcia (sekcja 4).
+
+> **2026-11-10:** po purge, na prośbę właściciela, wyczyszczono **całą** bazę RTDB oraz **wszystkie** konta Firebase Auth (łącznie z kontem Piotra). Eksporty (pełny sprzed purge + świeży tuż przed wyczyszczeniem bazy) leżą lokalnie w `private-export/` (gitignored).
 
 ### 1.1 Pełny eksport danych Piotra (**przed** usuwaniem użytkowników)
 
 **Co → co:** wszystko należące do `piotr.francug@gmail.com` w Firebase Auth + RTDB → lokalny raw dump (gitignored). Właściciel później sam wybierze, co zaimportować do SQLite.
 
-- [ ] Skrypt (np. `scripts/export-owner-data.ts`) na Firebase Admin SDK:
+- [x] Skrypt (np. `scripts/export-owner-data.ts`) na Firebase Admin SDK:
   - UID po emailu (`getUserByEmail('piotr.francug@gmail.com')`);
   - **pełny** dump wszystkiego powiązanego z tym UID, m.in.:
     - całe `users/{uid}` (settings, preferences, sharingPreferences, data, calendarEntries, calendarNotes, activityCategories, **messages** / historia AI, limits, trainerId, trainerConnectionId, …);
@@ -41,8 +43,8 @@ Ta gałąź (`cursor/feat-single-user-sqlite-bb66`) zawiera tylko dokumentację 
     - wszystkie `trainingSessions/{connectionId}` dla tych connectionów;
     - rekord Auth (metadane konta, claims) — do pliku obok dumpa RTDB;
   - nie polegać na `loadAllUserData` z UI (`user-management.ts`) — ten helper **nie** obejmuje trainer\*/sessions; eksport ma być surowym, kompletnym zrzutem Admin SDK.
-- [ ] Zapis do np. `private-export/piotr-francug-YYYY-MM-DD/` (gitignore), najlepiej kilka plików JSON (users, directory, connections, sessions, auth-meta) + krótki `manifest.json` (uid, email, timestamp).
-- [ ] Weryfikacja dumpa (niepusty, da się odczytać) **zanim** odpali się 1.2.
+- [x] Zapis do np. `private-export/piotr-francug-YYYY-MM-DD/` (gitignore), najlepiej kilka plików JSON (users, directory, connections, sessions, auth-meta) + krótki `manifest.json` (uid, email, timestamp).
+- [x] Weryfikacja dumpa (niepusty, da się odczytać) **zanim** odpali się 1.2.
 
 Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scripts/set-admin.ts`.
 
@@ -50,11 +52,11 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 **Co → co:** multi-tenant Auth + RTDB → tylko konto `piotr.francug@gmail.com`.
 
-- [ ] Skrypt (np. `scripts/purge-other-users.ts`) — **hard dependency:** udany eksport z 1.1.
-- [ ] Listować Auth; dla UID ≠ Piotra: usunąć Auth + wyczyścić RTDB (`users/{uid}`, `userDirectory/{uid}`, connectiony / invites / sessions wskazujące na usuwanych).
-- [ ] Dla Piotra: nie usuwać Auth; opcjonalnie odciąć martwe connectiony do usuniętych UID.
-- [ ] Dry-run + potwierdzenie; log UID/email.
-- [ ] Nie mylić z `deleteAllUserData` (anonimizacja z klienta).
+- [x] Skrypt (np. `scripts/purge-other-users.ts`) — **hard dependency:** udany eksport z 1.1.
+- [x] Listować Auth; dla UID ≠ Piotra: usunąć Auth + wyczyścić RTDB (`users/{uid}`, `userDirectory/{uid}`, connectiony / invites / sessions wskazujące na usuwanych).
+- [x] Dla Piotra: nie usuwać Auth; opcjonalnie odciąć martwe connectiony do usuniętych UID.
+- [x] Dry-run + potwierdzenie; log UID/email.
+- [x] Nie mylić z `deleteAllUserData` (anonimizacja z klienta).
 
 ---
 
@@ -64,27 +66,27 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ### 2.1 Routing, UI, nawigacja
 
-- [ ] Usunąć trasy w `src/AppRoutes.tsx`: `/trainer/*`, `/invite`, legacy `/settings/trainer`, `/trainer/connect`.
-- [ ] Usunąć `src/pages/trainer/*` (+ testy).
-- [ ] Usunąć `TrainerRoute.tsx`, `TrainingSessions.tsx`.
-- [ ] Wyczyścić `AppSidebar.tsx` (trainees/connection / `hideConnectionSection`) i title map w `AuthenticatedLayout.tsx`.
-- [ ] Usunąć `hideConnectionSection` z preferences (`SettingsContext`, `PreferencesSettingsPage`, …).
-- [ ] Usunąć `sharingPreferences` (kontekst, `settings.ts`, UI, reguły).
+- [x] Usunąć trasy w `src/AppRoutes.tsx`: `/trainer/*`, `/invite`, legacy `/settings/trainer`, `/trainer/connect`.
+- [x] Usunąć `src/pages/trainer/*` (+ testy).
+- [x] Usunąć `TrainerRoute.tsx`, `TrainingSessions.tsx`.
+- [x] Wyczyścić `AppSidebar.tsx` (trainees/connection / `hideConnectionSection`) i title map w `AuthenticatedLayout.tsx`.
+- [x] Usunąć `hideConnectionSection` z preferences (`SettingsContext`, `PreferencesSettingsPage`, …).
+- [x] Usunąć `sharingPreferences` (kontekst, `settings.ts`, UI, reguły).
 
 ### 2.2 Warstwa danych, typy, kalendarz
 
-- [ ] Usunąć `src/firebase/trainer.ts`, `training-sessions.ts` (+ testy); wyczyścić barrel `database.ts`.
-- [ ] Usunąć typy trainer z `src/types/types.ts` oraz eventy `trainingSession` w kalendarzu (`FCEventType`, `calendarEventHelpers`, `FullCalendarView`, `DayView`, …).
-- [ ] Usunąć cleanup connectionów z `user-management.ts`.
+- [x] Usunąć `src/firebase/trainer.ts`, `training-sessions.ts` (+ testy); wyczyścić barrel `database.ts`.
+- [x] Usunąć typy trainer z `src/types/types.ts` oraz eventy `trainingSession` w kalendarzu (`FCEventType`, `calendarEventHelpers`, `FullCalendarView`, `DayView`, …).
+- [x] Usunąć cleanup connectionów z `user-management.ts`.
 - [ ] Po backupie: kolekcje `trainerConnections`, `trainerInvites`, `trainingSessions` i pola `trainerId` / `trainerConnectionId` / `sharingPreferences` nie wracają do SQLite (chyba że właściciel świadomie wybierze fragment z dumpa — domyślnie nie).
 
 ### 2.3 Role / API / skrypty / e2e / i18n
 
-- [ ] Usunąć `isTrainer` / claim `trainer` (`AuthProvider` — i tak znika z auth w sekcji 3).
-- [ ] Usunąć `api/admin/set-trainer.ts` (+ test), `scripts/set-trainer.ts`.
-- [ ] Usunąć przełącznik trenera w adminie (`AdminPage`, `AdminUserRow`, flagi w `user-directory.ts`).
-- [ ] Usunąć e2e: `trainer-flows`, `trainee-flows`, `sharing-flows` (+ seed).
-- [ ] Wyczyścić i18n PL/EN (nav/trainer/sessions/sharing).
+- [x] Usunąć `isTrainer` / claim `trainer` (`AuthProvider` — i tak znika z auth w sekcji 3).
+- [x] Usunąć `api/admin/set-trainer.ts` (+ test), `scripts/set-trainer.ts`.
+- [x] Usunąć przełącznik trenera w adminie (`AdminPage`, `AdminUserRow`, flagi w `user-directory.ts`).
+- [x] Usunąć e2e: `trainer-flows`, `trainee-flows`, `sharing-flows` (+ seed).
+- [x] Wyczyścić i18n PL/EN (nav/trainer/sessions/sharing).
 
 ---
 
@@ -170,11 +172,11 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ## 7. Profil właściciela + admin = zarządzanie osobami
 
-| Było | Ma być |
-| --- | --- |
-| Profil = konto Google | Profil = właściciel (dane z dumpa / ręczne) |
-| `/admin` = konta Auth + limity AI + trainer | `/admin` = CRUD osób w SQLite |
-| Self-signup użytkowników | Tylko właściciel tworzy people i ich dane |
+| Było                                        | Ma być                                      |
+| ------------------------------------------- | ------------------------------------------- |
+| Profil = konto Google                       | Profil = właściciel (dane z dumpa / ręczne) |
+| `/admin` = konta Auth + limity AI + trainer | `/admin` = CRUD osób w SQLite               |
+| Self-signup użytkowników                    | Tylko właściciel tworzy people i ich dane   |
 
 - [ ] Przepisanie `AdminPage` / `AdminUserRow` / `AdminAnalyticsCard` — bez directory, limit modes, usage stats, set-trainer.
 - [ ] Usunąć `src/firebase/admin.ts`, `message-limits.ts`.
