@@ -1,5 +1,4 @@
 import type { UseCalendarDataOptions } from './types';
-import type { ITrainingSession } from '@app-types/types';
 import type {
   IActivityCategory,
   ICalendarEntries,
@@ -12,8 +11,6 @@ import {
   subscribeToActivityCategories,
   subscribeToCalendarEntries,
   subscribeToCalendarNotes,
-  subscribeToTraineeConnection,
-  subscribeToTrainingSessions,
 } from '@firebase-config/database';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -21,8 +18,6 @@ import { useCalendarHandlers } from './useCalendarHandlers';
 
 export const useCalendarData = ({
   userId: propUserId,
-  connectionId: connectionIdProp,
-  filterActivities = false,
 }: UseCalendarDataOptions) => {
   const { user } = useAuth();
 
@@ -32,27 +27,7 @@ export const useCalendarData = ({
     null,
   );
   const [categories, setCategories] = useState<IActivityCategory[]>([]);
-  const [trainingSessions, setTrainingSessions] = useState<ITrainingSession[]>(
-    [],
-  );
-  const [autoConnectionId, setAutoConnectionId] = useState<string | null>(null);
-
   const targetUserId = propUserId || user?.uid;
-  const isOwnCalendar = !propUserId || propUserId === user?.uid;
-  const connectionId = connectionIdProp ?? autoConnectionId ?? undefined;
-
-  // Auto-detect connectionId for the trainee's own calendar
-  useEffect(() => {
-    if (connectionIdProp || !isOwnCalendar || !user) {
-      return;
-    }
-    const unsub = subscribeToTraineeConnection(user.uid, (conn) => {
-      setAutoConnectionId(conn?.status === 'active' ? conn.id : null);
-    });
-
-    return unsub;
-  }, [connectionIdProp, isOwnCalendar, user]);
-
   // Calendar data subscriptions
   useEffect(() => {
     if (!targetUserId) {
@@ -60,10 +35,8 @@ export const useCalendarData = ({
     }
     const unsubs: (() => void)[] = [];
 
-    if (!filterActivities) {
-      unsubs.push(subscribeToCalendarEntries(targetUserId, setCalendarEntries));
-      unsubs.push(subscribeToCalendarNotes(targetUserId, setCalendarNotes));
-    }
+    unsubs.push(subscribeToCalendarEntries(targetUserId, setCalendarEntries));
+    unsubs.push(subscribeToCalendarNotes(targetUserId, setCalendarNotes));
     unsubs.push(
       subscribeToActivityCategories(
         targetUserId,
@@ -75,20 +48,7 @@ export const useCalendarData = ({
     return () => {
       unsubs.forEach((unsub) => unsub());
     };
-  }, [targetUserId, filterActivities]);
-
-  // Training sessions subscription
-  useEffect(() => {
-    if (!connectionId) {
-      return;
-    }
-    const unsub = subscribeToTrainingSessions(
-      connectionId,
-      setTrainingSessions,
-    );
-
-    return unsub;
-  }, [connectionId]);
+  }, [targetUserId]);
 
   // Categories available for adding new entries (strip archived)
   const pickableCategories = useMemo(
@@ -128,19 +88,14 @@ export const useCalendarData = ({
 
   const handlers = useCalendarHandlers({
     user,
-    targetUserId,
-    connectionId,
     categories,
-    trainingSessions,
   });
 
   return {
     calendarEntries,
     calendarNotes,
     categories,
-    trainingSessions,
     targetUserId,
-    connectionId,
     pickableCategories,
     displayCategories,
     recentActivityIds,

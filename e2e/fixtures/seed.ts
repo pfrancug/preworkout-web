@@ -73,21 +73,18 @@ export const seedUserDirectory = async (
   entry: {
     displayName?: string;
     email?: string;
-    isTrainer?: boolean;
     lastLogin?: string;
   } = {},
 ): Promise<void> => {
   const {
     displayName = 'Test User',
     email = 'test@example.com',
-    isTrainer = false,
     lastLogin = new Date().toISOString(),
   } = entry;
 
   await seedData(`userDirectory/${uid}`, {
     displayName,
     email,
-    isTrainer,
     lastLogin,
   });
 };

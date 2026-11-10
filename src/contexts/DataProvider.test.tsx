@@ -34,9 +34,7 @@ const fakeUser = {
 const makeWrapper =
   (user: User | null = fakeUser) =>
   ({ children }: { children: ReactNode }) => (
-    <AuthContext.Provider
-      value={{ user, loading: false, isAdmin: false, isTrainer: false }}
-    >
+    <AuthContext.Provider value={{ user, loading: false, isAdmin: false }}>
       <DataProvider>{children}</DataProvider>
     </AuthContext.Provider>
   );

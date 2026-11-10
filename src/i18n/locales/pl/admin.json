@@ -10,11 +10,7 @@
       "email": "Email",
       "name": "Imię",
       "lastLogin": "Ostatnie logowanie",
-      "dailyMessages": "Wiadomości dziennie",
-      "trainer": "Trener",
-      "trainerGranted": "Rola trenera nadana. Użytkownik musi się ponownie zalogować.",
-      "trainerRevoked": "Rola trenera odebrana. Użytkownik musi się ponownie zalogować.",
-      "trainerToggleError": "Nie udało się zaktualizować roli trenera."
+      "dailyMessages": "Wiadomości dziennie"
     },
     "invalidLimit": "Nieprawidłowy tryb limitu.",
     "limitSaved": "Limit zapisany pomyślnie.",

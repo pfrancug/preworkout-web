@@ -34,13 +34,10 @@ const baseProps = {
   date: '2025-03-15',
   categories,
   entries: [] as ICalendarEntry[],
-  sessions: [],
   note: '',
   onNavigateToEvent: vi.fn(),
   onNavigateToAdd: vi.fn(),
-  onNavigateToAddTraining: vi.fn(),
   onNavigateToNote: vi.fn(),
-  onNavigateToSession: vi.fn(),
 };
 
 describe('DayView', () => {
@@ -124,14 +121,6 @@ describe('DayView', () => {
     expect(
       screen.queryByRole('button', { name: /add day note/i }),
     ).not.toBeInTheDocument();
-  });
-
-  it('shows add personal training button when canAddTraining is true', () => {
-    render(<DayView {...baseProps} canAddTraining />);
-
-    expect(
-      screen.getByRole('button', { name: /add personal training/i }),
-    ).toBeInTheDocument();
   });
 
   it('shows add day note button when no note exists', () => {

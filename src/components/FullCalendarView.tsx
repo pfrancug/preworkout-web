@@ -17,7 +17,6 @@ import { useTranslation } from 'react-i18next';
 import { ActivityNoteModal } from './ActivityNoteModal';
 import {
   getModalEntries,
-  getModalSessions,
   mapCalendarEvents,
   renderEventContent,
 } from './calendar/calendarEventHelpers';
@@ -28,9 +27,6 @@ const formatDateKey = (date: Date): string =>
 export const FullCalendarView = ({
   userId: propUserId,
   readOnly = false,
-  allowTrainerToggle = false,
-  connectionId: connectionIdProp,
-  filterActivities = false,
 }: FullCalendarViewProps) => {
   const { t, i18n } = useTranslation();
   const { preferences } = useSettings();
@@ -39,28 +35,18 @@ export const FullCalendarView = ({
     calendarEntries,
     calendarNotes,
     categories,
-    trainingSessions,
-    connectionId,
     pickableCategories,
     displayCategories,
     recentActivityIds,
     clearTimers,
-    handleAddTrainingSession,
     handleAddEntry,
     handleDeleteEntry,
-    handleDeleteSession,
     handleUpdateEntryNote,
     handleUpdateEntryTime,
-    handleUpdateSessionNote,
-    handleUpdateSessionTime,
     handleSaveNewCategory,
     handleNoteChange,
   } = useCalendarData({
     userId: propUserId,
-    connectionId: connectionIdProp,
-    readOnly,
-    allowTrainerToggle,
-    filterActivities,
   });
 
   const [modalView, setModalView] = useState<ModalView | null>(null);
@@ -75,20 +61,12 @@ export const FullCalendarView = ({
   const events = useMemo(
     () =>
       mapCalendarEvents({
-        calendarEntries: filterActivities ? null : calendarEntries,
-        calendarNotes: filterActivities ? null : calendarNotes,
+        calendarEntries,
+        calendarNotes,
         categories,
-        trainingSessions,
         t,
       }),
-    [
-      calendarEntries,
-      calendarNotes,
-      categories,
-      trainingSessions,
-      t,
-      filterActivities,
-    ],
+    [calendarEntries, calendarNotes, categories, t],
   );
 
   // ── Handlers ──────────────────────────────────────────────────────────────
@@ -129,7 +107,7 @@ export const FullCalendarView = ({
         const entryId = meta.entry?.id;
         if (readOnly) {
           setModalView({ view: 'day', date });
-        } else if (entryId && !entryId.startsWith('trainer-')) {
+        } else if (entryId) {
           setModalView({ view: 'event', date, entryId });
         } else {
           setModalView({ view: 'day', date });
@@ -148,21 +126,9 @@ export const FullCalendarView = ({
             setModalView({ view: 'note', date: dateKey });
           }
         }
-      } else if (meta.type === 'trainingSession' && arg.event.start) {
-        const date = formatDateKey(arg.event.start);
-        const sessionId = meta.session?.id;
-        if (readOnly && allowTrainerToggle && sessionId) {
-          setModalView({
-            view: 'event',
-            date,
-            entryId: `session-${sessionId}`,
-          });
-        } else {
-          setModalView({ view: 'day', date });
-        }
       }
     },
-    [readOnly, allowTrainerToggle],
+    [readOnly],
   );
 
   const handleSelect = useCallback(
@@ -173,19 +139,11 @@ export const FullCalendarView = ({
         endStr: arg.endStr,
         allDay: arg.allDay,
       };
-      if (readOnly && allowTrainerToggle) {
-        setModalView({ view: 'add-training', date, timePreset });
-      } else if (!readOnly) {
+      if (!readOnly) {
         setModalView({ view: 'add', date, timePreset });
       }
     },
-    [readOnly, allowTrainerToggle],
-  );
-
-  const eventContentRenderer = useCallback(
-    (arg: Parameters<typeof renderEventContent>[0]) =>
-      renderEventContent(arg, t),
-    [t],
+    [readOnly],
   );
 
   // ── Derived modal state ───────────────────────────────────────────────────
@@ -194,32 +152,16 @@ export const FullCalendarView = ({
 
   const modalEntries = useMemo(
     () =>
-      filterActivities
-        ? []
-        : getModalEntries({
-            date: modalDate,
-            calendarEntries,
-          }),
-    [modalDate, calendarEntries, filterActivities],
-  );
-
-  const modalSessions = useMemo(
-    () =>
-      getModalSessions({
+      getModalEntries({
         date: modalDate,
-        trainingSessions,
+        calendarEntries,
       }),
-    [modalDate, trainingSessions],
+    [modalDate, calendarEntries],
   );
 
   const modalNote = useMemo(
-    () =>
-      filterActivities
-        ? ''
-        : modalDate
-          ? (calendarNotes?.[modalDate] ?? '')
-          : '',
-    [modalDate, calendarNotes, filterActivities],
+    () => (modalDate ? (calendarNotes?.[modalDate] ?? '') : ''),
+    [modalDate, calendarNotes],
   );
 
   const initialView =
@@ -239,7 +181,7 @@ export const FullCalendarView = ({
           dateClick={handleDateClick}
           dayMaxEvents={3}
           eventClick={handleEventClick}
-          eventContent={eventContentRenderer}
+          eventContent={renderEventContent}
           events={events}
           firstDay={1}
           height={'auto'}
@@ -248,7 +190,7 @@ export const FullCalendarView = ({
           locales={[plLocale]}
           plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
           select={handleSelect}
-          selectable={!readOnly || allowTrainerToggle}
+          selectable={!readOnly}
           headerToolbar={{
             left: 'prev,next today',
             center: 'title',
@@ -264,27 +206,21 @@ export const FullCalendarView = ({
 
       {modalView && (
         <ActivityNoteModal
-          canAddTraining={allowTrainerToggle && !!connectionId}
           categories={displayCategories}
           entries={modalEntries}
           modalView={modalView}
           note={modalNote}
           onAddEntry={(entryData) => handleAddEntry(entryData, modalView.date)}
-          onAddTrainingSession={handleAddTrainingSession}
           onClose={() => setModalView(null)}
           onDeleteEntry={handleDeleteEntry}
-          onDeleteSession={handleDeleteSession}
           onNavigate={setModalView}
           onNoteChange={(value) => handleNoteChange(value, modalView.date)}
           onSaveNewCategory={handleSaveNewCategory}
           onUpdateEntryNote={handleUpdateEntryNote}
           onUpdateEntryTime={handleUpdateEntryTime}
-          onUpdateSessionNote={handleUpdateSessionNote}
-          onUpdateSessionTime={handleUpdateSessionTime}
           pickableCategories={pickableCategories}
           readOnly={readOnly}
           recentActivityIds={recentActivityIds}
-          sessions={modalSessions}
         />
       )}
     </>

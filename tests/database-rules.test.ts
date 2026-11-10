@@ -124,8 +124,6 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
   let userA: TestUser;
   let userB: TestUser;
   let admin: TestUser;
-  let trainer: TestUser;
-  const connectionId = 'conn-test-1';
 
   beforeAll(async () => {
     // Clear everything
@@ -138,37 +136,16 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
     userA = await createTestUser('usera@test.com');
     userB = await createTestUser('userb@test.com');
     admin = await createTestUser('admin@test.com', { admin: true });
-    trainer = await createTestUser('trainer@test.com', { trainer: true });
 
     // Seed userDirectory entries
     await adminSet(`userDirectory/${userA.uid}`, {
       displayName: 'User A',
       email: 'usera@test.com',
-      isTrainer: false,
     });
     await adminSet(`userDirectory/${userB.uid}`, {
       displayName: 'User B',
       email: 'userb@test.com',
-      isTrainer: false,
     });
-    await adminSet(`userDirectory/${trainer.uid}`, {
-      displayName: 'Trainer',
-      email: 'trainer@test.com',
-      isTrainer: true,
-    });
-
-    // Seed trainer connection: trainer → userA
-    await adminSet(`trainerConnections/${connectionId}`, {
-      trainerId: trainer.uid,
-      traineeId: userA.uid,
-      status: 'active',
-      inviteCode: 'ABC123',
-      createdAt: Date.now(),
-    });
-
-    // Seed userA as connected to trainer
-    await adminSet(`users/${userA.uid}/trainerId`, trainer.uid);
-    await adminSet(`users/${userA.uid}/trainerConnectionId`, connectionId);
     await adminSet(`users/${userA.uid}/settings`, {
       name: 'User A',
       age: '30',
@@ -211,10 +188,6 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
     await adminSet(`users/${userA.uid}/activityCategories`, {
       _initialized: true,
       items: [{ id: 'cat1', icon: 'run', name: 'Running', color: 'blue' }],
-    });
-    await adminSet(`users/${userA.uid}/sharingPreferences`, {
-      shareDiary: true,
-      shareCalendarActivities: true,
     });
   });
 
@@ -288,7 +261,6 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
         {
           displayName: 'User A Updated',
           email: 'usera@test.com',
-          isTrainer: false,
         },
         userA.token,
       );
@@ -297,7 +269,6 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
       await adminSet(`userDirectory/${userA.uid}`, {
         displayName: 'User A',
         email: 'usera@test.com',
-        isTrainer: false,
       });
     });
 
@@ -309,7 +280,7 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
     it("user cannot write another user's entry", async () => {
       const res = await dbSet(
         `userDirectory/${userB.uid}`,
-        { displayName: 'Hacked', email: 'h@test.com', isTrainer: false },
+        { displayName: 'Hacked', email: 'h@test.com' },
         userA.token,
       );
       expect(res.ok).toBe(false);
@@ -321,7 +292,6 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
         {
           displayName: 'User B Admin',
           email: 'userb@test.com',
-          isTrainer: false,
         },
         admin.token,
       );
@@ -329,26 +299,7 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
       await adminSet(`userDirectory/${userB.uid}`, {
         displayName: 'User B',
         email: 'userb@test.com',
-        isTrainer: false,
       });
-    });
-
-    it("trainer can read connected trainee's displayName", async () => {
-      const res = await dbGet(
-        `userDirectory/${userA.uid}/displayName`,
-        trainer.token,
-      );
-      expect(res.ok).toBe(true);
-      expect(await res.json()).toBe('User A');
-    });
-
-    it("trainee can read trainer's displayName", async () => {
-      const res = await dbGet(
-        `userDirectory/${trainer.uid}/displayName`,
-        userA.token,
-      );
-      expect(res.ok).toBe(true);
-      expect(await res.json()).toBe('Trainer');
     });
 
     it('messageSends allows owner to increment count by 1', async () => {
@@ -459,7 +410,6 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
         {
           displayName: 'x'.repeat(101),
           email: 'usera@test.com',
-          isTrainer: false,
         },
         userA.token,
       );
@@ -469,7 +419,7 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
     it('rejects email exceeding 200 characters', async () => {
       const res = await dbSet(
         `userDirectory/${userA.uid}`,
-        { displayName: 'User A', email: 'x'.repeat(201), isTrainer: false },
+        { displayName: 'User A', email: 'x'.repeat(201) },
         userA.token,
       );
       expect(res.ok).toBe(false);
@@ -511,20 +461,6 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
         `users/${userA.uid}/settings`,
         { name: 'Hacked', age: '99', height: '100', sex: 'male' },
         userB.token,
-      );
-      expect(res.ok).toBe(false);
-    });
-
-    it("trainer can read connected trainee's settings", async () => {
-      const res = await dbGet(`users/${userA.uid}/settings`, trainer.token);
-      expect(res.ok).toBe(true);
-    });
-
-    it("trainer cannot write trainee's settings", async () => {
-      const res = await dbSet(
-        `users/${userA.uid}/settings`,
-        { name: 'Trainer Edit', age: '30', height: '175', sex: 'male' },
-        trainer.token,
       );
       expect(res.ok).toBe(false);
     });
@@ -623,27 +559,6 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
       );
       expect(res.ok).toBe(false);
     });
-
-    it('accepts optional hideConnectionSection field', async () => {
-      const res = await dbSet(
-        `users/${userA.uid}/preferences`,
-        {
-          sidebarOpen: true,
-          chatPanelOpen: false,
-          language: 'en',
-          defaultCalendarView: 'month',
-          hideConnectionSection: true,
-        },
-        userA.token,
-      );
-      expect(res.ok).toBe(true);
-      await adminSet(`users/${userA.uid}/preferences`, {
-        sidebarOpen: true,
-        chatPanelOpen: false,
-        language: 'en',
-        defaultCalendarView: 'month',
-      });
-    });
   });
 
   // ---- users/{uid}/messages ----
@@ -730,27 +645,6 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
 
     it('other user cannot read data', async () => {
       const res = await dbGet(`users/${userA.uid}/data`, userB.token);
-      expect(res.ok).toBe(false);
-    });
-
-    it("trainer can read connected trainee's data", async () => {
-      const res = await dbGet(`users/${userA.uid}/data`, trainer.token);
-      expect(res.ok).toBe(true);
-    });
-
-    it("trainer denied trainee's data when shareDiary is false", async () => {
-      await adminSet(`users/${userA.uid}/sharingPreferences/shareDiary`, false);
-      const res = await dbGet(`users/${userA.uid}/data`, trainer.token);
-      expect(res.ok).toBe(false);
-      await adminSet(`users/${userA.uid}/sharingPreferences/shareDiary`, true);
-    });
-
-    it("trainer cannot write trainee's data", async () => {
-      const res = await dbSet(
-        `users/${userA.uid}/data`,
-        [{ id: 99, date: '2024-03-01' }],
-        trainer.token,
-      );
       expect(res.ok).toBe(false);
     });
 
@@ -878,30 +772,6 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
       });
     });
 
-    it("trainer can read connected trainee's notes", async () => {
-      const res = await dbGet(
-        `users/${userA.uid}/calendarNotes`,
-        trainer.token,
-      );
-      expect(res.ok).toBe(true);
-    });
-
-    it("trainer denied trainee's notes when shareCalendarActivities is false", async () => {
-      await adminSet(
-        `users/${userA.uid}/sharingPreferences/shareCalendarActivities`,
-        false,
-      );
-      const res = await dbGet(
-        `users/${userA.uid}/calendarNotes`,
-        trainer.token,
-      );
-      expect(res.ok).toBe(false);
-      await adminSet(
-        `users/${userA.uid}/sharingPreferences/shareCalendarActivities`,
-        true,
-      );
-    });
-
     it('other user cannot read calendar notes', async () => {
       const res = await dbGet(`users/${userA.uid}/calendarNotes`, userB.token);
       expect(res.ok).toBe(false);
@@ -965,30 +835,6 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
           },
         },
       });
-    });
-
-    it("trainer can read connected trainee's entries", async () => {
-      const res = await dbGet(
-        `users/${userA.uid}/calendarEntries`,
-        trainer.token,
-      );
-      expect(res.ok).toBe(true);
-    });
-
-    it("trainer denied trainee's entries when shareCalendarActivities is false", async () => {
-      await adminSet(
-        `users/${userA.uid}/sharingPreferences/shareCalendarActivities`,
-        false,
-      );
-      const res = await dbGet(
-        `users/${userA.uid}/calendarEntries`,
-        trainer.token,
-      );
-      expect(res.ok).toBe(false);
-      await adminSet(
-        `users/${userA.uid}/sharingPreferences/shareCalendarActivities`,
-        true,
-      );
     });
 
     it('other user cannot read calendar entries', async () => {
@@ -1115,30 +961,6 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
       });
     });
 
-    it("trainer can read connected trainee's categories", async () => {
-      const res = await dbGet(
-        `users/${userA.uid}/activityCategories`,
-        trainer.token,
-      );
-      expect(res.ok).toBe(true);
-    });
-
-    it("trainer can write connected trainee's categories", async () => {
-      const res = await dbSet(
-        `users/${userA.uid}/activityCategories`,
-        {
-          _initialized: true,
-          items: [{ id: 'tc1', icon: 'lift', name: 'Weights', color: 'red' }],
-        },
-        trainer.token,
-      );
-      expect(res.ok).toBe(true);
-      await adminSet(`users/${userA.uid}/activityCategories`, {
-        _initialized: true,
-        items: [{ id: 'cat1', icon: 'run', name: 'Running', color: 'blue' }],
-      });
-    });
-
     it('other user cannot access activity categories', async () => {
       const res = await dbGet(
         `users/${userA.uid}/activityCategories`,
@@ -1161,257 +983,6 @@ describe.runIf(emulatorsAvailable)('Database Security Rules', () => {
         `users/${userA.uid}/activityCategories`,
         { _initialized: true, items: [{ id: 'c1', icon: 'run' }] },
         userA.token,
-      );
-      expect(res.ok).toBe(false);
-    });
-  });
-
-  // ---- trainerInvites ----
-
-  describe('trainerInvites', () => {
-    it('trainer can create an invite', async () => {
-      const res = await dbSet(
-        `trainerInvites/INV001`,
-        { trainerId: trainer.uid, connectionId: connectionId },
-        trainer.token,
-      );
-      expect(res.ok).toBe(true);
-    });
-
-    it('any authenticated user can read a specific invite', async () => {
-      const res = await dbGet('trainerInvites/INV001', userA.token);
-      expect(res.ok).toBe(true);
-    });
-
-    it('non-trainer cannot create an invite', async () => {
-      const res = await dbSet(
-        `trainerInvites/INV002`,
-        { trainerId: userA.uid, connectionId: 'conn-fake' },
-        userA.token,
-      );
-      expect(res.ok).toBe(false);
-    });
-
-    it('trainer can delete own invite', async () => {
-      const res = await dbRemove('trainerInvites/INV001', trainer.token);
-      expect(res.ok).toBe(true);
-    });
-
-    it('unauthenticated user cannot read invite', async () => {
-      const res = await dbGet('trainerInvites/INV001');
-      expect(res.ok).toBe(false);
-    });
-
-    it('rejects invite missing required fields', async () => {
-      const res = await dbSet(
-        'trainerInvites/INV003',
-        { trainerId: trainer.uid },
-        trainer.token,
-      );
-      expect(res.ok).toBe(false);
-    });
-  });
-
-  // ---- trainerConnections ----
-
-  describe('trainerConnections', () => {
-    it('trainer can create a pending connection', async () => {
-      const res = await dbSet(
-        'trainerConnections/conn-new',
-        {
-          trainerId: trainer.uid,
-          traineeId: '',
-          status: 'pending',
-          inviteCode: 'XYZ789',
-          createdAt: Date.now(),
-        },
-        trainer.token,
-      );
-      expect(res.ok).toBe(true);
-      await adminRemove('trainerConnections/conn-new');
-    });
-
-    it('regular user cannot create a connection', async () => {
-      const res = await dbSet(
-        'trainerConnections/conn-bad',
-        {
-          trainerId: userA.uid,
-          traineeId: '',
-          status: 'pending',
-          inviteCode: 'BAD001',
-          createdAt: Date.now(),
-        },
-        userA.token,
-      );
-      expect(res.ok).toBe(false);
-    });
-
-    it('trainer can read own connection', async () => {
-      const res = await dbGet(
-        `trainerConnections/${connectionId}`,
-        trainer.token,
-      );
-      expect(res.ok).toBe(true);
-    });
-
-    it('trainee can read own connection', async () => {
-      const res = await dbGet(
-        `trainerConnections/${connectionId}`,
-        userA.token,
-      );
-      expect(res.ok).toBe(true);
-    });
-
-    it('unrelated user cannot read a connection', async () => {
-      const res = await dbGet(
-        `trainerConnections/${connectionId}`,
-        userB.token,
-      );
-      expect(res.ok).toBe(false);
-    });
-
-    it('rejects connection with invalid status', async () => {
-      const res = await dbSet(
-        'trainerConnections/conn-invalid',
-        {
-          trainerId: trainer.uid,
-          traineeId: '',
-          status: 'invalid',
-          inviteCode: 'CODE01',
-          createdAt: Date.now(),
-        },
-        trainer.token,
-      );
-      expect(res.ok).toBe(false);
-    });
-
-    it('trainer can delete own connection', async () => {
-      // Create a temporary connection
-      await adminSet('trainerConnections/conn-del', {
-        trainerId: trainer.uid,
-        traineeId: userA.uid,
-        status: 'active',
-        inviteCode: 'DEL001',
-        createdAt: Date.now(),
-      });
-
-      const res = await dbRemove('trainerConnections/conn-del', trainer.token);
-      expect(res.ok).toBe(true);
-    });
-  });
-
-  // ---- trainingSessions ----
-
-  describe('trainingSessions', () => {
-    const sessionData = {
-      connectionId: 'conn-test-1',
-      trainerId: '',
-      traineeId: '',
-      date: '2024-03-01',
-      status: 'planned',
-      trainerConfirmed: false,
-      paymentStatus: 'unpaid',
-      createdAt: Date.now(),
-      createdBy: 'trainer',
-    };
-
-    beforeAll(() => {
-      sessionData.trainerId = trainer.uid;
-      sessionData.traineeId = userA.uid;
-    });
-
-    it('trainer can write sessions for their connection', async () => {
-      const res = await dbSet(
-        `trainingSessions/${connectionId}/session1`,
-        sessionData,
-        trainer.token,
-      );
-      expect(res.ok).toBe(true);
-    });
-
-    it('trainee can read sessions for their connection', async () => {
-      const res = await dbGet(`trainingSessions/${connectionId}`, userA.token);
-      expect(res.ok).toBe(true);
-    });
-
-    it('trainer can read sessions for their connection', async () => {
-      const res = await dbGet(
-        `trainingSessions/${connectionId}`,
-        trainer.token,
-      );
-      expect(res.ok).toBe(true);
-    });
-
-    it('unrelated user cannot read sessions', async () => {
-      const res = await dbGet(`trainingSessions/${connectionId}`, userB.token);
-      expect(res.ok).toBe(false);
-    });
-
-    it('unrelated user cannot write sessions', async () => {
-      const res = await dbSet(
-        `trainingSessions/${connectionId}/session2`,
-        { ...sessionData, createdBy: 'trainer' },
-        userB.token,
-      );
-      expect(res.ok).toBe(false);
-    });
-
-    it('rejects session with invalid status', async () => {
-      const res = await dbSet(
-        `trainingSessions/${connectionId}/session3`,
-        { ...sessionData, status: 'invalid' },
-        trainer.token,
-      );
-      expect(res.ok).toBe(false);
-    });
-
-    it('rejects session with mismatched connectionId', async () => {
-      const res = await dbSet(
-        `trainingSessions/${connectionId}/session4`,
-        { ...sessionData, connectionId: 'wrong-id' },
-        trainer.token,
-      );
-      expect(res.ok).toBe(false);
-    });
-
-    it('rejects session missing required fields', async () => {
-      const res = await dbSet(
-        `trainingSessions/${connectionId}/session5`,
-        { connectionId, date: '2024-03-01' },
-        trainer.token,
-      );
-      expect(res.ok).toBe(false);
-    });
-  });
-
-  // ---- users/{uid}/trainerId ----
-
-  describe('users/{uid}/trainerId', () => {
-    it('owner can read own trainerId', async () => {
-      const res = await dbGet(`users/${userA.uid}/trainerId`, userA.token);
-      expect(res.ok).toBe(true);
-      expect(await res.json()).toBe(trainer.uid);
-    });
-
-    it('other user cannot read trainerId', async () => {
-      const res = await dbGet(`users/${userA.uid}/trainerId`, userB.token);
-      expect(res.ok).toBe(false);
-    });
-
-    it('admin can delete trainerId', async () => {
-      // Save and remove
-      await adminSet(`users/${userB.uid}/trainerId`, trainer.uid);
-      const res = await dbRemove(`users/${userB.uid}/trainerId`, admin.token);
-      expect(res.ok).toBe(true);
-    });
-
-    it('admin cannot directly set trainerId due to validation constraints', async () => {
-      // Validate rule requires !data.exists(), matching connection, and auth.uid === traineeId
-      // Admin does not satisfy the traineeId check, so write is denied by validation
-      const res = await dbSet(
-        `users/${userA.uid}/trainerId`,
-        trainer.uid,
-        admin.token,
       );
       expect(res.ok).toBe(false);
     });

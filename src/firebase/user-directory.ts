@@ -1,6 +1,6 @@
 import type { IUserDirectoryEntry } from './types';
 
-import { get, ref, set, update } from 'firebase/database';
+import { get, ref, update } from 'firebase/database';
 import { onValue } from 'firebase/database';
 
 import { database } from './db';
@@ -76,21 +76,4 @@ export const getUserAvatarUrl = async (
   );
 
   return snapshot.exists() ? (snapshot.val() as string) : null;
-};
-
-export const setTrainerFlagInDirectory = async (
-  userId: string,
-  isTrainer: boolean,
-): Promise<void> => {
-  await set(ref(database, `userDirectory/${userId}/isTrainer`), isTrainer);
-};
-
-export const getTrainerFlagFromDirectory = async (
-  userId: string,
-): Promise<boolean> => {
-  const snapshot = await get(
-    ref(database, `userDirectory/${userId}/isTrainer`),
-  );
-
-  return snapshot.exists() ? (snapshot.val() as boolean) : false;
 };

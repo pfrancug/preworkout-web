@@ -9,26 +9,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@components/ui/select';
-import { Switch } from '@components/ui/switch';
 import { TableCell, TableRow } from '@components/ui/table';
 import { EM_DASH } from '@constants/display';
-import { Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 interface AdminUserRowProps {
   user: IUserWithLimits;
   isSaving: boolean;
-  isTogglingTrainer: boolean;
   onLimitModeChange: (uid: string, mode: MessageLimitMode) => void;
-  onTrainerToggle: (uid: string, currentIsTrainer: boolean) => void;
 }
 
 export const AdminUserRow = ({
   user,
   isSaving,
-  isTogglingTrainer,
   onLimitModeChange,
-  onTrainerToggle,
 }: AdminUserRowProps) => {
   const { t } = useTranslation();
 
@@ -115,20 +109,6 @@ export const AdminUserRow = ({
             </SelectItem>
           </SelectContent>
         </Select>
-      </TableCell>
-
-      <TableCell>
-        {isTogglingTrainer ? (
-          <Loader2 className={'h-4 w-4 animate-spin'} />
-        ) : (
-          <Switch
-            checked={user.isTrainer ?? false}
-            disabled={user.deleted}
-            onCheckedChange={() =>
-              onTrainerToggle(user.uid, user.isTrainer ?? false)
-            }
-          />
-        )}
       </TableCell>
     </TableRow>
   );

@@ -30,8 +30,3 @@ export interface EditableCellProps {
   column: CellContext<IRow, unknown>['column'];
   table: CellContext<IRow, unknown>['table'];
 }
-
-export interface ReadOnlyDataTableProps {
-  columns: ColumnDef<IRow>[];
-  data: IRow[] | null;
-}

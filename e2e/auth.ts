@@ -65,7 +65,7 @@ const createEmulatorUser = async (
     },
   );
 
-  // Set custom claims if needed (admin, trainer, etc.)
+  // Set custom claims if needed (e.g. admin)
   if (Object.keys(claims).length > 0) {
     const setClaimsRes = await fetch(
       `${EMULATOR_AUTH_URL}/identitytoolkit.googleapis.com/v1/accounts:update`,

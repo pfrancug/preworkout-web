@@ -1,4 +1,3 @@
-import type { ITrainingSession } from '@app-types/types';
 import type {
   IActivityCategory,
   ICalendarEntries,
@@ -17,20 +16,7 @@ export type ModalView =
   | { view: 'day'; date: string; timePreset?: TimePreset | null }
   | { view: 'event'; date: string; entryId: string }
   | { view: 'add'; date: string; timePreset: TimePreset | null }
-  | { view: 'add-training'; date: string; timePreset?: TimePreset | null }
   | { view: 'note'; date: string };
-
-export interface AddTrainingViewProps {
-  date: string;
-  timePreset?: TimePreset | null;
-  onBack: () => void;
-  onSave: (
-    dateKey: string,
-    time: string | null,
-    timeEnd: string | null,
-    note: string,
-  ) => Promise<void>;
-}
 
 export interface AddViewProps {
   date: string;
@@ -46,7 +32,6 @@ export interface MapCalendarEventsParams {
   calendarEntries: ICalendarEntries | null;
   calendarNotes: ICalendarNotes | null;
   categories: IActivityCategory[];
-  trainingSessions: ITrainingSession[];
   t: TFunction;
 }
 
@@ -54,14 +39,10 @@ export interface DayViewProps {
   date: string;
   categories: IActivityCategory[];
   entries: ICalendarEntry[];
-  sessions: ITrainingSession[];
   note: string;
   readOnly?: boolean;
-  canAddTraining?: boolean;
   onNavigateToEvent: (entryId: string) => void;
-  onNavigateToSession: (sessionId: string) => void;
   onNavigateToAdd: () => void;
-  onNavigateToAddTraining: () => void;
   onNavigateToNote: () => void;
 }
 
@@ -84,9 +65,4 @@ export interface NoteViewProps {
 export interface GetModalEntriesParams {
   date: string | null;
   calendarEntries: ICalendarEntries | null;
-}
-
-export interface GetModalSessionsParams {
-  date: string | null;
-  trainingSessions: ITrainingSession[];
 }

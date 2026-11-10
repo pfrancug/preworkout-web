@@ -1,6 +1,5 @@
 import { AuthenticatedLayout } from '@components/AuthenticatedLayout';
 import { Loader } from '@components/Loader';
-import { TrainerRoute } from '@components/TrainerRoute';
 import { ScrollArea } from '@components/ui/scroll-area';
 import { useAuth } from '@contexts/useAuth';
 import { AdminPage } from '@pages/AdminPage';
@@ -16,12 +15,6 @@ import { DataSettingsPage } from '@pages/settings/DataSettingsPage';
 import { PreferencesSettingsPage } from '@pages/settings/PreferencesSettingsPage';
 import { ProfileSettingsPage } from '@pages/settings/ProfileSettingsPage';
 import { TermsPage } from '@pages/TermsPage';
-import { TraineeViewPage } from '@pages/trainer/TraineeViewPage';
-import { TrainerConnectedPage } from '@pages/trainer/TrainerConnectedPage';
-import { TrainerConnectPage } from '@pages/trainer/TrainerConnectPage';
-import { TrainerInvitesPage } from '@pages/trainer/TrainerInvitesPage';
-import { TrainerSessionsPage } from '@pages/trainer/TrainerSessionsPage';
-import { TrainerSharingPage } from '@pages/trainer/TrainerSharingPage';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 const UnauthenticatedRoutes = () => (
@@ -92,56 +85,6 @@ const AuthenticatedRoutes = () => (
     />
 
     <Route element={<DataSettingsPage />} path={'/settings/data'} />
-
-    <Route element={<TrainerConnectPage />} path={'/trainer/connection'} />
-
-    <Route element={<TrainerSessionsPage />} path={'/trainer/sessions'} />
-
-    <Route
-      path={'/trainer/invites'}
-      element={
-        <TrainerRoute>
-          <TrainerInvitesPage />
-        </TrainerRoute>
-      }
-    />
-
-    <Route
-      path={'/trainer/connected'}
-      element={
-        <TrainerRoute>
-          <TrainerConnectedPage />
-        </TrainerRoute>
-      }
-    />
-
-    <Route element={<TrainerSharingPage />} path={'/trainer/sharing'} />
-
-    <Route
-      path={'/trainer/:traineeId'}
-      element={
-        <TrainerRoute>
-          <TraineeViewPage />
-        </TrainerRoute>
-      }
-    />
-
-    <Route
-      path={'/invite'}
-      element={
-        <Navigate replace to={`/trainer/connection${window.location.hash}`} />
-      }
-    />
-
-    <Route
-      element={<Navigate replace to={'/trainer/connection'} />}
-      path={'/settings/trainer'}
-    />
-
-    <Route
-      element={<Navigate replace to={'/trainer/connection'} />}
-      path={'/trainer/connect'}
-    />
 
     <Route element={<AdminPage />} path={'/admin'} />
 

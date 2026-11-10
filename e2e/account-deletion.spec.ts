@@ -2,18 +2,10 @@ import { expect, test } from './auth';
 import { readData, seedData } from './fixtures/seed';
 
 test.describe('Account deletion', () => {
-  test('deleting all data removes personal data, preserves analytics, and cleans up connections', async ({
+  test('deleting all data removes personal data and preserves analytics', async ({
     loginAsUser,
     page,
   }) => {
-    // Create a trainer (just need uid for connection seeding)
-    const trainer = await loginAsUser({
-      email: 'trainer-del@example.com',
-      displayName: 'Del Trainer',
-      claims: { trainer: true },
-    });
-
-    // Create admin user last so we stay logged in as admin
     const admin = await loginAsUser({
       email: 'admin-del@example.com',
       displayName: 'Del Admin',
@@ -45,11 +37,6 @@ test.describe('Account deletion', () => {
       },
     });
     await seedData(`users/${admin.uid}/limits`, { mode: 'unlimited' });
-    await seedData(`users/${admin.uid}/sharingPreferences`, {
-      shareDiary: true,
-      shareCalendarActivities: true,
-    });
-
     // Seed analytics (messageSends) — should survive deletion
     const yearMonth = '2026-03';
     await seedData(
@@ -61,21 +48,6 @@ test.describe('Account deletion', () => {
       5,
     );
 
-    // Seed active trainer connection (admin as trainee)
-    const connectionId = `conn-del-${admin.uid}`;
-    await seedData(`trainerConnections/${connectionId}`, {
-      trainerId: trainer.uid,
-      traineeId: admin.uid,
-      status: 'active',
-      inviteCode: 'DEL001',
-      createdAt: Date.now(),
-    });
-    await seedData(`users/${admin.uid}/trainerId`, trainer.uid);
-    await seedData(
-      `users/${admin.uid}/trainerConnectionId`,
-      connectionId,
-    );
-
     // Navigate to Data & Account settings
     await page.goto('/settings/data', { waitUntil: 'networkidle' });
 
@@ -85,7 +57,10 @@ test.describe('Account deletion', () => {
 
     // Click "Delete All Data" and accept the confirmation dialog
     page.on('dialog', (dialog) => dialog.accept());
-    await page.getByRole('button', { name: /Delete All Data/i }).first().click();
+    await page
+      .getByRole('button', { name: /Delete All Data/i })
+      .first()
+      .click();
 
     // Wait for the deletion to complete and page to reload
     await expect(
@@ -114,11 +89,6 @@ test.describe('Account deletion', () => {
     const limits = await readData(`users/${admin.uid}/limits`);
     expect(limits).toBeNull();
 
-    const sharingPrefs = await readData(
-      `users/${admin.uid}/sharingPreferences`,
-    );
-    expect(sharingPrefs).toBeNull();
-
     // Verify PII is scrubbed from user directory
     const email = await readData(`userDirectory/${admin.uid}/email`);
     expect(email).toBeNull();
@@ -138,20 +108,5 @@ test.describe('Account deletion', () => {
     expect(messageSends).toEqual({
       '2026-03': { '15': 3, '18': 5 },
     });
-
-    // Verify trainer connection is soft-deleted
-    const connStatus = await readData(
-      `trainerConnections/${connectionId}/status`,
-    );
-    expect(connStatus).toBe('deleted');
-
-    // Verify trainer pointer is removed
-    const trainerId = await readData(`users/${admin.uid}/trainerId`);
-    expect(trainerId).toBeNull();
-
-    const trainerConnectionId = await readData(
-      `users/${admin.uid}/trainerConnectionId`,
-    );
-    expect(trainerConnectionId).toBeNull();
   });
 });

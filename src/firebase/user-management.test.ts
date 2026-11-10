@@ -25,7 +25,6 @@ vi.mock('./db', () => ({ database: {} }));
 
 const mockLoadUserSettings = vi.fn().mockResolvedValue(null);
 const mockLoadUserPreferences = vi.fn().mockResolvedValue(null);
-const mockLoadSharingPreferences = vi.fn().mockResolvedValue(null);
 const mockLoadUserMessages = vi.fn().mockResolvedValue(null);
 const mockLoadUserData = vi.fn().mockResolvedValue(null);
 const mockLoadMessageLimitConfig = vi.fn().mockResolvedValue(null);
@@ -42,13 +41,8 @@ vi.mock('./settings', () => ({
   getUserPreferencesRef: (uid: string) => ({
     _path: `users/${uid}/preferences`,
   }),
-  getUserSharingPreferencesRef: (uid: string) => ({
-    _path: `users/${uid}/sharingPreferences`,
-  }),
   loadUserSettings: (...args: unknown[]) => mockLoadUserSettings(...args),
   loadUserPreferences: (...args: unknown[]) => mockLoadUserPreferences(...args),
-  loadSharingPreferences: (...args: unknown[]) =>
-    mockLoadSharingPreferences(...args),
   saveUserSettings: (...args: unknown[]) => mockSaveUserSettings(...args),
   saveUserPreferences: (...args: unknown[]) => mockSaveUserPreferences(...args),
 }));
@@ -91,11 +85,7 @@ vi.mock('./activity-categories', () => ({
     mockSaveActivityCategories(...args),
 }));
 
-import {
-  deleteAllUserData,
-  importAllUserData,
-  loadAllUserData,
-} from './user-management';
+import { deleteAllUserData, importAllUserData } from './user-management';
 
 const makeSnap = (exists: boolean, val?: unknown) => ({
   exists: () => exists,
@@ -112,12 +102,11 @@ const makeSnap = (exists: boolean, val?: unknown) => ({
 describe('user-management', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // Default: no trainer connections
     mockGet.mockResolvedValue(makeSnap(false));
   });
 
   describe('deleteAllUserData', () => {
-    it('removes sharingPreferences along with other user data', async () => {
+    it('removes user data', async () => {
       await deleteAllUserData('uid-1');
 
       const removedPaths = mockRemove.mock.calls.map(
@@ -126,42 +115,16 @@ describe('user-management', () => {
 
       expect(removedPaths).toContain('users/uid-1/settings');
       expect(removedPaths).toContain('users/uid-1/preferences');
-      expect(removedPaths).toContain('users/uid-1/sharingPreferences');
       expect(removedPaths).toContain('users/uid-1/messages');
       expect(removedPaths).toContain('users/uid-1/data');
     });
   });
 
   describe('importAllUserData', () => {
-    it('imports sharingPreferences when provided', async () => {
-      const sharingPreferences = {
-        shareCalendarActivities: true,
-        shareDiary: false,
-      };
-
+    it('does not write anything when all fields are null', async () => {
       await importAllUserData('uid-1', {
         settings: null,
         preferences: null,
-        sharingPreferences,
-        messages: null,
-        data: null,
-        limits: null,
-        calendarEntries: null,
-        calendarNotes: null,
-        activityCategories: null,
-      });
-
-      expect(mockSet).toHaveBeenCalledWith(
-        { _path: 'users/uid-1/sharingPreferences' },
-        sharingPreferences,
-      );
-    });
-
-    it('does not import sharingPreferences when null', async () => {
-      await importAllUserData('uid-1', {
-        settings: null,
-        preferences: null,
-        sharingPreferences: null,
         messages: null,
         data: null,
         limits: null,
@@ -171,31 +134,6 @@ describe('user-management', () => {
       });
 
       expect(mockSet).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('loadAllUserData', () => {
-    it('loads sharingPreferences', async () => {
-      const sharingPrefs = {
-        shareCalendarActivities: true,
-        shareDiary: true,
-      };
-      mockLoadSharingPreferences.mockResolvedValue(sharingPrefs);
-      mockGet.mockResolvedValue(makeSnap(false));
-
-      const result = await loadAllUserData('uid-1');
-
-      expect(mockLoadSharingPreferences).toHaveBeenCalledWith('uid-1');
-      expect(result.sharingPreferences).toEqual(sharingPrefs);
-    });
-
-    it('returns null sharingPreferences when not set', async () => {
-      mockLoadSharingPreferences.mockResolvedValue(null);
-      mockGet.mockResolvedValue(makeSnap(false));
-
-      const result = await loadAllUserData('uid-1');
-
-      expect(result.sharingPreferences).toBeNull();
     });
   });
 });

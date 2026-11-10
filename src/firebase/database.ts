@@ -8,8 +8,6 @@ export * from './diary';
 export * from './message-limits';
 export * from './messages';
 export * from './settings';
-export * from './trainer';
-export * from './training-sessions';
 export * from './types';
 export * from './user-directory';
 export * from './user-management';

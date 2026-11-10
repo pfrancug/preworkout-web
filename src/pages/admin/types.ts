@@ -8,7 +8,6 @@ export interface IUserWithLimits {
   lastLogin: string | null;
   limitMode: MessageLimitMode;
   deleted?: boolean;
-  isTrainer?: boolean;
   stats?: {
     todayMessages: number;
     totalMessages: number;

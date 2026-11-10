@@ -17,13 +17,10 @@ import {
   TableRow,
 } from '@components/ui/table';
 import { useAuth } from '@contexts/useAuth';
-import { auth as firebaseAuth } from '@firebase-config/auth';
 import {
-  getTrainerFlagFromDirectory,
   getUserAvatarUrl,
   getUserLimitModeForAdmin,
   getUserUsageStats,
-  setTrainerFlagInDirectory,
   setUserLimitModeForAdmin,
   subscribeToUserDirectory,
 } from '@firebase-config/database';
@@ -42,7 +39,6 @@ export const AdminPage = () => {
   const [users, setUsers] = useState<IUserWithLimits[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingUser, setSavingUser] = useState<string | null>(null);
-  const [togglingTrainer, setTogglingTrainer] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isAdmin) {
@@ -62,17 +58,12 @@ export const AdminPage = () => {
           Object.entries(directory).map(async ([uid, entry]) => {
             const isDeleted = !entry.email && !entry.lastLogin;
             try {
-              const [
-                limitModeResult,
-                statsResult,
-                isTrainerResult,
-                avatarUrlResult,
-              ] = await Promise.allSettled([
-                getUserLimitModeForAdmin(uid),
-                getUserUsageStats(uid),
-                getTrainerFlagFromDirectory(uid),
-                getUserAvatarUrl(uid),
-              ]);
+              const [limitModeResult, statsResult, avatarUrlResult] =
+                await Promise.allSettled([
+                  getUserLimitModeForAdmin(uid),
+                  getUserUsageStats(uid),
+                  getUserAvatarUrl(uid),
+                ]);
 
               const limitMode: MessageLimitMode =
                 limitModeResult.status === 'fulfilled'
@@ -80,10 +71,6 @@ export const AdminPage = () => {
                   : 'limited';
               const stats =
                 statsResult.status === 'fulfilled' ? statsResult.value : null;
-              const isTrainer =
-                isTrainerResult.status === 'fulfilled'
-                  ? isTrainerResult.value
-                  : false;
               const avatarUrl =
                 avatarUrlResult.status === 'fulfilled'
                   ? avatarUrlResult.value
@@ -97,7 +84,6 @@ export const AdminPage = () => {
                 lastLogin: entry.lastLogin || null,
                 deleted: isDeleted,
                 limitMode,
-                isTrainer,
                 stats: stats
                   ? {
                       todayMessages: stats.todayMessages,
@@ -116,7 +102,6 @@ export const AdminPage = () => {
                 lastLogin: entry.lastLogin || null,
                 deleted: isDeleted,
                 limitMode: 'limited' as const,
-                isTrainer: false,
                 stats: null,
               };
             }
@@ -160,52 +145,6 @@ export const AdminPage = () => {
         toast.error(t('common.saveError'));
       } finally {
         setSavingUser(null);
-      }
-    },
-    [t],
-  );
-
-  const handleTrainerToggle = useCallback(
-    async (uid: string, currentIsTrainer: boolean) => {
-      setTogglingTrainer(uid);
-      try {
-        const token = await firebaseAuth.currentUser?.getIdToken();
-        if (!token) {
-          throw new Error('Not authenticated');
-        }
-
-        const response = await fetch('/api/admin/set-trainer', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            targetUid: uid,
-            isTrainer: !currentIsTrainer,
-          }),
-        });
-
-        if (!response.ok) {
-          throw new Error('API error');
-        }
-
-        await setTrainerFlagInDirectory(uid, !currentIsTrainer);
-
-        setUsers((prev) =>
-          prev.map((u) =>
-            u.uid === uid ? { ...u, isTrainer: !currentIsTrainer } : u,
-          ),
-        );
-        toast.success(
-          !currentIsTrainer
-            ? t('admin.users.trainerGranted')
-            : t('admin.users.trainerRevoked'),
-        );
-      } catch {
-        toast.error(t('admin.users.trainerToggleError'));
-      } finally {
-        setTogglingTrainer(null);
       }
     },
     [t],
@@ -293,8 +232,6 @@ export const AdminPage = () => {
                     </TableHead>
 
                     <TableHead>{t('admin.analytics.limitMode')}</TableHead>
-
-                    <TableHead>{t('admin.users.trainer')}</TableHead>
                   </TableRow>
                 </TableHeader>
 
@@ -302,10 +239,8 @@ export const AdminPage = () => {
                   {users.map((user) => (
                     <AdminUserRow
                       isSaving={savingUser === user.uid}
-                      isTogglingTrainer={togglingTrainer === user.uid}
                       key={user.uid}
                       onLimitModeChange={handleLimitModeChange}
-                      onTrainerToggle={handleTrainerToggle}
                       user={user}
                     />
                   ))}

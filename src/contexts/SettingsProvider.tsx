@@ -1,13 +1,10 @@
 import type { IUserPreferences, IUserSettings } from './SettingsContext';
-import type { ISharingPreferences } from '@firebase-config/database';
 import type { ReactNode } from 'react';
 
 import { Loader } from '@components/Loader';
 import {
-  loadSharingPreferences,
   loadUserPreferences,
   loadUserSettings,
-  saveSharingPreferences,
   saveUserPreferences,
   saveUserSettings,
   updateUserDisplayName,
@@ -25,7 +22,6 @@ import { toast } from 'sonner';
 import {
   defaultPreferences,
   defaultSettings,
-  defaultSharingPreferences,
   SettingsContext,
 } from './SettingsContext';
 import { useAuth } from './useAuth';
@@ -59,27 +55,12 @@ const fetchUserPreferences = async (
     : { preferences: defaultPreferences, isNew: true };
 };
 
-const fetchSharingPreferences = async (
-  userId: string | null,
-): Promise<ISharingPreferences> => {
-  if (!userId) {
-    return defaultSharingPreferences;
-  }
-
-  const firebaseSharingPrefs = await loadSharingPreferences(userId);
-
-  return firebaseSharingPrefs
-    ? { ...defaultSharingPreferences, ...firebaseSharingPrefs }
-    : defaultSharingPreferences;
-};
-
 type SettingsState =
   | { status: 'loading' }
   | {
       status: 'loaded';
       settings: IUserSettings;
       preferences: IUserPreferences;
-      sharingPreferences: ISharingPreferences;
     };
 
 export const SettingsProvider = ({ children }: { children: ReactNode }) => {
@@ -110,9 +91,8 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     Promise.all([
       fetchUserSettings(currentUserId),
       fetchUserPreferences(currentUserId),
-      fetchSharingPreferences(currentUserId),
     ])
-      .then(([loadedSettings, { preferences, isNew }, loadedSharingPrefs]) => {
+      .then(([loadedSettings, { preferences, isNew }]) => {
         // For new users, save the detected browser language to preferences
         const loadedPreferences =
           isNew && currentUserId
@@ -138,7 +118,6 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
             status: 'loaded',
             settings: loadedSettings,
             preferences: loadedPreferences,
-            sharingPreferences: loadedSharingPrefs,
           });
         });
       })
@@ -149,7 +128,6 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
             status: 'loaded',
             settings: defaultSettings,
             preferences: defaultPreferences,
-            sharingPreferences: defaultSharingPreferences,
           });
         });
       });
@@ -175,26 +153,6 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     [user, i18n],
   );
 
-  const updateSharingPreference = useCallback(
-    (field: keyof ISharingPreferences, value: boolean) => {
-      setState((prev) => {
-        if (prev.status !== 'loaded') {
-          return prev;
-        }
-
-        const updated = { ...prev.sharingPreferences, [field]: value };
-        if (user) {
-          saveSharingPreferences(user.uid, updated).catch(() => {
-            toast.error(i18n.t('settings.saveSharingPreferencesError'));
-          });
-        }
-
-        return { ...prev, sharingPreferences: updated };
-      });
-    },
-    [user, i18n],
-  );
-
   const changeLanguage = useCallback(
     (lang: string) => {
       i18n.changeLanguage(lang);
@@ -209,7 +167,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
       if (user) {
         try {
           await saveUserSettings(user.uid, newSettings);
-          // Sync display name to userDirectory so trainers/trainees see the updated name
+          // Sync display name to userDirectory (admin user list)
           updateUserDisplayName(user.uid, newSettings.name).catch(() => {});
           setState((prev) => {
             if (prev.status !== 'loaded') {
@@ -237,9 +195,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
       value={{
         settings: state.settings,
         preferences: state.preferences,
-        sharingPreferences: state.sharingPreferences,
         updatePreference,
-        updateSharingPreference,
         saveSettings,
         changeLanguage,
       }}

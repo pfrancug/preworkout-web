@@ -70,7 +70,6 @@ VITE_FIREBASE_MEASUREMENT_ID=
 
 ```bash
 npx tsx scripts/set-admin.ts <USER_UID>      # Grant admin claim
-npx tsx scripts/set-trainer.ts <USER_UID>    # Grant trainer claim
 ```
 
 Requires `GOOGLE_APPLICATION_CREDENTIALS` env var pointing to a Firebase service account key file.

@@ -50,7 +50,7 @@ describe('AuthProvider', () => {
           displayName: 'Test User',
           getIdTokenResult: () =>
             Promise.resolve({
-              claims: { admin: true, trainer: false },
+              claims: { admin: true },
             }),
         });
       }, 0);
@@ -67,34 +67,6 @@ describe('AuthProvider', () => {
     expect(result.current.user).not.toBeNull();
     expect(result.current.user?.uid).toBe('user-1');
     expect(result.current.isAdmin).toBe(true);
-    expect(result.current.isTrainer).toBe(false);
-  });
-
-  it('sets isTrainer when trainer claim is true', async () => {
-    mockOnAuthStateChanged.mockImplementation((_auth, cb) => {
-      setTimeout(() => {
-        cb({
-          uid: 'trainer-1',
-          email: 'trainer@test.com',
-          displayName: 'Trainer',
-          getIdTokenResult: () =>
-            Promise.resolve({
-              claims: { admin: false, trainer: true },
-            }),
-        });
-      }, 0);
-
-      return vi.fn();
-    });
-
-    const { result } = renderHook(() => useAuth(), { wrapper });
-
-    await waitFor(() => {
-      expect(result.current.loading).toBe(false);
-    });
-
-    expect(result.current.isTrainer).toBe(true);
-    expect(result.current.isAdmin).toBe(false);
   });
 
   it('resets to defaults on sign out', async () => {
@@ -107,8 +79,7 @@ describe('AuthProvider', () => {
           uid: 'user-1',
           email: 'test@test.com',
           displayName: 'Test',
-          getIdTokenResult: () =>
-            Promise.resolve({ claims: { admin: true, trainer: true } }),
+          getIdTokenResult: () => Promise.resolve({ claims: { admin: true } }),
         });
       }, 0);
 
@@ -127,7 +98,6 @@ describe('AuthProvider', () => {
     await waitFor(() => {
       expect(result.current.user).toBeNull();
       expect(result.current.isAdmin).toBe(false);
-      expect(result.current.isTrainer).toBe(false);
     });
   });
 

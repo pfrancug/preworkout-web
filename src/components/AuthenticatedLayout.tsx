@@ -32,11 +32,6 @@ const PAGE_TITLE_KEYS: Record<string, string> = {
   '/settings/categories': 'nav.settingsCategories',
   '/settings/preferences': 'nav.settingsPreferences',
   '/settings/data': 'nav.settingsData',
-  '/trainer/connection': 'nav.trainerConnect',
-  '/trainer/sessions': 'nav.trainerSessions',
-  '/trainer/invites': 'nav.trainerInvites',
-  '/trainer/connected': 'nav.trainerConnected',
-  '/trainer/sharing': 'nav.trainerSharing',
   '/admin': 'nav.admin',
 };
 
@@ -44,10 +39,6 @@ const getPageTitleKey = (pathname: string): string => {
   const exact = PAGE_TITLE_KEYS[pathname];
   if (exact) {
     return exact;
-  }
-
-  if (pathname.match(/^\/trainer\/[^/]+$/)) {
-    return 'nav.trainerView';
   }
 
   return 'nav.dashboard';
