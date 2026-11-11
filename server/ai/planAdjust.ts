@@ -155,6 +155,8 @@ export const adjustmentFacts = (
             ref: exRef,
             exercise: meta?.name ?? ex.exerciseId,
             measurement: meta?.measurement,
+            easier: meta?.easier ?? null,
+            harder: meta?.harder ?? null,
             variant: ex.variant,
             sets: ex.targetSets,
             repsMin: ex.targetRepsMin,
@@ -257,6 +259,9 @@ export const resolveProposal = (
       reason,
     });
 
+  /** One change per plan exercise: later ones would conflict with the first. */
+  const touched = new Set<string>();
+
   for (const c of output.changes) {
     const target = c.exerciseRef
       ? refs.exercises.get(c.exerciseRef.trim().toUpperCase())
@@ -270,6 +275,10 @@ export const resolveProposal = (
       continue;
     }
     const current = target?.ex ?? null;
+    if (current && touched.has(current.id)) {
+      drop(c, 'more than one change for the same exercise');
+      continue;
+    }
     const currentName = current
       ? (names.get(current.exerciseId)?.name ?? current.exerciseId)
       : '';
@@ -283,18 +292,26 @@ export const resolveProposal = (
     }
     const fields =
       c.op === 'remove' ? [] : fieldChanges(c, c.op === 'add' ? null : current);
-    if (c.op === 'update' && fields.length === 0) {
+    // "replace X with X" is an update of the targets
+    const op =
+      c.op === 'replace' && newExercise?.id === current?.exerciseId
+        ? 'update'
+        : c.op;
+    if (op === 'update' && fields.length === 0) {
       drop(c, 'no actual change');
       continue;
     }
+    if (current) {
+      touched.add(current.id);
+    }
     changes.push({
-      op: c.op,
+      op,
       dayId: day.id,
       dayName: day.name,
       planExerciseId: current?.id ?? null,
       exerciseName: currentName,
-      newExerciseId: newExercise?.id ?? null,
-      newExerciseName: newExercise?.name ?? null,
+      newExerciseId: op === 'update' ? null : (newExercise?.id ?? null),
+      newExerciseName: op === 'update' ? null : (newExercise?.name ?? null),
       fields,
       reason: c.reason.slice(0, 500),
     });

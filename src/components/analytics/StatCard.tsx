@@ -1,5 +1,6 @@
 import type { StatCardProps } from './types';
 
+import { TermText } from '@components/training/TermText';
 import { Card, CardContent } from '@components/ui/card';
 import { EM_DASH } from '@constants/display';
 
@@ -24,7 +25,7 @@ export const StatCard = ({
         .filter((line): line is string => !!line)
         .map((line) => (
           <p className={'text-xs text-muted-foreground'} key={line}>
-            {line}
+            <TermText text={line} />
           </p>
         ))}
     </CardContent>

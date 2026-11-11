@@ -82,6 +82,7 @@ export const buildSystemPrompt = (
     `Always answer in ${language}. Be concise and practical; use short lists and tables where helpful.`,
     FACTS_RULE,
     'For other date ranges, a cycle report, exercise progress, notes or exercise progressions, call the tools. For programming advice (progressions, deloads, volume, protein, rate of weight change), read the coach notes with get_coach_notes and follow them.',
+    'Before you suggest or name exercises (a workout, a progression, an alternative), call search_exercises (e.g. "push", "pull-up progression", "dip") and use only exercises it returns, with their exact library names. Call calculate_daily_calories only when the user asks about calories or a nutrition goal.',
     SAFETY_RULE,
     EXERCISE_NAME_RULE,
     `FACTS: ${facts}`,

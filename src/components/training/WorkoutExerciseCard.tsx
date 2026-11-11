@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ExerciseBadges } from './ExerciseBadges';
 import { SetRow } from './SetRow';
+import { TermText } from './TermText';
 import { VariantSelect } from './VariantSelect';
 
 /** One exercise of a workout session: variant, plan target, sets. */
@@ -102,7 +103,11 @@ export const WorkoutExerciseCard = ({
               {t('training.workouts.target')}
               {':'}
             </span>
-            <span>{formatTarget(target, exercise.measurement, units)}</span>
+            <span>
+              <TermText
+                text={formatTarget(target, exercise.measurement, units)}
+              />
+            </span>
             {target.progressionTarget && (
               <span className={'text-muted-foreground'}>
                 {'('}

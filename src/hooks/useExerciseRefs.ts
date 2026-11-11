@@ -10,8 +10,11 @@ import {
 } from '@lib/exerciseRefs';
 import { useEffect, useMemo, useState } from 'react';
 
-/** FTS hits below this word overlap are not trusted (rendered as plain text). */
-const MIN_SIMILARITY = 0.6;
+/**
+ * FTS hits below this word overlap are not trusted (rendered as plain text),
+ * e.g. "Australian Pull-Up" must not become "Pull-Up" (2 of 3 words).
+ */
+const MIN_SIMILARITY = 0.8;
 
 /** Resolved FTS lookups, shared by all messages / reports of the session. */
 const ftsCache = new Map<string, string | null>();

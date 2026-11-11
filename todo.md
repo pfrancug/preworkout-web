@@ -297,6 +297,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 - [x] Structured output (schemat zod) z propozycją zmian planu + uzasadnieniem — `proposalSchema` (JSON schema, refy D1/E1), rozwiązywanie na id + nazwy przez FTS5, `008_plan_proposals.sql`.
 - [x] Widok różnic, akceptacja / odrzucenie przez trenera, zapis nowej wersji planu (model nic nie zapisuje sam) — `/plans/:planId/adjust`, zaznaczanie zmian, kontrola nieaktualnej propozycji (409), poprzednia wersja w `plan_before`.
+- [x] Walidacja JSON korekty planu na `qwen3.5:9b` (11.11.2026, tymczasowa kopia bazy przez `SQLITE_PATH`, przykładowy plan kalisteniczny + 5 treningów, PL i EN; prawdziwa baza bez zmian): JSON zgodny ze schematem, wszystkie refy rozwiązane. Poprawki: fakty z `easier` / `harder` dla każdego ćwiczenia, odrzucanie drugiej zmiany tego samego ćwiczenia, „replace X na X” → `update` (lub pominięte bez zmian pól), reguły kierunku progresji w prompcie (górny zakres przy RPE ≤ 8 → progresja, RPE ≥ 9,5 → bez zmian, negatywy nigdy jako progresja), polecenia trenera mają pierwszeństwo (limit liczby zmian respektowany), uzasadnienia w języku odpowiedzi z angielskimi nazwami ćwiczeń.
 
 ### 13.7 Baza wiedzy
 
@@ -309,6 +310,8 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 ### 13.8 Strojenie
 
 - [x] Strona **System** (`/system`, wzorem SwipeStats): pipeline AI krok po kroku, modele (główny / zapasowy / xAI / pobrane, stan w pamięci), które zadanie używa którego modelu, zasoby Ollamy, historia użycia, przycisk „Załaduj model teraz” — `GET /api/system`, EN + PL.
+- [x] Podpowiedź w prompcie czatu: przed zaproponowaniem ćwiczeń wywołać `search_exercises` i używać tylko zwróconych ćwiczeń z dokładnymi nazwami z biblioteki.
+- [x] Tooltipy RPE / RIR także w linii celu na karcie ćwiczenia w treningu i przy „Śr. RPE” na pulpicie (`TermText`).
 - [x] Ręczne porównanie xAI vs `qwen3.5:9b` vs Bielik na kilku realnych scenariuszach (bez testów automatycznych); wybór domyślnego modelu, `num_ctx`, liczby kroków. _(11.11.2026, bez xAI (brak klucza), `data/model-comparison-2026-11-11-01-38.md`: domyślny `qwen3.5:9b` (fakty poprawne, dobry polski, czat 9-20 s, raporty 16-28 s, 1. token ~1 s), zapasowy `qwen3.5:4b-q4_K_M` (2x szybszy, ale myli liczby i miesza angielski), Bielik odpada (raporty po angielsku, przecieka rozumowanie, 25-77 s). Kontekst 8192, kroki czatu 4 (lokalnie wystarczają 1-2), raporty 1 krok z pre-fetchem. Korekta planu JSON nieprzetestowana — brak aktywnego planu.)_
 - [x] Tylko jeden model lokalny (decyzja właściciela 11.11.2026): usunięte `OLLAMA_FALLBACK_MODEL` (`.env` z kopią, `.env.example`, `provider.ts`, `/api/ai/status`, strona System — tylko główny + ogólnie „inne pobrane”), `-FallbackModel` / `-ExtraModels` w `setup:local` (skrypt usuwa starą linię z `.env`), przykłady w `compare:models` i dokumentacji; `qwen3.5:4b-q4_K_M` i Bielik v3 odinstalowane (`ollama rm`).
 - [x] Przygotowane do 13.8: `scripts/model-scenarios.json` (9 scenariuszy na realnych danych: czat PL/EN z narzędziami, 3 raporty, korekta planu + kryteria oceny) i `npm run compare:models -- --models a,b [--xai] [--only id]` → `data/model-comparison-*.md` (baza tylko do odczytu, czasy + odpowiedzi do ręcznej oceny). Uruchamia właściciel (ładuje modele na GPU).

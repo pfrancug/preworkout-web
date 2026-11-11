@@ -178,6 +178,10 @@ export interface UnsavedChangesDialogProps {
   blocker: Blocker;
 }
 
+export interface TermTextProps {
+  text: string;
+}
+
 export interface ExerciseRefChipProps {
   exercise: IExercise;
   byId: Map<string, IExercise>;

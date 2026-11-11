@@ -109,7 +109,10 @@ const TASK_INSTRUCTIONS: Record<
     [
       'Task: propose changes to the training plan in FACTS.plan based on the results (FACTS.results) and adherence.',
       'Rules: change only what the data supports; prefer small progressions (1-2 reps, 5-10 s holds, 2.5 kg) when targets were hit at a reasonable RPE; hold or regress when targets were missed or notes mention pain/fatigue.',
+      'Direction: an exercise whose best result is at the top of its target range at RPE <= 8 progresses (more reps / seconds / load, or "replace" with its "harder"); below the range or RPE >= 9.5 holds; missed clearly or pain -> "replace" with its "easier". Negatives (eccentric-only) are easier than the full movement — never a progression from it.',
+      'Use "replace" only to switch to a different exercise (its "harder" / "easier" from FACTS.plan or FACTS.candidates); to change targets of the same exercise use "update". At most one change per exercise ref. Follow the limits in the trainer\'s instructions (e.g. a maximum number of changes).',
       'Refer to days as their "ref" (D1, D2...) and plan exercises as their "ref" (E1, E2...). For "add" / "replace" give the exact exercise name from FACTS.candidates or the plan (English, without [[ ]]). Give a short reason for every change. Return an empty "changes" list when nothing should change.',
+      'Write the summary and the reasons in the answer language, but keep exercise names in English exactly as in FACTS (never translate them).',
     ].join('\n'),
 };
 
@@ -128,7 +131,11 @@ export const taskSystemPrompt = (
     TASK_INSTRUCTIONS[task](lang),
     task === 'plan_adjustment' ? '' : EXERCISE_NAME_RULE,
     coachBlock(AI_TASK_CONFIG[task].coach),
-    focus?.trim() ? `The trainer's focus for this report: ${focus.trim()}` : '',
+    focus?.trim()
+      ? task === 'plan_adjustment'
+        ? `The trainer's instructions (highest priority, they override the rules above; respect any limit such as a maximum number of changes): ${focus.trim()}`
+        : `The trainer's focus for this report: ${focus.trim()}`
+      : '',
     `FACTS: ${JSON.stringify(facts)}`,
   ]
     .filter(Boolean)
