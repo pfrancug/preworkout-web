@@ -24,6 +24,8 @@ XAI_API_KEY=            # xAI Grok key (only for the xAI provider)
 # OLLAMA_BASE_URL=http://127.0.0.1:11434   # local AI (Ollama)
 # OLLAMA_MODEL=qwen3.5:9b
 # OLLAMA_FALLBACK_MODEL=qwen3.5:4b-q4_K_M  # used only if OLLAMA_MODEL is not pulled
+# OLLAMA_LOAD_TIMEOUT_MS=90000   # max model load time before the chat gives up
+# OLLAMA_IDLE_TIMEOUT_MS=120000  # max silence while generating
 # SQLITE_PATH=./data/preworkout.sqlite   # optional
 # API_PORT=3001                          # optional
 ```
@@ -35,7 +37,8 @@ The chat can use a local model instead of xAI (switch in the chat toolbar or **S
 1. Install [Ollama](https://ollama.com) and keep it running (`ollama serve` or the tray app).
 2. Pull the model: `ollama pull qwen3.5:9b` (optionally `ollama pull qwen3.5:4b-q4_K_M` as `OLLAMA_FALLBACK_MODEL`).
 3. Context size is set on the Ollama side (the OpenAI-compatible API cannot change it): e.g. set the environment variable `OLLAMA_CONTEXT_LENGTH=8192` before starting Ollama.
-4. `GET /api/ai/status` (or the Preferences card) shows whether Ollama is reachable and the model is pulled. There is no automatic fallback to xAI.
+4. The first request loads the model into memory (the chat shows "Loading model…"). A load that fails (e.g. not enough GPU memory) or takes longer than `OLLAMA_LOAD_TIMEOUT_MS` (90 s) stops with a clear message; so does a model that stays silent for `OLLAMA_IDLE_TIMEOUT_MS` (120 s).
+5. `GET /api/ai/status` (or the Preferences card) shows whether Ollama is reachable and the model is pulled. There is no automatic fallback to xAI.
 
 ## Running
 

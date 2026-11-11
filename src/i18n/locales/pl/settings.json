@@ -35,7 +35,8 @@
         "readyLocal": "Gotowe ({{url}})",
         "installed": "Pobrane modele: {{models}}",
         "statusError": "Nie udało się sprawdzić statusu AI (czy serwer API działa?).",
-        "refresh": "Sprawdź ponownie"
+        "refresh": "Sprawdź ponownie",
+        "loaded": "W pamięci: {{models}}"
       }
     },
     "categories": {

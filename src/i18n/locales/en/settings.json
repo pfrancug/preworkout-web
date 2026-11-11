@@ -35,7 +35,8 @@
         "readyLocal": "Ready ({{url}})",
         "installed": "Pulled models: {{models}}",
         "statusError": "Could not check the AI status (is the API server running?).",
-        "refresh": "Check again"
+        "refresh": "Check again",
+        "loaded": "In memory: {{models}}"
       }
     },
     "categories": {

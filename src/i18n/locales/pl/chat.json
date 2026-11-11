@@ -25,7 +25,11 @@
     "errors": {
       "xai_key_missing": "xAI nie jest skonfigurowane: ustaw XAI_API_KEY w .env i zrestartuj serwer.",
       "ollama_unreachable": "Ollama nie działa. Uruchom ją (ollama serve albo aplikacja Ollama) i spróbuj ponownie.",
-      "ollama_model_missing": "Model lokalny {{model}} nie jest pobrany. Uruchom: ollama pull {{model}}"
-    }
+      "ollama_model_missing": "Model lokalny {{model}} nie jest pobrany. Uruchom: ollama pull {{model}}",
+      "ollama_load_failed": "Ollama nie mogła załadować {{model}} (zwykle: za mało pamięci GPU). Zamknij inne programy używające GPU albo użyj mniejszego modelu i spróbuj ponownie.",
+      "ollama_load_timeout": "Lokalny model {{model}} nie załadował się na czas i żądanie zostało przerwane. Sprawdź „ollama ps”, zrestartuj Ollamę albo użyj mniejszego modelu.",
+      "ollama_timeout": "Lokalny model przestał odpowiadać i żądanie zostało anulowane. Spróbuj ponownie albo użyj mniejszego modelu."
+    },
+    "loadingModel": "Ładowanie {{model}} do pamięci (pierwsze użycie może potrwać do minuty)…"
   }
 }

@@ -5,7 +5,9 @@ export type {
   IAiProviderStatus,
   IAiStatus,
   IAiStreamMeta,
+  IAiStreamStatus,
   ILocalAiStatus,
+  IOllamaLoadedModel,
 } from '../../../shared/ai';
 export type {
   IAnalyticsSummary,

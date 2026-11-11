@@ -3,7 +3,6 @@
  * OpenAI-compatible API. No automatic fallback between them.
  */
 import type {
-  AiErrorCode,
   AiProvider,
   IAiProviderStatus,
   ILocalAiStatus,
@@ -13,19 +12,15 @@ import type { LanguageModel } from 'ai';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { createXai } from '@ai-sdk/xai';
 
+import { AiUnavailableError } from './errors.ts';
+import { loadedModels, ollamaVersion, withTag } from './ollama.ts';
+
 const DEFAULT_XAI_MODEL = 'grok-4-1-fast-reasoning';
 const DEFAULT_OLLAMA_URL = 'http://127.0.0.1:11434';
 const DEFAULT_OLLAMA_MODEL = 'qwen3.5:9b';
 const TAGS_TIMEOUT_MS = 2500;
 
-export class AiUnavailableError extends Error {
-  readonly code: AiErrorCode;
-
-  constructor(code: AiErrorCode, message: string) {
-    super(message);
-    this.code = code;
-  }
-}
+export { AiUnavailableError };
 
 const env = (key: string) => process.env[key]?.trim() || null;
 
@@ -38,10 +33,6 @@ export const ollamaConfig = () => ({
 });
 
 const xaiModelId = () => env('XAI_MODEL') ?? DEFAULT_XAI_MODEL;
-
-/** Ollama treats a name without a tag as `:latest`. */
-const withTag = (name: string) =>
-  name.includes(':') ? name : `${name}:latest`;
 
 export const xaiStatus = (): IAiProviderStatus =>
   env('XAI_API_KEY')
@@ -56,7 +47,13 @@ export const xaiStatus = (): IAiProviderStatus =>
 /** Asks Ollama which models are pulled (`GET /api/tags`). */
 export const localStatus = async (): Promise<ILocalAiStatus> => {
   const { baseUrl, model, fallbackModel } = ollamaConfig();
-  const base = { baseUrl, model, fallbackModel };
+  const base = {
+    baseUrl,
+    model,
+    fallbackModel,
+    version: null as string | null,
+    loaded: [] as ILocalAiStatus['loaded'],
+  };
   let installed: string[];
   try {
     const res = await fetch(`${baseUrl}/api/tags`, {
@@ -80,6 +77,13 @@ export const localStatus = async (): Promise<ILocalAiStatus> => {
       }). Start it with "ollama serve".`,
     };
   }
+
+  const [version, loaded] = await Promise.all([
+    ollamaVersion(baseUrl),
+    loadedModels(baseUrl),
+  ]);
+  base.version = version;
+  base.loaded = loaded;
 
   const has = (name: string | null) =>
     !!name && installed.some((n) => withTag(n) === withTag(name));
@@ -106,6 +110,8 @@ export interface ResolvedModel {
   provider: AiProvider;
   modelId: string;
   model: LanguageModel;
+  /** Ollama base URL (local provider only), for the load check */
+  ollamaUrl: string | null;
 }
 
 /** The model for a provider, or an `AiUnavailableError` explaining why not. */
@@ -123,6 +129,7 @@ export const resolveModel = async (
       provider,
       modelId: status.model,
       model: createXai({ apiKey })(status.model),
+      ollamaUrl: null,
     };
   }
 
@@ -136,11 +143,14 @@ export const resolveModel = async (
   const ollama = createOpenAICompatible({
     name: 'ollama',
     baseURL: `${status.baseUrl}/v1`,
+    // Ollama supports response_format json_schema (plan adjustment output)
+    supportsStructuredOutputs: true,
   });
 
   return {
     provider,
     modelId: status.activeModel,
     model: ollama.chatModel(status.activeModel),
+    ollamaUrl: status.baseUrl,
   };
 };

@@ -45,6 +45,18 @@ export const AiStatusDetails = ({
             }
           />
 
+          {local?.reachable && local.loaded.length > 0 && (
+            <p className={'text-xs text-muted-foreground'}>
+              {t('settings.preferences.ai.loaded', {
+                models: local.loaded
+                  .map((m) =>
+                    m.gpuPct !== null ? `${m.name} (GPU ${m.gpuPct}%)` : m.name,
+                  )
+                  .join(', '),
+              })}
+            </p>
+          )}
+
           {local?.reachable && local.installed.length > 0 && (
             <p className={'text-xs text-muted-foreground'}>
               {t('settings.preferences.ai.installed', {

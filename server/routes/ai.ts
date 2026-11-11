@@ -3,50 +3,29 @@
  *   GET  /api/ai/status                  xAI key + Ollama reachability / pulled models
  *   POST /api/people/:personId/ai/chat   SSE chat with person-scoped tools + fact pack
  *
- * SSE: `data: {"meta": {provider, model}}`, then `data: {"text": ...}` chunks,
- * `data: {"error": ...}` on failure, and `data: [DONE]`.
+ *   POST /api/ai/warmup                  load the local model now (time-boxed)
+ *
+ * SSE format: see server/ai/stream.ts.
  */
 import type { IAiStatus } from '../../shared/ai.ts';
 import type { DB } from '../db.ts';
 import type { Hono } from 'hono';
 
-import { APICallError, stepCountIs, streamText } from 'ai';
+import { stepCountIs, streamText } from 'ai';
 import { Hono as HonoApp } from 'hono';
 import { z } from 'zod';
 
 import { AI_PROVIDERS } from '../../shared/ai.ts';
 import { buildSystemPrompt } from '../ai/context.ts';
+import { ensureModelLoaded } from '../ai/ollama.ts';
 import {
   AiUnavailableError,
   localStatus,
   resolveModel,
   xaiStatus,
 } from '../ai/provider.ts';
+import { aiSseResponse } from '../ai/stream.ts';
 import { createPersonTools } from '../ai/tools.ts';
-
-/** Readable provider error: prefer the API's own message (e.g. bad xAI key). */
-const errorMessage = (error: unknown): string => {
-  if (APICallError.isInstance(error)) {
-    try {
-      const body = JSON.parse(error.responseBody ?? '') as { error?: unknown };
-      if (typeof body.error === 'string' && body.error) {
-        return body.error;
-      }
-    } catch {
-      // not JSON, fall through
-    }
-    if (error.message) {
-      return error.message;
-    }
-
-    return `Provider error (HTTP ${error.statusCode ?? '?'})`;
-  }
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-
-  return 'Unknown error';
-};
 
 type PersonApp = Hono<{ Variables: { personId: string } }>;
 
@@ -78,10 +57,31 @@ export const createAiRoutes = () => {
     return c.json(status);
   });
 
+  /** Loads the local model now (time-boxed), e.g. from the System page. */
+  app.post('/ai/warmup', async (c) => {
+    try {
+      const resolved = await resolveModel('local');
+      const started = Date.now();
+      const loadedNow = await ensureModelLoaded(
+        resolved.ollamaUrl ?? '',
+        resolved.modelId,
+      );
+
+      return c.json({
+        model: resolved.modelId,
+        loadedNow,
+        ms: Date.now() - started,
+      });
+    } catch (error) {
+      if (error instanceof AiUnavailableError) {
+        return c.json({ error: error.message, code: error.code }, 503);
+      }
+      throw error;
+    }
+  });
+
   return app;
 };
-
-const sse = (payload: unknown) => `data: ${JSON.stringify(payload)}\n\n`;
 
 export const registerAiRoutes = (person: PersonApp, db: DB) => {
   person.post('/ai/chat', async (c) => {
@@ -112,55 +112,27 @@ export const registerAiRoutes = (person: PersonApp, db: DB) => {
       throw error;
     }
 
-    const result = streamText({
-      model: resolved.model,
-      system: buildSystemPrompt(
-        db,
-        personId,
-        body.lang,
-        body.conversationSummary,
-      ),
-      messages: [
-        ...body.messages,
-        { role: 'user' as const, content: body.userMessage },
-      ],
-      temperature: body.provider === 'local' ? 0.6 : 0.7,
-      maxRetries: 0,
-      tools: createPersonTools(db, personId),
-      stopWhen: stepCountIs(MAX_STEPS[body.provider]),
-    });
-
-    const encoder = new TextEncoder();
-    const stream = new ReadableStream({
-      async start(controller) {
-        const send = (payload: unknown) =>
-          controller.enqueue(encoder.encode(sse(payload)));
-        send({
-          meta: { provider: resolved.provider, model: resolved.modelId },
-        });
-        try {
-          for await (const part of result.fullStream) {
-            if (part.type === 'text-delta' && part.text) {
-              send({ text: part.text });
-            } else if (part.type === 'error') {
-              send({ error: errorMessage(part.error) });
-            }
-          }
-          controller.enqueue(encoder.encode('data: [DONE]\n\n'));
-        } catch (error) {
-          send({ error: errorMessage(error) });
-        } finally {
-          controller.close();
-        }
-      },
-    });
-
-    return new Response(stream, {
-      headers: {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
-        Connection: 'keep-alive',
-      },
+    return aiSseResponse({
+      resolved,
+      run: (abortSignal) =>
+        streamText({
+          model: resolved.model,
+          system: buildSystemPrompt(
+            db,
+            personId,
+            body.lang,
+            body.conversationSummary,
+          ),
+          messages: [
+            ...body.messages,
+            { role: 'user' as const, content: body.userMessage },
+          ],
+          temperature: body.provider === 'local' ? 0.6 : 0.7,
+          maxRetries: 0,
+          abortSignal,
+          tools: createPersonTools(db, personId),
+          stopWhen: stepCountIs(MAX_STEPS[body.provider]),
+        }),
     });
   });
 };

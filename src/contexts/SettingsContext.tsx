@@ -27,7 +27,8 @@ export const defaultPreferences: IUserPreferences = {
   chatPanelOpen: false,
   language: localStorage.getItem('i18nextLng') || 'en',
   defaultCalendarView: 'month',
-  aiProvider: 'xai',
+  // replaced on first load: xAI when a key is configured, else local
+  aiProvider: 'local',
 };
 
 export const SettingsContext = createContext<SettingsContextValue | null>(null);

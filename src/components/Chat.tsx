@@ -114,6 +114,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
   const [input, setInput] = useState('');
   const [isAttached, setIsAttached] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [loadingModel, setLoadingModel] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [isAtTop, setIsAtTop] = useState(true);
   const [isAtBottom, setIsAtBottom] = useState(true);
@@ -262,7 +263,9 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
         onMeta: (m) => {
           meta = m;
         },
+        onLoadingModel: setLoadingModel,
         onChunk: (text) => {
+          setLoadingModel(null);
           const modelMessage: Message = {
             role: 'model',
             parts: [{ text }],
@@ -293,6 +296,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
       }
     } finally {
       setIsStreaming(false);
+      setLoadingModel(null);
       // Persist chat history after streaming completes
       if (finalMessages.length > 1) {
         try {
@@ -427,7 +431,15 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
                           {message.parts[0].text}
                         </span>
                       ) : isCurrentlyStreaming && !message.parts[0].text ? (
-                        <LoadingDots />
+                        <div className={'space-y-1'}>
+                          <LoadingDots />
+
+                          {loadingModel && (
+                            <p className={'text-xs text-muted-foreground'}>
+                              {t('chat.loadingModel', { model: loadingModel })}
+                            </p>
+                          )}
+                        </div>
                       ) : (
                         <div
                           className={

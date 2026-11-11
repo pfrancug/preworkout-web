@@ -1,8 +1,10 @@
 import type { IUserPreferences, IUserSettings } from './SettingsContext';
+import type { AiProvider } from '@lib/api';
 import type { ReactNode } from 'react';
 
 import { Loader } from '@components/Loader';
 import {
+  loadAiStatus,
   loadPreferences,
   loadUserSettings,
   savePreferences,
@@ -27,18 +29,33 @@ const fetchUserSettings = async (userId: string): Promise<IUserSettings> => {
     : defaultSettings;
 };
 
+/** No explicit choice yet: xAI when its key is configured, otherwise local. */
+const defaultAiProvider = async (): Promise<AiProvider> => {
+  try {
+    return (await loadAiStatus()).xai.available ? 'xai' : 'local';
+  } catch {
+    return 'local';
+  }
+};
+
 const fetchPreferences = async (): Promise<{
   preferences: IUserPreferences;
   isNew: boolean;
 }> => {
   const storedPreferences = await loadPreferences();
+  const aiProvider =
+    storedPreferences?.aiProvider ?? (await defaultAiProvider());
 
   return storedPreferences
     ? {
-        preferences: { ...defaultPreferences, ...storedPreferences },
+        preferences: {
+          ...defaultPreferences,
+          ...storedPreferences,
+          aiProvider,
+        },
         isNew: false,
       }
-    : { preferences: defaultPreferences, isNew: true };
+    : { preferences: { ...defaultPreferences, aiProvider }, isNew: true };
 };
 
 type SettingsState =
