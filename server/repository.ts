@@ -162,8 +162,11 @@ export const saveSettings = (
 
 // App preferences (owner UI)
 
+// Aliased: libsql (Turso) names the column `KEY` (keyword) in result rows.
 export const getPreferences = (db: DB): IUserPreferences | null => {
-  const rows = db.prepare('SELECT key, value FROM app_preferences').all() as {
+  const rows = db
+    .prepare('SELECT key AS "key", value FROM app_preferences')
+    .all() as {
     key: string;
     value: string;
   }[];
