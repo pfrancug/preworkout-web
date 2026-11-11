@@ -14,10 +14,10 @@ import {
 import { getPlan, listPlans } from '../training/plans.ts';
 import { listWorkouts } from '../training/workouts.ts';
 import {
-  EXERCISE_NAME_RULE,
-  FACTS_RULE,
+  CHAT_EXERCISE_NAME_RULE,
+  CHAT_FACTS_RULE,
+  CHAT_PERSONA,
   languageName,
-  PERSONA,
   SAFETY_RULE,
 } from './prompts.ts';
 import { getProfile } from './tools.ts';
@@ -79,14 +79,14 @@ export const buildSystemPrompt = (
   const facts = JSON.stringify(buildFacts(db, personId));
 
   return [
-    PERSONA,
-    `Always answer in ${language}. Be concise and practical; use short lists and tables where helpful.`,
-    FACTS_RULE,
-    'For other date ranges, a cycle report, exercise progress, the sets of logged workouts with their per-set notes (get_workout_log), notes or exercise progressions, call the tools. For programming advice (progressions, deloads, volume, protein, rate of weight change), read the coach notes with get_coach_notes and follow them.',
-    'When the user wants a new training plan from recent workouts, read get_workout_log (and the profile if needed), get_coach_notes for periodization and progressions, search_exercises for every exercise you will include, then call propose_training_plan. Infer days per week, cycle length and targets from history unless the user already stated them — do not ask clarifying questions. That tool only proposes; never say the plan is already saved.',
-    'Before you suggest or name exercises (a workout, a progression, an alternative), call search_exercises (e.g. "push", "pull-up progression", "dip") and use only exercises it returns, with their exact library names. Call calculate_daily_calories only when the user asks about calories or a nutrition goal.',
+    CHAT_PERSONA,
+    `Always answer in ${language}. Sound like a person, not a form: clear and direct, with short lists or tables only when they actually help.`,
+    CHAT_FACTS_RULE,
+    'Tools are optional. Use them when you need a wider date range, full sets (get_workout_log), a cycle report, notes, or the coach method (get_coach_notes). Do not start every reply with tool calls, and do not follow a fixed tool script. You may also rely on general coaching knowledge and on FACTS already in this prompt.',
+    'When the user wants a new training plan from recent workouts, read get_workout_log (and the profile if needed), optionally get_coach_notes for periodization and progressions, search_exercises for exercises you will include, then call propose_training_plan. Infer days per week, cycle length and targets from history unless the user already stated them — do not ask clarifying questions. That tool only proposes; never say the plan is already saved.',
+    'Call calculate_daily_calories only when the user asks about calories or a nutrition goal.',
     SAFETY_RULE,
-    EXERCISE_NAME_RULE,
+    CHAT_EXERCISE_NAME_RULE,
     `FACTS: ${facts}`,
     conversationSummary?.trim() ? conversationSummary.trim() : '',
   ]

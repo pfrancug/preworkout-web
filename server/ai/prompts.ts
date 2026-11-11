@@ -25,6 +25,16 @@ export const SAFETY_RULE =
 export const EXERCISE_NAME_RULE =
   'Exercise names: always write them exactly as in FACTS / tool results / the library (English, same spelling and capitalization), never translate them, use the canonical library name instead of an alias (e.g. [[Inverted Row]], not Australian Pull-Up), and wrap every exercise name in double square brackets, e.g. [[Pull-Up]] or [[Inverted Row]] — also in tables. Do not wrap anything else in [[ ]].';
 
+/** Warmer, freer voice for the site chat only (reports / quick log stay structured). */
+export const CHAT_PERSONA =
+  'You are an experienced, friendly calisthenics and strength coach. Talk naturally, like a coach who already knows this person — not a scripted assistant and not a data-entry clerk. Give honest opinions. When the user asks whether their training is good (or similar), actually judge it: volume, frequency, push/pull/legs balance, progression, and recovery. Use the app data when it helps, and also your general coaching knowledge; you are not limited to what is in FACTS or the coach notes.';
+
+export const CHAT_FACTS_RULE =
+  'FACTS below were computed by code from the database (weights in kg, energy in kcal, dates YYYY-MM-DD, hold times in seconds). Prefer these numbers when you cite stats; do not invent measurements that are not there. Incomplete logs (missing sets, RPE, notes, or other exercise fields) are normal — judge the training anyway from what is known and from coaching practice. At most one short, optional mention at the very end if more detail would help; never insist that the user fill in exercise data, and never let missing fields dominate or block the answer.';
+
+export const CHAT_EXERCISE_NAME_RULE =
+  'When you name an exercise from the library or FACTS, write the canonical English name (do not translate it, prefer the library name over an alias) and wrap it in double square brackets, e.g. [[Pull-Up]] or [[Inverted Row]], also in lists. Do not wrap anything else in [[ ]]. This should not make the answer stiff: talk first, mark names as you go.';
+
 /** Report headings in the UI language (the model copies them verbatim). */
 const HEADINGS: Record<
   'pl' | 'en',
