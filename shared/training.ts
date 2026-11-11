@@ -205,3 +205,60 @@ export interface IWorkoutSummary {
   /** Exercise names in order (for list display). */
   exerciseNames: string[];
 }
+
+// AI plan adjustment (proposal -> owner accepts / rejects)
+
+export const PLAN_CHANGE_OPS = ['update', 'add', 'remove', 'replace'] as const;
+export type PlanChangeOp = (typeof PLAN_CHANGE_OPS)[number];
+
+/** Plan exercise target fields the AI may change. */
+export const PLAN_TARGET_FIELDS = [
+  'targetSets',
+  'targetRepsMin',
+  'targetRepsMax',
+  'targetHoldMin',
+  'targetHoldMax',
+  'targetWeightKg',
+  'targetRpe',
+  'restSeconds',
+  'progressionTarget',
+] as const;
+export type PlanTargetField = (typeof PLAN_TARGET_FIELDS)[number];
+
+export interface IPlanFieldChange {
+  field: PlanTargetField;
+  before: number | string | null;
+  after: number | string | null;
+}
+
+/** One validated change, resolved to real ids. */
+export interface IPlanChange {
+  op: PlanChangeOp;
+  dayId: string;
+  dayName: string;
+  /** Existing plan exercise (update / remove / replace) */
+  planExerciseId: string | null;
+  exerciseName: string;
+  /** New exercise (add / replace) */
+  newExerciseId: string | null;
+  newExerciseName: string | null;
+  fields: IPlanFieldChange[];
+  reason: string;
+}
+
+export interface IPlanProposal {
+  id: number;
+  planId: string;
+  planUpdatedAt: string;
+  provider: string;
+  model: string;
+  instructions: string;
+  summary: string;
+  changes: IPlanChange[];
+  /** Suggestions that did not match the plan / library, with the reason */
+  dropped: { suggestion: string; reason: string }[];
+  status: 'pending' | 'accepted' | 'rejected';
+  accepted: number[] | null;
+  createdAt: string;
+  decidedAt: string | null;
+}

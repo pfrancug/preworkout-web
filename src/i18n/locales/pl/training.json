@@ -178,6 +178,44 @@
       "activeLabel": "Aktywny plan",
       "dates": "Cykl",
       "nameRequired": "Nazwa planu jest wymagana."
+    },
+    "adjust": {
+      "open": "AI: zaproponuj zmiany",
+      "title": "Dostosowanie planu (AI)",
+      "backToPlan": "Wróć do planu",
+      "intro": "Model dostaje cele planu, najlepsze zalogowane serie, realizację planu i notatki (policzone przez kod) i proponuje zmiany. Nic nie jest zapisywane, dopóki nie zaakceptujesz; akceptacja zapisuje nową wersję planu.",
+      "instructions": "Wskazówki (opcjonalnie)",
+      "instructionsPlaceholder": "np. skup się na front leverze, bark potrzebuje lżejszego tygodnia",
+      "generate": "Zaproponuj zmiany",
+      "generating": "{{model}} przygotowuje propozycję ({{chars}} znaków)…",
+      "accept": "Akceptuj zaznaczone ({{count}})",
+      "reject": "Odrzuć",
+      "accepted": "Zmiany zapisane w planie",
+      "rejected": "Propozycja odrzucona",
+      "noChanges": "Model nie proponuje zmian.",
+      "dropped": "Pominięte sugestie (nie pasowały do planu lub biblioteki):",
+      "status": {
+        "pending": "Oczekuje",
+        "accepted": "Zaakceptowana",
+        "rejected": "Odrzucona"
+      },
+      "ops": {
+        "update": "Zmiana",
+        "add": "Dodaj",
+        "remove": "Usuń",
+        "replace": "Zamień"
+      },
+      "fields": {
+        "targetSets": "Serie",
+        "targetRepsMin": "Powt. min",
+        "targetRepsMax": "Powt. max",
+        "targetHoldMin": "Czas min (s)",
+        "targetHoldMax": "Czas max (s)",
+        "targetWeightKg": "Dodatkowe kg",
+        "targetRpe": "RPE",
+        "restSeconds": "Przerwa (s)",
+        "progressionTarget": "Cel progresji"
+      }
     }
   }
 }

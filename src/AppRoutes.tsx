@@ -10,6 +10,7 @@ import { CategoriesSettingsPage } from '@pages/settings/CategoriesSettingsPage';
 import { PreferencesSettingsPage } from '@pages/settings/PreferencesSettingsPage';
 import { ProfileSettingsPage } from '@pages/settings/ProfileSettingsPage';
 import { ExercisesPage } from '@pages/training/ExercisesPage';
+import { PlanAdjustPage } from '@pages/training/PlanAdjustPage';
 import { PlanEditorPage } from '@pages/training/PlanEditorPage';
 import { PlansPage } from '@pages/training/PlansPage';
 import { WorkoutEditorPage } from '@pages/training/WorkoutEditorPage';
@@ -41,6 +42,8 @@ const PageRoutes = () => (
     <Route element={<PlanEditorPage />} path={'/plans/new'} />
 
     <Route element={<PlanEditorPage />} path={'/plans/:planId'} />
+
+    <Route element={<PlanAdjustPage />} path={'/plans/:planId/adjust'} />
 
     <Route element={<ExercisesPage />} path={'/exercises'} />
 

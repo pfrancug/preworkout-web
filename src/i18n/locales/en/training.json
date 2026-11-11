@@ -178,6 +178,44 @@
       "activeLabel": "Active plan",
       "dates": "Cycle",
       "nameRequired": "Plan name is required."
+    },
+    "adjust": {
+      "open": "AI: suggest changes",
+      "title": "AI plan adjustment",
+      "backToPlan": "Back to the plan",
+      "intro": "The model gets the plan targets, the best logged sets, plan adherence and notes (computed by code) and proposes changes. Nothing is saved until you accept; accepting saves a new version of the plan.",
+      "instructions": "Instructions (optional)",
+      "instructionsPlaceholder": "e.g. focus on the front lever, shoulder needs a lighter week",
+      "generate": "Suggest changes",
+      "generating": "{{model}} is preparing the proposal ({{chars}} characters)…",
+      "accept": "Accept selected ({{count}})",
+      "reject": "Reject",
+      "accepted": "Changes saved to the plan",
+      "rejected": "Proposal rejected",
+      "noChanges": "The model suggests no changes.",
+      "dropped": "Ignored suggestions (did not match the plan or the library):",
+      "status": {
+        "pending": "Pending",
+        "accepted": "Accepted",
+        "rejected": "Rejected"
+      },
+      "ops": {
+        "update": "Change",
+        "add": "Add",
+        "remove": "Remove",
+        "replace": "Replace"
+      },
+      "fields": {
+        "targetSets": "Sets",
+        "targetRepsMin": "Reps min",
+        "targetRepsMax": "Reps max",
+        "targetHoldMin": "Hold min (s)",
+        "targetHoldMax": "Hold max (s)",
+        "targetWeightKg": "Added kg",
+        "targetRpe": "RPE",
+        "restSeconds": "Rest (s)",
+        "progressionTarget": "Progression target"
+      }
     }
   }
 }

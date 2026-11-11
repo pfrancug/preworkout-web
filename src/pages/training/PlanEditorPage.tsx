@@ -18,6 +18,7 @@ import {
   Plus,
   Power,
   Save,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -154,6 +155,16 @@ const PlanEditor = () => {
                 ? t('training.plans.deactivate')
                 : t('training.plans.activate')}
             </Button>
+
+            {!isNew && (
+              <Button
+                onClick={() => navigate(`/plans/${planId}/adjust`)}
+                variant={'outline'}
+              >
+                <Sparkles className={'mr-2 h-4 w-4'} />
+                {t('training.adjust.open')}
+              </Button>
+            )}
 
             {!isNew && (
               <Button

@@ -274,7 +274,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 - [x] Blok faktów (profil + analityka 7/28 dni + surowe ~14 dni) zamiast wysyłania całego datasetu z klienta — `server/ai/context.ts` (+ aktywny plan, ostatnie treningi).
 - [x] Prompt `chat`, odpowiedź w języku UI, `stopWhen` maks. 4 kroki (lokalnie; xAI 5).
 - [x] Prompty `evaluate`, `cycle_summary`, `nutrition_summary` + pre-fetch danych dla zadań raportowych (`server/ai/prompts.ts`, `prefetch.ts`, rejestr zadań `tasks.ts`).
-- [ ] Prompt `adjust_plan` + pre-fetch (z 13.6).
+- [x] Prompt `adjust_plan` + pre-fetch (z 13.6) — `plan_adjustment` w `prompts.ts`, fakty w `planAdjust.ts`.
 
 ### 13.4 Ustrukturyzowane dane treningowe
 
@@ -289,8 +289,8 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ### 13.6 Dostosowanie planu
 
-- [ ] Structured output (schemat zod) z propozycją zmian planu + uzasadnieniem.
-- [ ] Widok różnic, akceptacja / odrzucenie przez trenera, zapis nowej wersji planu (model nic nie zapisuje sam).
+- [x] Structured output (schemat zod) z propozycją zmian planu + uzasadnieniem — `proposalSchema` (JSON schema, refy D1/E1), rozwiązywanie na id + nazwy przez FTS5, `008_plan_proposals.sql`.
+- [x] Widok różnic, akceptacja / odrzucenie przez trenera, zapis nowej wersji planu (model nic nie zapisuje sam) — `/plans/:planId/adjust`, zaznaczanie zmian, kontrola nieaktualnej propozycji (409), poprzednia wersja w `plan_before`.
 
 ### 13.7 Baza wiedzy
 

@@ -37,8 +37,11 @@ export type {
   IExercise,
   IExerciseInput,
   IExerciseLink,
+  IPlanChange,
   IPlanDay,
   IPlanExercise,
+  IPlanFieldChange,
+  IPlanProposal,
   ITrainingPlan,
   ITrainingPlanInput,
   ITrainingPlanSummary,
@@ -47,6 +50,8 @@ export type {
   IWorkoutInput,
   IWorkoutSet,
   IWorkoutSummary,
+  PlanChangeOp,
+  PlanTargetField,
 } from '../../../shared/training';
 export type {
   IActivityCategory,
