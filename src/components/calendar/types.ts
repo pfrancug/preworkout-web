@@ -3,6 +3,7 @@ import type {
   ICalendarEntries,
   ICalendarEntry,
   ICalendarNotes,
+  IWorkoutSummary,
 } from '@lib/api';
 import type { TFunction } from 'i18next';
 
@@ -32,6 +33,7 @@ export interface MapCalendarEventsParams {
   calendarEntries: ICalendarEntries | null;
   calendarNotes: ICalendarNotes | null;
   categories: IActivityCategory[];
+  workouts: IWorkoutSummary[];
   t: TFunction;
 }
 

@@ -1,4 +1,8 @@
-import type { IActivityCategory, ICalendarEntry } from '@lib/api';
+import type {
+  IActivityCategory,
+  ICalendarEntry,
+  IWorkoutSummary,
+} from '@lib/api';
 
 export interface IRow {
   id: number;
@@ -13,7 +17,7 @@ export interface IRow {
 
 // FullCalendar event types
 
-export type FCEventType = 'entry' | 'note';
+export type FCEventType = 'entry' | 'note' | 'workout';
 
 export interface IFullCalendarEventMeta {
   type: FCEventType;
@@ -23,4 +27,8 @@ export interface IFullCalendarEventMeta {
   category?: IActivityCategory;
   /** Used by note events to carry the YYYY-MM-DD key */
   dateKey?: string;
+  /** Logged workout (for 'workout' type events) */
+  workout?: IWorkoutSummary;
+  /** Formatted session length of a workout ("45 min") */
+  durationLabel?: string;
 }

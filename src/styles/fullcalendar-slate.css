@@ -199,3 +199,14 @@
   background: var(--border);
   border-radius: 9999px;
 }
+
+/* ─── Workout events (from the workout log, Ember accent) ─────────────────── */
+
+.fc .fc-workout-event {
+  border-left-width: 3px;
+  cursor: pointer;
+}
+
+.fc .fc-workout-event.fc-daygrid-dot-event {
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+}

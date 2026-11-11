@@ -61,7 +61,7 @@ export const listWorkouts = (
 ): IWorkoutSummary[] => {
   const rows = db
     .prepare(
-      `SELECT w.id, w.date, w.title, w.category_id, w.plan_day_id, w.duration_min, w.rpe,
+      `SELECT w.id, w.date, w.title, w.category_id, w.calendar_entry_id, w.plan_day_id, w.duration_min, w.rpe,
          d.name AS plan_day_name, p.name AS plan_name,
          (SELECT COUNT(*) FROM workout_exercises we WHERE we.session_id = w.id) AS exercise_count,
          (SELECT COUNT(*) FROM workout_sets s JOIN workout_exercises we
@@ -95,6 +95,7 @@ export const listWorkouts = (
     date: r.date,
     title: r.title,
     categoryId: r.category_id,
+    calendarEntryId: r.calendar_entry_id,
     planDayId: r.plan_day_id,
     planDayName: r.plan_day_name,
     planName: r.plan_name,

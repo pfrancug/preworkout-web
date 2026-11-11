@@ -206,6 +206,8 @@ export interface IWorkoutSummary {
   date: string;
   title: string;
   categoryId: string | null;
+  /** Calendar activity this session belongs to (shown as one merged event). */
+  calendarEntryId: string | null;
   planDayId: string | null;
   planDayName: string | null;
   planName: string | null;

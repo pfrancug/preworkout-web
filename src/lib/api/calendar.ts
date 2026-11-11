@@ -70,6 +70,8 @@ export const deleteCalendarEntry = async (
 ): Promise<void> => {
   await request('DELETE', entryPath(personId, entryId));
   await invalidateResource(entriesKey(personId));
+  // A linked workout is shown as its own event again
+  await invalidateResource(`workouts:${personId}`);
   await invalidateAnalytics(personId);
 };
 

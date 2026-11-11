@@ -13,6 +13,7 @@ import timeGridPlugin from '@fullcalendar/timegrid';
 import { useCalendarData } from '@hooks/useCalendarData';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 
 import { ActivityNoteModal } from './ActivityNoteModal';
 import {
@@ -30,11 +31,13 @@ export const FullCalendarView = ({
 }: FullCalendarViewProps) => {
   const { t, i18n } = useTranslation();
   const { preferences } = useSettings();
+  const navigate = useNavigate();
 
   const {
     calendarEntries,
     calendarNotes,
     categories,
+    workouts,
     pickableCategories,
     displayCategories,
     recentActivityIds,
@@ -64,9 +67,10 @@ export const FullCalendarView = ({
         calendarEntries,
         calendarNotes,
         categories,
+        workouts,
         t,
       }),
-    [calendarEntries, calendarNotes, categories, t],
+    [calendarEntries, calendarNotes, categories, workouts, t],
   );
 
   // ── Handlers ──────────────────────────────────────────────────────────────
@@ -102,7 +106,13 @@ export const FullCalendarView = ({
         ?.click();
 
       const meta = arg.event.extendedProps as IFullCalendarEventMeta;
-      if (meta.type === 'entry' && arg.event.start) {
+      if (meta.type === 'workout' && meta.workout) {
+        if (readOnly) {
+          setModalView({ view: 'day', date: meta.workout.date });
+        } else {
+          navigate(`/workouts/${meta.workout.id}`);
+        }
+      } else if (meta.type === 'entry' && arg.event.start) {
         const date = formatDateKey(arg.event.start);
         const entryId = meta.entry?.id;
         if (readOnly) {
@@ -128,7 +138,7 @@ export const FullCalendarView = ({
         }
       }
     },
-    [readOnly],
+    [navigate, readOnly],
   );
 
   const handleSelect = useCallback(

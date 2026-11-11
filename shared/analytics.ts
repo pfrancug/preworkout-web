@@ -73,7 +73,7 @@ export interface ICategoryCount {
 }
 
 export interface ITrainingSummary {
-  /** Calendar activities in the range */
+  /** Activities as on the calendar: entries + workouts, a linked pair counted once */
   activities: number;
   activitiesPerWeek: number;
   byCategory: ICategoryCount[];

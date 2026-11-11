@@ -3,6 +3,7 @@ import type {
   IActivityCategory,
   ICalendarEntries,
   ICalendarNotes,
+  IWorkoutSummary,
 } from '@lib/api';
 
 import { DEFAULT_CATEGORIES } from '@constants/activities';
@@ -11,6 +12,7 @@ import {
   subscribeToActivityCategories,
   subscribeToCalendarEntries,
   subscribeToCalendarNotes,
+  subscribeToWorkouts,
 } from '@lib/api';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -25,6 +27,7 @@ export const useCalendarData = ({
     null,
   );
   const [categories, setCategories] = useState<IActivityCategory[]>([]);
+  const [workouts, setWorkouts] = useState<IWorkoutSummary[]>([]);
   const { activePersonId } = useActivePerson();
   const targetUserId = propUserId || activePersonId;
 
@@ -34,6 +37,8 @@ export const useCalendarData = ({
 
     unsubs.push(subscribeToCalendarEntries(targetUserId, setCalendarEntries));
     unsubs.push(subscribeToCalendarNotes(targetUserId, setCalendarNotes));
+    // Workouts are calendar events too (derived from the workout log)
+    unsubs.push(subscribeToWorkouts(targetUserId, setWorkouts));
     unsubs.push(
       subscribeToActivityCategories(
         targetUserId,
@@ -92,6 +97,7 @@ export const useCalendarData = ({
     calendarEntries,
     calendarNotes,
     categories,
+    workouts,
     targetUserId,
     pickableCategories,
     displayCategories,
