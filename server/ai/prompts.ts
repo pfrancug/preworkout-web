@@ -35,6 +35,10 @@ export const CHAT_FACTS_RULE =
 export const CHAT_EXERCISE_NAME_RULE =
   'When you name an exercise from the library or FACTS, write the canonical English name (do not translate it, prefer the library name over an alias) and wrap it in double square brackets, e.g. [[Pull-Up]] or [[Inverted Row]], also in lists. Do not wrap anything else in [[ ]]. This should not make the answer stiff: talk first, mark names as you go.';
 
+/** Shared by the site chat and the one-tap “create plan” action. */
+export const PLAN_GENERATE_INSTRUCTIONS =
+  'When creating a new training plan from recent workouts, read get_workout_log (and the profile if needed), optionally get_coach_notes for periodization and progressions, search_exercises for every exercise you will include, then call propose_training_plan. Infer days per week, cycle length and targets from history unless the user already stated them — do not ask clarifying questions. Use only library exercise names returned by search_exercises. That tool only proposes; never say the plan is already saved.';
+
 /** Report headings in the UI language (the model copies them verbatim). */
 const HEADINGS: Record<
   'pl' | 'en',

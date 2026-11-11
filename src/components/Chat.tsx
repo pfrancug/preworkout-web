@@ -193,45 +193,27 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
     requestAnimationFrame(() => scrollToBottom());
   }, [messages]);
 
-  const handleSubmit = async () => {
-    const trimmedText = input.trim();
-    const newUserMessage: Message = {
-      role: CHAT_ROLES.USER,
-      parts: [{ text: trimmedText }],
-      attachedDataset: isAttached && dataset ? [...dataset] : undefined,
-    };
-
-    setInput('');
-    setIsAttached(false);
-
-    const messagesWithUser = [...messages, newUserMessage];
-    setMessages(messagesWithUser);
-
+  const sendTurn = async (newUserMessage: Message, history: Message[]) => {
     const userMessageContent =
       newUserMessage.parts[0].text +
       (newUserMessage.attachedDataset
         ? `\n\n${JSON.stringify(newUserMessage.attachedDataset)}`
         : '');
 
-    // Add empty model message for streaming
     const emptyModelMessage: Message = {
       role: 'model',
       parts: [{ text: '' }],
     };
-    setMessages((prev) => [...prev, emptyModelMessage]);
+    setMessages([...history, emptyModelMessage]);
     setIsStreaming(true);
 
-    let finalMessages: Message[] = [
-      ...messages,
-      newUserMessage,
-      emptyModelMessage,
-    ];
+    let finalMessages: Message[] = [...history, emptyModelMessage];
 
     // Older messages are summarized into a short prefix; the server adds
     // the profile + code-computed facts to the system prompt.
     const MAX_RECENT = 20;
     let conversationSummary = '';
-    let recentMessages = messages.filter((m) => m.parts[0]?.text);
+    let recentMessages = history.filter((m) => m.parts[0]?.text);
 
     if (recentMessages.length > MAX_RECENT) {
       const olderMessages = recentMessages.slice(0, -MAX_RECENT);
@@ -256,7 +238,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
     const request: IAiChatRequest = {
       provider: preferences.aiProvider,
       lang: i18n.language,
-      messages: recentMessages.map((m) => ({
+      messages: recentMessages.slice(0, -1).map((m) => ({
         role: m.role === 'model' ? 'assistant' : 'user',
         content: m.parts[0].text,
       })),
@@ -281,7 +263,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
             ...(meta ?? {}),
             ...(proposedPlan ? { proposedPlan } : {}),
           };
-          finalMessages = [...messages, newUserMessage, modelMessage];
+          finalMessages = [...history, modelMessage];
           setMessages(finalMessages);
         },
         onEvent: (event) => {
@@ -290,19 +272,18 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
           }
         },
       });
-      if (proposedPlan) {
-        const modelMessage: Message = {
-          role: 'model',
-          parts: [{ text: fullText }],
-          ...(meta ?? {}),
-          proposedPlan,
-        };
-        finalMessages = [...messages, newUserMessage, modelMessage];
-        setMessages(finalMessages);
-      }
+      const modelMessage: Message = {
+        role: 'model',
+        parts: [{ text: fullText }],
+        ...(meta ?? {}),
+        ...(proposedPlan ? { proposedPlan } : {}),
+      };
+      finalMessages = [...history, modelMessage];
+      setMessages(finalMessages);
     } catch (error) {
       console.error('AI error:', error);
-      const code = error instanceof AiChatError ? error.code : null;
+      const chatError = error instanceof AiChatError ? error : null;
+      const code = chatError?.code ?? null;
       const model =
         preferences.aiProvider === 'local'
           ? (aiStatus?.local.model ?? '')
@@ -310,13 +291,17 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
       const detail = code
         ? t(`chat.errors.${code}`, { model })
         : `${t('chat.errorGenerating')}${error instanceof Error ? `: ${error.message}` : ''}`;
-      const errorMessage: Message = {
+      const partial = chatError?.partialText ?? '';
+      const modelMessage: Message = {
         role: 'model',
-        parts: [{ text: detail }],
+        parts: [{ text: partial }],
+        error: detail,
+        incomplete: Boolean(partial) || code === 'stream_interrupted',
+        ...(meta ?? {}),
       };
-      finalMessages = [...messages, newUserMessage, errorMessage];
+      finalMessages = [...history, modelMessage];
       setMessages(finalMessages);
-      if (code) {
+      if (code && code !== 'stream_interrupted') {
         void refreshAiStatus();
       }
     } finally {
@@ -331,6 +316,43 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
         }
       }
     }
+  };
+
+  const handleSubmit = () => {
+    const trimmedText = input.trim();
+    if (!trimmedText || isStreaming || showSettingsAlert) {
+      return;
+    }
+    const newUserMessage: Message = {
+      role: CHAT_ROLES.USER,
+      parts: [{ text: trimmedText }],
+      attachedDataset: isAttached && dataset ? [...dataset] : undefined,
+    };
+
+    setInput('');
+    setIsAttached(false);
+    const history = [...messages, newUserMessage];
+    setMessages(history);
+    void sendTurn(newUserMessage, history);
+  };
+
+  const handleRetry = () => {
+    if (isStreaming || showSettingsAlert) {
+      return;
+    }
+    let history = messages;
+    while (
+      history.length &&
+      history[history.length - 1]?.role !== CHAT_ROLES.USER
+    ) {
+      history = history.slice(0, -1);
+    }
+    const lastUser = history[history.length - 1];
+    if (!lastUser || lastUser.role !== CHAT_ROLES.USER) {
+      return;
+    }
+    setMessages(history);
+    void sendTurn(lastUser, history);
   };
 
   const handleSaveProposedPlan = async (index: number) => {
@@ -541,6 +563,33 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
                         {message.model}
                       </span>
                     )}
+
+                    {!isUser &&
+                      isLastMessage &&
+                      (message.error || message.incomplete) &&
+                      !isCurrentlyStreaming && (
+                        <div className={'flex flex-col items-start gap-2 pt-1'}>
+                          {message.error && (
+                            <p
+                              className={cn(
+                                'text-xs',
+                                isPage
+                                  ? 'text-destructive'
+                                  : 'text-destructive',
+                              )}
+                            >
+                              {message.error}
+                            </p>
+                          )}
+                          <Button
+                            onClick={handleRetry}
+                            size={'sm'}
+                            variant={'outline'}
+                          >
+                            {t('chat.retry')}
+                          </Button>
+                        </div>
+                      )}
 
                     {message.attachedDataset && (
                       <div

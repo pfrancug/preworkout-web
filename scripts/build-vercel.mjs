@@ -106,7 +106,7 @@ writeFileSync(
       handler: 'index.mjs',
       includeFiles: ['docs/coach/**'],
       launcherType: 'Nodejs',
-      maxDuration: 60,
+      maxDuration: 300, // Hobby Fluid compute max (chat + tools can exceed 60s)
       runtime: 'nodejs24.x',
       shouldAddHelpers: false,
       supportsResponseStreaming: true,

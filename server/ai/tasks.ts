@@ -25,7 +25,7 @@ export interface AiTaskConfig {
 export const AI_TASK_CONFIG: Record<AiTask, AiTaskConfig> = {
   chat: {
     tools: true,
-    maxSteps: { xai: 8, local: 6 },
+    maxSteps: { xai: 12, local: 8 },
     temperature: { xai: 0.7, local: 0.6 },
     output: 'stream',
     prefetch: [

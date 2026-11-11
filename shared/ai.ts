@@ -12,7 +12,9 @@ export type AiErrorCode =
   /** The model did not load within OLLAMA_LOAD_TIMEOUT_MS */
   | 'ollama_load_timeout'
   /** The model went silent for OLLAMA_IDLE_TIMEOUT_MS while generating */
-  | 'ollama_timeout';
+  | 'ollama_timeout'
+  /** The SSE stream ended or went idle before [DONE] */
+  | 'stream_interrupted';
 
 export interface IAiProviderStatus {
   available: boolean;

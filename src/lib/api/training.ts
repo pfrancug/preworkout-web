@@ -94,6 +94,9 @@ export const loadPlan = (
     `${plansPath(personId)}/${encodeURIComponent(planId)}`,
   );
 
+export const refreshPlans = (personId: string): Promise<void> =>
+  invalidateResource(plansKey(personId));
+
 export const savePlan = async (
   personId: string,
   planId: string | null,

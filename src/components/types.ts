@@ -43,6 +43,10 @@ export interface Message {
   provider?: string;
   model?: string;
   proposedPlan?: IProposedTrainingPlan;
+  /** Stream dropped or the model failed; shown with a retry action. */
+  error?: string;
+  /** True when some text arrived but the stream ended before [DONE]. */
+  incomplete?: boolean;
 }
 
 export interface FullCalendarViewProps {

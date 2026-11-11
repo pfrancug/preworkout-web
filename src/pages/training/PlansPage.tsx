@@ -1,6 +1,7 @@
 import type { ITrainingPlanSummary } from '@lib/api';
 
 import { ConfirmDeleteDialog } from '@components/training/ConfirmDeleteDialog';
+import { CreatePlanWithAi } from '@components/training/CreatePlanWithAi';
 import { PageHeader } from '@components/training/PageHeader';
 import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
@@ -56,10 +57,13 @@ export const PlansPage = () => {
         icon={<ClipboardList className={'h-8 w-8 text-primary'} />}
         title={t('training.plans.title')}
         actions={
-          <Button onClick={() => navigate('/plans/new')}>
-            <Plus className={'mr-2 h-4 w-4'} />
-            {t('training.plans.add')}
-          </Button>
+          <>
+            <CreatePlanWithAi />
+            <Button onClick={() => navigate('/plans/new')}>
+              <Plus className={'mr-2 h-4 w-4'} />
+              {t('training.plans.add')}
+            </Button>
+          </>
         }
       />
 

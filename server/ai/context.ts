@@ -18,6 +18,7 @@ import {
   CHAT_FACTS_RULE,
   CHAT_PERSONA,
   languageName,
+  PLAN_GENERATE_INSTRUCTIONS,
   SAFETY_RULE,
 } from './prompts.ts';
 import { getProfile } from './tools.ts';
@@ -83,7 +84,7 @@ export const buildSystemPrompt = (
     `Always answer in ${language}. Sound like a person, not a form: clear and direct, with short lists or tables only when they actually help.`,
     CHAT_FACTS_RULE,
     'Tools are optional. Use them when you need a wider date range, full sets (get_workout_log), a cycle report, notes, or the coach method (get_coach_notes). Do not start every reply with tool calls, and do not follow a fixed tool script. You may also rely on general coaching knowledge and on FACTS already in this prompt.',
-    'When the user wants a new training plan from recent workouts, read get_workout_log (and the profile if needed), optionally get_coach_notes for periodization and progressions, search_exercises for exercises you will include, then call propose_training_plan. Infer days per week, cycle length and targets from history unless the user already stated them — do not ask clarifying questions. That tool only proposes; never say the plan is already saved.',
+    PLAN_GENERATE_INSTRUCTIONS,
     'Call calculate_daily_calories only when the user asks about calories or a nutrition goal.',
     SAFETY_RULE,
     CHAT_EXERCISE_NAME_RULE,

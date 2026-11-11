@@ -17,6 +17,11 @@ import { loadedModels, ollamaVersion, withTag } from './ollama.ts';
 
 const DEFAULT_XAI_MODEL = 'grok-4.7';
 
+/** Lower reasoning effort for interactive chat / one-tap plan (keeps grok-4.7). */
+export const xaiChatProviderOptions = () => ({
+  xai: { reasoningEffort: 'low' as const },
+});
+
 /**
  * Thinking of local reasoning models (qwen3.5): `OLLAMA_REASONING_EFFORT`
  * none (default) | low | medium | high | default (= let the model decide).

@@ -6,7 +6,7 @@ Gałąź `deploy/vercel-noai`. Lokalnie aplikacja działa jak dotychczas: better
 
 - Frontend: statyczny build Vite. `VITE_AI_ENABLED=true` pokazuje czat, raporty, quick log, adjust planu, reprocess, ustawienia AI i stronę System. W skrypcie buildu domyślnie jest `false`, jeśli zmienna nie jest ustawiona przy buildzie.
 - API: ta sama aplikacja Hono (`server/app.ts`) jako jedna funkcja Vercel (`server/vercel.ts`), Node 24.
-- Build: `npm run build:vercel` (`scripts/build-vercel.mjs`) tworzy `.vercel/output` (Build Output API v3): `static/` + `functions/api.func` (esbuild bundle + `db/migrations` + `docs/coach` + natywny `libsql`) + `config.json` (pliki, `/api/*` -> funkcja, reszta -> `index.html`).
+- Build: `npm run build:vercel` (`scripts/build-vercel.mjs`) tworzy `.vercel/output` (Build Output API v3): `static/` + `functions/api.func` (esbuild bundle + `db/migrations` + `docs/coach` + natywny `libsql`) + `config.json` (pliki, `/api/*` -> funkcja, reszta -> `index.html`). Funkcja ma `maxDuration: 300` (maksimum Hobby Fluid Compute), bo czat z narzędziami i rozumowaniem Grok często przekracza 60 s.
 - Baza: Turso (libSQL) przez pakiet `libsql` (API jak better-sqlite3, synchronicznie) jako embedded replica w `/tmp`; odczyty lokalnie, zapisy na primary, `sync()` przed każdym requestem i po zapisie. Migracje stosują się same przy starcie funkcji.
 - Lokalnie nadal better-sqlite3 i `data/preworkout.sqlite`, nawet gdy `.env` ma `DATABASE_URL`. libsql tylko przy `DB_DRIVER=libsql` albo na Vercel (`VERCEL=1`, chyba że `DB_DRIVER=sqlite`).
 - Ochrona: `APP_PASSWORD` -> ekran logowania, podpisane ciasteczko httpOnly (180 dni). Bez `APP_PASSWORD` brak ochrony. Dodatkowo można włączyć Vercel Deployment Protection.
