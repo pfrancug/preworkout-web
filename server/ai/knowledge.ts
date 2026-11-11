@@ -1,11 +1,13 @@
 /**
  * Exercise library search: SQLite FTS5 (`exercises_fts`, bm25 ranking, prefix
  * match, diacritics-insensitive). All terms first, then any term, then a LIKE
- * substring fallback (e.g. "up" inside "pullup").
+ * substring fallback (e.g. "up" inside "pullup"). Typos / shorthand are
+ * caught by a trigram similarity over names + aliases ("straigth bar dip").
  */
 import type { DB } from '../db.ts';
 
 import {
+  fuzzyNameScore,
   nameSimilarity,
   normalizeExerciseName,
 } from '../../shared/exerciseNames.ts';
@@ -14,6 +16,7 @@ interface Row {
   id: string;
   name: string;
   aliases: string;
+  modality: string;
   category: string;
   difficulty: string | null;
   measurement: string;
@@ -31,7 +34,7 @@ const POOL_FACTOR = 3;
 /** bm25 weights: id (unindexed), name, aliases, family, muscles, category, equipment, description */
 const BM25 = 'bm25(exercises_fts, 0, 10, 6, 4, 2, 2, 1, 1)';
 
-const SELECT = `SELECT x.id, x.name, x.aliases, x.category, x.difficulty, x.measurement, x.description,
+const SELECT = `SELECT x.id, x.name, x.aliases, x.modality, x.category, x.difficulty, x.measurement, x.description,
        x.variants, x.muscles, p.name AS prev_name, n.name AS next_name
   FROM exercises x
   LEFT JOIN exercises p ON p.id = x.prev_exercise_id
@@ -116,7 +119,64 @@ const nameBoost = (rows: Row[], query: string, limit: number): Row[] => {
     .map((x) => x.r);
 };
 
-/** Ranked library rows for a free-text query. */
+/** Fuzzy (trigram) hits at or above this score are trusted. */
+const FUZZY_MIN = 0.5;
+/** A fuzzy hit this close beats the FTS ranking (typo in a name). */
+const FUZZY_STRONG = 0.8;
+
+/** Rows ordered by typo-tolerant similarity of the name or an alias to the query. */
+const fuzzyRows = (
+  db: DB,
+  query: string,
+  difficulty: string | undefined,
+  limit: number,
+): { row: Row; score: number }[] => {
+  const candidates = db
+    .prepare(
+      `SELECT id, name, aliases FROM exercises WHERE archived = 0
+         ${difficulty ? 'AND difficulty = ?' : ''}`,
+    )
+    .all(...(difficulty ? [difficulty] : [])) as Pick<
+    Row,
+    'id' | 'name' | 'aliases'
+  >[];
+  const scored = candidates
+    .map((r) => ({
+      id: r.id,
+      score: Math.max(
+        fuzzyNameScore(r.name, query),
+        ...aliasList(r).map((a) => fuzzyNameScore(a, query)),
+      ),
+    }))
+    .filter((x) => x.score >= FUZZY_MIN)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
+  if (scored.length === 0) {
+    return [];
+  }
+  const rows = db
+    .prepare(`${SELECT} WHERE x.id IN (${scored.map(() => '?').join(',')})`)
+    .all(...scored.map((x) => x.id)) as Row[];
+  const byId = new Map(rows.map((r) => [r.id, r]));
+
+  return scored.flatMap((x) => {
+    const row = byId.get(x.id);
+
+    return row ? [{ row, score: x.score }] : [];
+  });
+};
+
+const uniqueRows = (rows: Row[]): Row[] => {
+  const seen = new Set<string>();
+
+  return rows.filter((r) => !seen.has(r.id) && !!seen.add(r.id));
+};
+
+/**
+ * Ranked library rows for a free-text query: FTS5 (all terms, then any
+ * term, then LIKE) merged with trigram matches, so typos still find the
+ * exercise; a near-exact fuzzy match of a name / alias goes first.
+ */
 export const searchExerciseRows = (
   db: DB,
   query: string,
@@ -129,15 +189,23 @@ export const searchExerciseRows = (
   }
   const pool = limit * POOL_FACTOR;
   const quoted = terms.map((t) => `"${t}"*`);
+  const fuzzy = fuzzyRows(db, query, difficulty, pool);
+  const strong = fuzzy.filter((f) => f.score >= FUZZY_STRONG).map((f) => f.row);
+  // "pull-over" / "push up" written apart: also the joined word ("pullover")
+  const joined =
+    terms.length > 1
+      ? ftsRows(db, `"${terms.join('')}"*`, difficulty, pool)
+      : [];
   const all = ftsRows(db, quoted.join(' '), difficulty, pool);
-  if (all.length > 0) {
-    return nameBoost(all, query, limit);
+  if (all.length > 0 || joined.length > 0) {
+    return nameBoost(uniqueRows([...strong, ...joined, ...all]), query, limit);
   }
   const any =
     terms.length > 1 ? ftsRows(db, quoted.join(' OR '), difficulty, pool) : [];
+  const fallback = any.length > 0 ? any : likeRows(db, terms, difficulty, pool);
 
   return nameBoost(
-    any.length > 0 ? any : likeRows(db, terms, difficulty, pool),
+    uniqueRows([...fuzzy.map((f) => f.row), ...fallback]),
     query,
     limit,
   );
@@ -205,7 +273,11 @@ export const resolveExerciseName = (
   for (const hit of searchExerciseRows(db, input, undefined, 5)) {
     const score = Math.max(
       nameSimilarity(hit.name, input),
-      ...aliasList(hit).map((a) => nameSimilarity(a, input)),
+      fuzzyNameScore(hit.name, input),
+      ...aliasList(hit).flatMap((a) => [
+        nameSimilarity(a, input),
+        fuzzyNameScore(a, input),
+      ]),
     );
     if (score >= minSimilarity) {
       return { id: hit.id, name: hit.name, match: 'search', score };

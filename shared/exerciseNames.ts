@@ -36,3 +36,42 @@ export const nameSimilarity = (a: string, b: string): number => {
 
   return common / Math.max(wa.size, wb.size, 1);
 };
+
+const trigrams = (key: string): Map<string, number> => {
+  const padded = `  ${key} `;
+  const grams = new Map<string, number>();
+  for (let i = 0; i < padded.length - 2; i++) {
+    const g = padded.slice(i, i + 3);
+    grams.set(g, (grams.get(g) ?? 0) + 1);
+  }
+
+  return grams;
+};
+
+/**
+ * Typo-tolerant similarity of two names (0..1): Dice coefficient of the
+ * character trigrams of the normalized names ("tuck front lver" ~ "Tuck Front Lever").
+ */
+export const fuzzyNameScore = (a: string, b: string): number => {
+  const ka = normalizeExerciseName(a);
+  const kb = normalizeExerciseName(b);
+  if (!ka || !kb) {
+    return 0;
+  }
+  if (ka === kb) {
+    return 1;
+  }
+  const ga = trigrams(ka);
+  const gb = trigrams(kb);
+  let common = 0;
+  let total = 0;
+  for (const [g, n] of ga) {
+    common += Math.min(n, gb.get(g) ?? 0);
+    total += n;
+  }
+  for (const n of gb.values()) {
+    total += n;
+  }
+
+  return total ? (2 * common) / total : 0;
+};

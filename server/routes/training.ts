@@ -312,7 +312,7 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
   ): string | null => {
     const missing = exercisesRepo.missingExerciseIds(
       db,
-      data.exercises.map((e) => e.exerciseId),
+      data.exercises.flatMap((e) => [e.exerciseId, ...e.sequence]),
     );
     if (missing.length > 0) {
       return `Unknown exercise: ${missing[0]}`;

@@ -81,7 +81,8 @@
         "evaluate": "Ocena wyników",
         "cycle_summary": "Podsumowanie cyklu",
         "nutrition_summary": "Podsumowanie wagi i żywienia",
-        "plan_adjustment": "Korekta planu"
+        "plan_adjustment": "Korekta planu",
+        "quick_log": "Szybki zapis (notatki → trening)"
       }
     },
     "resources": {

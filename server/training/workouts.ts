@@ -32,6 +32,8 @@ interface WorkoutExerciseRow {
   plan_exercise_id: string | null;
   variant: string | null;
   notes: string;
+  group_id: string | null;
+  sequence: string;
 }
 
 interface WorkoutSetRow {
@@ -110,7 +112,7 @@ export const getWorkout = (
   }
   const exercises = db
     .prepare(
-      `SELECT id, exercise_id, plan_exercise_id, variant, notes FROM workout_exercises
+      `SELECT id, exercise_id, plan_exercise_id, variant, notes, group_id, sequence FROM workout_exercises
        WHERE session_id = ? ORDER BY sort_index`,
     )
     .all(workoutId) as WorkoutExerciseRow[];
@@ -139,6 +141,8 @@ export const getWorkout = (
       planExerciseId: e.plan_exercise_id,
       variant: e.variant,
       notes: e.notes,
+      groupId: e.group_id,
+      sequence: parseList(e.sequence),
       sets: sets
         .filter((s) => s.workout_exercise_id === e.id)
         .map((s) => ({
@@ -169,8 +173,9 @@ const writeWorkoutItems = (db: DB, workoutId: string, input: IWorkoutInput) => {
   );
   const insertExercise = db.prepare(
     `INSERT INTO workout_exercises (id, session_id, exercise_id, plan_exercise_id,
-       sort_index, variant, notes)
-     VALUES (@id, @sessionId, @exerciseId, @planExerciseId, @sortIndex, @variant, @notes)`,
+       sort_index, variant, notes, group_id, sequence)
+     VALUES (@id, @sessionId, @exerciseId, @planExerciseId, @sortIndex, @variant, @notes,
+       @groupId, @sequence)`,
   );
   const insertSet = db.prepare(
     `INSERT INTO workout_sets (workout_exercise_id, sort_index, is_warmup, reps,
@@ -186,7 +191,8 @@ const writeWorkoutItems = (db: DB, workoutId: string, input: IWorkoutInput) => {
     insertExercise.run({
       id: rowId,
       sessionId: workoutId,
-      exerciseId: ex.exerciseId,
+      // A sequence is stored under its first exercise
+      exerciseId: ex.sequence[0] ?? ex.exerciseId,
       planExerciseId:
         ex.planExerciseId && planExerciseExists.get(ex.planExerciseId)
           ? ex.planExerciseId
@@ -194,6 +200,8 @@ const writeWorkoutItems = (db: DB, workoutId: string, input: IWorkoutInput) => {
       sortIndex: exIndex,
       variant: ex.variant,
       notes: ex.notes,
+      groupId: ex.groupId,
+      sequence: JSON.stringify(ex.sequence),
     });
     ex.sets.forEach((set, setIndex) => {
       insertSet.run({

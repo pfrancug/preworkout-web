@@ -94,4 +94,13 @@ export const AI_TASK_CONFIG: Record<AiTask, AiTaskConfig> = {
     coach: ['progressions', 'periodization'],
     savedTo: 'plan_proposals (owner accepts / rejects)',
   },
+  quick_log: {
+    tools: true,
+    maxSteps: { xai: 4, local: 4 },
+    temperature: { xai: 0.1, local: 0.1 },
+    output: 'object',
+    prefetch: ['today', 'search_exercises calls (fuzzy FTS5 + aliases)'],
+    coach: [],
+    savedTo: 'new workout draft (owner reviews, edits and saves)',
+  },
 };

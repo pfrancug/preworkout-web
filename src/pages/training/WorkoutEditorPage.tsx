@@ -52,7 +52,8 @@ const WorkoutEditor = () => {
   const drafts = useEditorDraft<IWorkoutInput>(
     activePersonId,
     'workout',
-    workoutId ?? `new-${queryDay ?? 'free'}-${newDate}`,
+    workoutId ??
+      `new-${params.get('quick') ? 'quick' : (queryDay ?? 'free')}-${newDate}`,
   );
   const { restore } = drafts;
   const started = useRef(false);
@@ -121,6 +122,14 @@ const WorkoutEditor = () => {
         <Loader2 className={'h-6 w-6 animate-spin text-muted-foreground'} />
       </div>
     );
+  }
+
+  /** Superset letters in order of appearance (A, B, ...). */
+  const groupLabels = new Map<string, string>();
+  for (const item of draft.exercises) {
+    if (item.groupId && !groupLabels.has(item.groupId)) {
+      groupLabels.set(item.groupId, String.fromCharCode(65 + groupLabels.size));
+    }
   }
 
   /** Every change: editor state + draft (localStorage now, DB debounced). */
@@ -239,6 +248,7 @@ const WorkoutEditor = () => {
           <WorkoutExerciseCard
             count={draft.exercises.length}
             exercise={byId.get(item.exerciseId)}
+            groupLabel={item.groupId ? groupLabels.get(item.groupId) : null}
             index={index}
             item={item}
             key={item.id}
@@ -253,6 +263,9 @@ const WorkoutEditor = () => {
             onRemove={() =>
               setExercises(draft.exercises.filter((e) => e.id !== item.id))
             }
+            sequenceNames={(item.sequence ?? []).map(
+              (id) => byId.get(id)?.name ?? id,
+            )}
             target={
               item.planExerciseId ? targets.get(item.planExerciseId) : undefined
             }

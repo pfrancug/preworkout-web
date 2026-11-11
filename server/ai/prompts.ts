@@ -28,7 +28,7 @@ export const EXERCISE_NAME_RULE =
 /** Report headings in the UI language (the model copies them verbatim). */
 const HEADINGS: Record<
   'pl' | 'en',
-  Record<Exclude<AiTask, 'chat' | 'plan_adjustment'>, string[]>
+  Record<Exclude<AiTask, 'chat' | 'plan_adjustment' | 'quick_log'>, string[]>
 > = {
   en: {
     evaluate: ['Summary', 'What went well', 'What to improve', 'Next steps'],
@@ -71,7 +71,7 @@ const headingsFor = (lang: string) =>
   lang.slice(0, 2) === 'pl' ? HEADINGS.pl : HEADINGS.en;
 
 const TASK_INSTRUCTIONS: Record<
-  Exclude<AiTask, 'chat'>,
+  Exclude<AiTask, 'chat' | 'quick_log'>,
   (lang: string) => string
 > = {
   evaluate: (lang) => {
@@ -118,7 +118,7 @@ const TASK_INSTRUCTIONS: Record<
 
 /** Full system prompt of a report / plan task. */
 export const taskSystemPrompt = (
-  task: Exclude<AiTask, 'chat'>,
+  task: Exclude<AiTask, 'chat' | 'quick_log'>,
   lang: string,
   facts: unknown,
   focus?: string,

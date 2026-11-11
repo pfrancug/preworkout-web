@@ -31,6 +31,12 @@ export type {
 } from '../../../shared/analytics';
 export type { DraftKind, IDraft } from '../../../shared/drafts';
 export type {
+  IQuickLogEntry,
+  IQuickLogRequest,
+  IQuickLogResult,
+  QuickLogMatch,
+} from '../../../shared/quickLog';
+export type {
   IModelUsage,
   IPipelineStep,
   ISystemStatus,

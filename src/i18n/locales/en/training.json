@@ -179,7 +179,9 @@
       "logForDay": "Log workout",
       "session": "Session",
       "noCategory": "No activity",
-      "planDay": "Plan day"
+      "planDay": "Plan day",
+      "superset": "Superset {{label}}",
+      "sequence": "Combo (one set)"
     },
     "plans": {
       "title": "Training plans",
@@ -247,6 +249,33 @@
         "restSeconds": "Rest (s)",
         "progressionTarget": "Progression target"
       }
+    },
+    "quickLog": {
+      "button": "Quick log",
+      "title": "Quick log",
+      "description": "Paste your workout notes as you wrote them — the AI model reads typos and shorthand, finds every exercise in the library, and you review the result before it goes to the workout editor.",
+      "notes": "Workout notes",
+      "placeholder": "9.11.2026 2:30h\nchest to bar pullups 8,8,8 - 3min\npullover + straight bar dips 6,6,6 - 3 min\nfree handstand session - floor / paralettes - 45 minutes session\ntransition freestyle, 1 rep: l-sit pullup -> pull-over -> straight bar dip -> tuck front lever",
+      "hint": "First line: date (D.M.YYYY) and duration. \"8,8,8\" = sets, \" - 3min\" = rest, \"A + B\" = superset, \"A -> B\" = one combo set, \"45 minutes session\" = timed block.",
+      "parse": "Parse notes",
+      "parsing": "{{model}} is reading the notes and searching the library…",
+      "noResult": "The model returned no workout.",
+      "duration": "{{minutes}} min",
+      "minutes": "min",
+      "rest": "rest",
+      "unmatched": "not in the library — choose an exercise",
+      "skipped": "skipped",
+      "viaAlias": "(via alias)",
+      "guessed": "closest match — check it",
+      "change": "Change",
+      "choose": "Choose…",
+      "skip": "Skip",
+      "undo": "Undo",
+      "suggestions": "Suggestions:",
+      "addAlias": "Add “{{alias}}” as an alias of {{name}}",
+      "openEditor": "Continue in the workout editor",
+      "unresolved_one": "{{count}} name still needs an exercise (choose or skip it).",
+      "unresolved_other": "{{count}} names still need an exercise (choose or skip them)."
     }
   }
 }

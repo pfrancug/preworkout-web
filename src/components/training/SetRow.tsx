@@ -86,6 +86,18 @@ export const SetRow = ({
         </>
       )}
 
+      {/* Timed block (e.g. a 45-minute skill session from the quick log) */}
+      {measurement !== 'distance_time' && set.durationSeconds !== null && (
+        <Field label={t('training.fields.time')}>
+          <NumberField
+            integer
+            ariaLabel={t('training.fields.time')}
+            onChange={(durationSeconds) => patch({ durationSeconds })}
+            value={set.durationSeconds}
+          />
+        </Field>
+      )}
+
       {measurement !== 'distance_time' && (
         <Field label={t('training.fields.weight')}>
           <NumberField

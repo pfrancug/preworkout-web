@@ -179,7 +179,9 @@
       "logForDay": "Zapisz trening",
       "session": "Sesja",
       "noCategory": "Bez aktywności",
-      "planDay": "Dzień planu"
+      "planDay": "Dzień planu",
+      "superset": "Superseria {{label}}",
+      "sequence": "Kombinacja (jedna seria)"
     },
     "plans": {
       "title": "Plany treningowe",
@@ -247,6 +249,35 @@
         "restSeconds": "Przerwa (s)",
         "progressionTarget": "Cel progresji"
       }
+    },
+    "quickLog": {
+      "button": "Szybki zapis",
+      "title": "Szybki zapis",
+      "description": "Wklej notatki z treningu tak, jak je zapisujesz — model AI odczyta literówki i skróty, znajdzie każde ćwiczenie w bibliotece, a Ty sprawdzisz wynik, zanim trafi do edytora treningu.",
+      "notes": "Notatki z treningu",
+      "placeholder": "9.11.2026 2:30h\nchest to bar pullups 8,8,8 - 3min\npullover + straight bar dips 6,6,6 - 3 min\nfree handstand session - floor / paralettes - 45 minutes session\ntransition freestyle, 1 rep: l-sit pullup -> pull-over -> straight bar dip -> tuck front lever",
+      "hint": "Pierwsza linia: data (D.M.RRRR) i czas trwania. „8,8,8” = serie, „ - 3min” = przerwa, „A + B” = superseria, „A -> B” = jedna seria-kombinacja, „45 minutes session” = blok na czas.",
+      "parse": "Odczytaj notatki",
+      "parsing": "{{model}} czyta notatki i szuka ćwiczeń w bibliotece…",
+      "noResult": "Model nie zwrócił treningu.",
+      "duration": "{{minutes}} min",
+      "minutes": "min",
+      "rest": "przerwa",
+      "unmatched": "brak w bibliotece — wybierz ćwiczenie",
+      "skipped": "pominięte",
+      "viaAlias": "(przez alias)",
+      "guessed": "najbliższe dopasowanie — sprawdź",
+      "change": "Zmień",
+      "choose": "Wybierz…",
+      "skip": "Pomiń",
+      "undo": "Cofnij",
+      "suggestions": "Propozycje:",
+      "addAlias": "Dodaj „{{alias}}” jako alias ćwiczenia {{name}}",
+      "openEditor": "Przejdź do edytora treningu",
+      "unresolved_one": "{{count}} nazwa wciąż wymaga ćwiczenia (wybierz lub pomiń).",
+      "unresolved_few": "{{count}} nazwy wciąż wymagają ćwiczenia (wybierz lub pomiń).",
+      "unresolved_many": "{{count}} nazw wciąż wymaga ćwiczenia (wybierz lub pomiń).",
+      "unresolved_other": "{{count}} nazwy wciąż wymagają ćwiczenia (wybierz lub pomiń)."
     }
   }
 }

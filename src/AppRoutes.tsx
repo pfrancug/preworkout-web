@@ -14,6 +14,7 @@ import { ExercisesPage } from '@pages/training/ExercisesPage';
 import { PlanAdjustPage } from '@pages/training/PlanAdjustPage';
 import { PlanEditorPage } from '@pages/training/PlanEditorPage';
 import { PlansPage } from '@pages/training/PlansPage';
+import { QuickLogPage } from '@pages/training/QuickLogPage';
 import { WorkoutEditorPage } from '@pages/training/WorkoutEditorPage';
 import { WorkoutsPage } from '@pages/training/WorkoutsPage';
 import { Navigate, Route, Routes } from 'react-router-dom';
@@ -34,6 +35,8 @@ const PageRoutes = () => (
     <Route element={<SystemPage />} path={'/system'} />
 
     <Route element={<WorkoutsPage />} path={'/workouts'} />
+
+    <Route element={<QuickLogPage />} path={'/workouts/quick'} />
 
     <Route element={<WorkoutEditorPage />} path={'/workouts/new'} />
 

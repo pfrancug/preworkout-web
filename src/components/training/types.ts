@@ -66,6 +66,10 @@ export interface WorkoutExerciseCardProps {
   onChange: (item: IWorkoutExercise) => void;
   onRemove: () => void;
   onMove: (direction: -1 | 1) => void;
+  /** Names of a combo / flow done as one set (A -> B -> C) */
+  sequenceNames?: string[];
+  /** Superset label ("A", "B"...) shared by exercises done together */
+  groupLabel?: string | null;
 }
 
 export interface PlanExerciseRowProps {

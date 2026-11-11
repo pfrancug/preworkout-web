@@ -1,5 +1,6 @@
 import type { WorkoutExerciseCardProps } from './types';
 
+import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
 import { Card, CardContent } from '@components/ui/card';
 import { Input } from '@components/ui/input';
@@ -22,6 +23,8 @@ export const WorkoutExerciseCard = ({
   onChange,
   onRemove,
   onMove,
+  sequenceNames,
+  groupLabel,
 }: WorkoutExerciseCardProps) => {
   const { t } = useTranslation();
   const units = {
@@ -52,8 +55,22 @@ export const WorkoutExerciseCard = ({
               </span>
 
               <span className={'font-medium'}>
-                {exercise?.name ?? item.exerciseId}
+                {sequenceNames && sequenceNames.length > 1
+                  ? sequenceNames.join(' → ')
+                  : (exercise?.name ?? item.exerciseId)}
               </span>
+
+              {groupLabel && (
+                <Badge variant={'secondary'}>
+                  {t('training.workouts.superset', { label: groupLabel })}
+                </Badge>
+              )}
+
+              {sequenceNames && sequenceNames.length > 1 && (
+                <Badge variant={'secondary'}>
+                  {t('training.workouts.sequence')}
+                </Badge>
+              )}
             </div>
 
             {exercise && <ExerciseBadges showMeasurement exercise={exercise} />}

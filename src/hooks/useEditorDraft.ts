@@ -32,6 +32,35 @@ const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T | null> =>
   ]);
 
 /**
+ * Store a draft for an editor that is not open yet (e.g. the quick log
+ * result for the new-workout editor): localStorage now, server right after.
+ */
+export const writeDraftNow = async <T>(
+  personId: string,
+  kind: DraftKind,
+  key: string,
+  data: T,
+): Promise<void> => {
+  const entry: IDraft<T> = {
+    kind,
+    key,
+    data,
+    updatedAt: new Date().toISOString(),
+  };
+  try {
+    localStorage.setItem(
+      storageKey(personId, kind, key),
+      JSON.stringify(entry),
+    );
+  } catch {
+    // storage unavailable: the server copy below is enough
+  }
+  await putDraft(personId, kind, key, data, entry.updatedAt).catch(
+    () => undefined,
+  );
+};
+
+/**
  * Draft of an editor (plan / workout): every change is written synchronously
  * to localStorage (a reload cannot lose it) and, debounced, to the drafts
  * table. `restore` picks the newer of both; `clear` drops both.

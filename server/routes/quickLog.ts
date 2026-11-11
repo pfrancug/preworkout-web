@@ -1,0 +1,131 @@
+/**
+ * AI quick log (model parses, code validates):
+ *   POST /api/people/:personId/ai/quick-log   SSE, ends with {quickLog}
+ * Step 1: the model calls search_exercises for every name in the notes.
+ * Step 2: same conversation, JSON (structured output) — validated, names
+ * mapped to library ids. Nothing is saved; the client puts the result into
+ * the new-workout draft for review. No model = clear error, no fallback.
+ */
+import type { DB } from '../db.ts';
+import type { ModelMessage } from 'ai';
+import type { Hono } from 'hono';
+
+import { Output, stepCountIs, streamText } from 'ai';
+import { z } from 'zod';
+
+import { AI_PROVIDERS } from '../../shared/ai.ts';
+import { AiUnavailableError, resolveModel } from '../ai/provider.ts';
+import {
+  buildQuickLog,
+  QUICK_LOG_JSON_MESSAGE,
+  QUICK_LOG_SEARCH_MESSAGE,
+  quickLogSchema,
+  quickLogSystemPrompt,
+  quickLogTools,
+} from '../ai/quickLog.ts';
+import { aiSseResponse } from '../ai/stream.ts';
+import { AI_TASK_CONFIG } from '../ai/tasks.ts';
+import { todayKey } from '../analytics/index.ts';
+
+type PersonApp = Hono<{ Variables: { personId: string } }>;
+
+const requestSchema = z.object({
+  provider: z.enum(AI_PROVIDERS),
+  lang: z.string().max(10),
+  text: z.string().trim().min(1).max(4000),
+});
+
+interface Part {
+  type: string;
+  text?: string;
+  error?: unknown;
+}
+
+export const registerQuickLogRoutes = (person: PersonApp, db: DB) => {
+  person.post('/ai/quick-log', async (c) => {
+    const parsed = requestSchema.safeParse(
+      await c.req.json().catch(() => null),
+    );
+    if (!parsed.success) {
+      return c.json({ error: 'Invalid request body' }, 400);
+    }
+    const body = parsed.data;
+
+    let resolved;
+    try {
+      resolved = await resolveModel(body.provider);
+    } catch (error) {
+      if (error instanceof AiUnavailableError) {
+        return c.json({ error: error.message, code: error.code }, 503);
+      }
+      throw error;
+    }
+    const today = todayKey();
+    const config = AI_TASK_CONFIG.quick_log;
+    const system = quickLogSystemPrompt(body.lang, today);
+    const notes: ModelMessage = {
+      role: 'user',
+      content: `Workout notes:\n"""\n${body.text}\n"""\n\n${QUICK_LOG_SEARCH_MESSAGE}`,
+    };
+
+    return aiSseResponse({
+      resolved,
+      run: (abortSignal) => ({
+        fullStream: (async function* (): AsyncGenerator<Part> {
+          // Step 1: lookups (text of this step is not part of the JSON answer)
+          const lookup = streamText({
+            model: resolved.model,
+            system,
+            messages: [notes],
+            tools: quickLogTools(db),
+            stopWhen: stepCountIs(config.maxSteps[body.provider]),
+            temperature: config.temperature[body.provider],
+            maxRetries: 0,
+            abortSignal,
+          });
+          for await (const part of lookup.fullStream) {
+            if (part.type === 'error') {
+              yield { type: 'error', error: part.error };
+
+              return;
+            }
+            // keep the idle watchdog alive
+            yield { type: part.type };
+          }
+          const history = (await lookup.response).messages;
+          // Step 2: structured answer in the same conversation
+          const answer = streamText({
+            model: resolved.model,
+            system,
+            messages: [
+              notes,
+              ...history,
+              { role: 'user', content: QUICK_LOG_JSON_MESSAGE },
+            ],
+            output: Output.object({ schema: quickLogSchema }),
+            temperature: config.temperature[body.provider],
+            maxRetries: 0,
+            abortSignal,
+          });
+          yield* answer.fullStream as AsyncIterable<Part>;
+        })(),
+      }),
+      onComplete: (text) => {
+        let json: unknown;
+        try {
+          json = JSON.parse(text);
+        } catch {
+          throw new Error('The model did not return valid JSON; try again.');
+        }
+        const output = quickLogSchema.safeParse(json);
+        if (!output.success) {
+          throw new Error(
+            'The model answer did not match the quick log schema; try again.',
+          );
+        }
+
+        return { quickLog: buildQuickLog(db, output.data, today, body.text) };
+      },
+    });
+  });
+};

@@ -170,6 +170,10 @@ export const workoutExerciseSchema = z.object({
   planExerciseId: z.string().nullable(),
   variant: text(200).nullable(),
   notes: text(1000),
+  /** Same id = done together (superset / pair) */
+  groupId: z.string().max(64).nullable().default(null),
+  /** Exercise ids done in order as one set (combo / flow); [] = single exercise */
+  sequence: z.array(z.string().min(1)).max(20).default([]),
   sets: z.array(workoutSetSchema).max(50),
 });
 

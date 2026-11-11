@@ -53,3 +53,7 @@ export const decideProposal = async (
 
   return result;
 };
+
+/** URL of the streamed AI quick log (notes -> workout draft). */
+export const quickLogStreamUrl = (personId: string) =>
+  `/api${personPath(personId)}/ai/quick-log`;

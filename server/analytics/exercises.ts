@@ -37,7 +37,8 @@ const workingSets = (
        JOIN workout_exercises we ON we.id = s.workout_exercise_id
        JOIN workout_sessions ws ON ws.id = we.session_id
        JOIN exercises x ON x.id = we.exercise_id
-       WHERE ws.person_id = ? AND ws.date BETWEEN ? AND ? AND s.is_warmup = 0 ${filter}
+       WHERE ws.person_id = ? AND ws.date BETWEEN ? AND ? AND s.is_warmup = 0
+         AND we.sequence = '[]' ${filter}
        ORDER BY ws.date`,
     )
     .all(personId, range.from, range.to, ...(exerciseIds ?? [])) as SetRow[];

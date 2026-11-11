@@ -16,7 +16,7 @@ import { useActivePerson } from '@contexts/useActivePerson';
 import { usePlans } from '@hooks/usePlans';
 import { useWorkouts } from '@hooks/useWorkouts';
 import { loadPlan } from '@lib/api';
-import { ClipboardList, Dumbbell, Plus } from 'lucide-react';
+import { ClipboardList, Dumbbell, Plus, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -102,6 +102,14 @@ export const WorkoutsPage = () => {
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+
+            <Button
+              onClick={() => navigate('/workouts/quick')}
+              variant={'outline'}
+            >
+              <Zap className={'mr-2 h-4 w-4'} />
+              {t('training.quickLog.button')}
+            </Button>
 
             <Button onClick={() => navigate('/workouts/new')}>
               <Plus className={'mr-2 h-4 w-4'} />

@@ -81,7 +81,8 @@
         "evaluate": "Results evaluation",
         "cycle_summary": "Cycle summary",
         "nutrition_summary": "Weight & nutrition summary",
-        "plan_adjustment": "Plan adjustment"
+        "plan_adjustment": "Plan adjustment",
+        "quick_log": "Quick log (notes → workout)"
       }
     },
     "resources": {

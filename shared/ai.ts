@@ -84,6 +84,7 @@ export const AI_TASKS = [
   'cycle_summary',
   'nutrition_summary',
   'plan_adjustment',
+  'quick_log',
 ] as const;
 export type AiTask = (typeof AI_TASKS)[number];
 
