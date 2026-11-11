@@ -78,28 +78,43 @@ export const applyPicks = (
   };
 };
 
-/** Short description of the sets: "8, 8, 8", "30 s, 30 s", "45 min". */
+/**
+ * Short description of the sets: "8, 8, 8", "30 s, 30 s", "45 min",
+ * "1 (false grip), 1 (wrist only)", "4, 3, 4 · +20 kg", "4@20, 3@25".
+ */
 export const setsSummary = (
   sets: IWorkoutSet[],
   units: { reps: string; seconds: string; minutes: string; rest: string },
 ): string => {
-  const values = sets.map((s) =>
-    s.reps !== null
-      ? `${s.reps}`
-      : s.holdSeconds !== null
-        ? `${s.holdSeconds} ${units.seconds}`
-        : s.durationSeconds !== null
-          ? s.durationSeconds % 60 === 0
-            ? `${s.durationSeconds / 60} ${units.minutes}`
-            : `${s.durationSeconds} ${units.seconds}`
-          : '–',
-  );
+  const weights = sets.map((s) => s.weightKg ?? 0);
+  const sameWeight = weights.every((w) => w === weights[0]);
+  const values = sets.map((s, i) => {
+    const value =
+      s.reps !== null
+        ? `${s.reps}`
+        : s.holdSeconds !== null
+          ? `${s.holdSeconds} ${units.seconds}`
+          : s.durationSeconds !== null
+            ? s.durationSeconds % 60 === 0
+              ? `${s.durationSeconds / 60} ${units.minutes}`
+              : `${s.durationSeconds} ${units.seconds}`
+            : '–';
+    const load = !sameWeight && weights[i] ? `@${weights[i]}` : '';
+    const note = s.notes.trim() ? ` (${s.notes.trim()})` : '';
+
+    return `${value}${load}${note}`;
+  });
   const reps = sets.some((s) => s.reps !== null) ? ` ${units.reps}` : '';
+  const load = sameWeight && weights[0] ? ` · +${weights[0]} kg` : '';
+  const assisted = sets.find((s) => s.assistance !== 'none');
+  const assistance = assisted
+    ? ` · ${assisted.assistanceNote.trim() || assisted.assistance}`
+    : '';
   const rest = sets[0]?.restSeconds;
   const restText =
     rest !== null && rest !== undefined
       ? ` · ${units.rest} ${rest % 60 === 0 ? `${rest / 60} ${units.minutes}` : `${rest} ${units.seconds}`}`
       : '';
 
-  return `${values.join(', ')}${reps}${restText}`;
+  return `${values.join(', ')}${reps}${load}${assistance}${restText}`;
 };

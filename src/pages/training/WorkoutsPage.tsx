@@ -154,6 +154,17 @@ export const WorkoutsPage = () => {
                 <span className={'truncate text-xs text-muted-foreground'}>
                   {w.exerciseNames.join(', ')}
                 </span>
+
+                {w.setNotes.length > 0 && (
+                  <span
+                    title={w.setNotes.join('\n')}
+                    className={
+                      'truncate text-xs text-muted-foreground/80 italic'
+                    }
+                  >
+                    {w.setNotes.join(' · ')}
+                  </span>
+                )}
               </div>
 
               <div

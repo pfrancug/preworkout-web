@@ -25,7 +25,9 @@ const num = z.number().nullable();
 /** What the model must return (JSON schema via structured outputs). */
 export const quickLogSchema = z.object({
   date: z.string().nullable().describe('YYYY-MM-DD, null if not in the notes'),
-  durationMin: num.describe('whole session length in minutes'),
+  durationMin: num.describe(
+    'whole session length in minutes, ONLY when the notes give it (e.g. "2:30h"); null otherwise — never guess or copy it from an example',
+  ),
   title: z.string().nullable(),
   notes: z
     .string()
@@ -70,12 +72,38 @@ export const quickLogSchema = z.object({
         durationSeconds: num.describe(
           'one timed block / skill session in seconds ("45 minutes session" -> 2700)',
         ),
-        weightKg: num.describe('added load in kg'),
+        setNotes: z
+          .array(z.string())
+          .max(30)
+          .describe(
+            'note of each set in order, "" for none: "1 - false grip, 1 - wrist only" -> ["false grip", "wrist only"]; [] if no set has its own note',
+          ),
+        weightKg: num.describe(
+          'added load in kg for EVERY set ("20kg", "+20kg", "20 kg", "BW+10" -> 10); null if none or given per set',
+        ),
+        setWeightsKg: z
+          .array(z.number().nullable())
+          .max(30)
+          .describe(
+            'added load of each set when given per set ("4@20, 3@25" -> [20, 25]); [] otherwise',
+          ),
+        assistance: z
+          .enum(['none', 'band', 'partner', 'other'])
+          .nullable()
+          .describe(
+            'assisted sets: "band" -> band, negative load "-20kg" -> other; null if none',
+          ),
+        assistanceNote: z
+          .string()
+          .nullable()
+          .describe('assistance detail, e.g. "-20kg", "red band"'),
         restSeconds: num.describe('rest after each set, in seconds'),
         notes: z
           .string()
           .nullable()
-          .describe('equipment / surface / style for this item, short'),
+          .describe(
+            'what applies to the whole exercise: style ("slow", "deep"), equipment, surface; short',
+          ),
       }),
     )
     .max(40),
@@ -104,8 +132,8 @@ export const quickLogTools = (db: DB) => ({
 export const QUICK_LOG_SEARCH_MESSAGE =
   'Step 1: call search_exercises once for EVERY exercise name in the notes (in parallel is fine), including each part of "+" pairs and "->" sequences. Fix typos and shorthand in the query (e.g. "pulups" -> "pull-ups", "c2b" -> "chest to bar pull-up", "hs" -> "handstand"). When a result does not fit, search again with another wording. Then reply with one line per name: written -> library name (or "none").';
 
-export const QUICK_LOG_JSON_MESSAGE =
-  'Step 2: now return the whole workout as JSON matching the schema. For every exercise give "written" exactly as in the notes and "name" exactly as one of the search_exercises results (canonical library name, never an alias) or null when none fits.';
+export const quickLogJsonMessage = (lang: string) =>
+  `Step 2: now return the whole workout as JSON matching the schema. For every exercise give "written" exactly as in the notes and "name" exactly as one of the search_exercises results (canonical library name, never an alias) or null when none fits. Put per-set notes in setNotes and per-set loads in setWeightsKg. Write the title in ${languageName(lang)}, not in English.`;
 
 /** System prompt of both quick-log steps. */
 export const quickLogSystemPrompt = (lang: string, today: string): string =>
@@ -114,9 +142,11 @@ export const quickLogSystemPrompt = (lang: string, today: string): string =>
     "Task: turn the trainer's free-form workout notes into a structured workout log. You are the parser: read typos, shorthand and abbreviations the way a coach would.",
     [
       'Notation:',
-      '- A first line like "9.11.2026 2:30h" is the date (D.M.YYYY -> YYYY-MM-DD) and the session length (2:30h = 150 min, 1h = 60, 90min = 90).',
+      '- A first line like "9.11.2026 2:30h" is the date (D.M.YYYY -> YYYY-MM-DD) and the session length (2:30h = 150 min, 1h = 60, 90min = 90). A first line with only a date ("6.11.2026") means durationMin null.',
       '- Every other line is ONE item. "8,8,8" = reps [8, 8, 8] (three sets); "3x8" = [8, 8, 8]; "30s,30s" = holdSeconds [30, 30]. Count the sets exactly as written.',
-      '- " - 3min" / " - 90s" after the numbers = restSeconds (180 / 90).',
+      '- Rest = restSeconds: "3min" / "3 min" = 180, "3:30min" (m:ss) = 210, "90s" = 90, "2\u2019" or "2\'" = 120. A time anywhere in the line (" - 3min", ", 3:30min,") is the rest between sets, unless it is a session length ("40 minutes session").',
+      '- Added load applies to EVERY set of that exercise: "weighted pullups, 20kg" / "+20kg" / "20 kg" / "BW+10" -> weightKg 20 (BW+10 -> 10), unless given per set: "4@20, 3@25" -> reps [4, 3], setWeightsKg [20, 25], weightKg null. Negative load or assistance ("-20kg", "band", "red band") -> assistance other / band with assistanceNote "-20kg" / "red band", weightKg null.',
+      '- Set notes: a word or phrase right after ONE set value belongs to THAT set only: "1 - false grip, 1 - false grip, 1 - wrist only" -> reps [1, 1, 1], setNotes ["false grip", "false grip", "wrist only"] (here " - " joins a set and its note, it is not rest). Words that describe the whole exercise go to the item notes: style before the name ("slow chest to bar" -> notes "slow", "deep dips" -> exercise Dip, notes "deep"), equipment, surface.',
       '- "A + B 6,6,6" = ONE item, kind superset, exercises [A, B], reps [6, 6, 6].',
       '- "A -> B -> C" = ONE item, kind sequence, exercises [A, B, C] in order; "1 rep" = reps [1]. Text before ":" (e.g. "transition freestyle") goes to notes.',
       '- "<skill> session ... 45 minutes" = ONE item with durationSeconds 2700 (no reps / holds); equipment / surface ("floor / paralettes") goes to notes. A skill session (handstand, planche, front lever...) uses the static hold exercise of that skill (e.g. Handstand Hold for free handstand practice).',
@@ -127,9 +157,11 @@ export const quickLogSystemPrompt = (lang: string, today: string): string =>
       'Example (different notes):',
       'Notes: "12.3.2026 1h / ring rows 10,10,8 - 2min / pike pu + hollow hold 8,8 - 90s / planche lean session 20 min / muscle up -> dip 2 reps"',
       'Items: {kind single, exercises [{written "ring rows", name "Ring Row"}], reps [10,10,8], restSeconds 120}; {kind superset, exercises [{written "pike pu", name "Pike Push-Up"}, {written "hollow hold", name "Hollow Body Hold"}], reps [8,8], restSeconds 90}; {kind single, exercises [{written "planche lean session", name "Planche Lean"}], reps [], durationSeconds 1200}; {kind sequence, exercises [{written "muscle up", name "Muscle-Up"}, {written "dip", name "Dip"}], reps [2]}.',
+      'Example 2 (different notes): "weighted dips, 15kg, 2:30min, 5,5,4 / slow archer pu, 3 - left, 3 - right, 90s / pull-ups 5@10, 4@15 - 2\u2019 / band muscle up 3,3 - 3min"',
+      'Items: {exercises [{written "weighted dips", name "Dip"}], reps [5,5,4], setNotes [], weightKg 15, restSeconds 150}; {exercises [{written "archer pu", name "Archer Push-Up"}], reps [3,3], setNotes ["left","right"], notes "slow", restSeconds 90}; {exercises [{written "pull-ups", name "Pull-Up"}], reps [5,4], setWeightsKg [10,15], weightKg null, restSeconds 120}; {exercises [{written "band muscle up", name "Muscle-Up"}], reps [3,3], assistance band, assistanceNote "band", restSeconds 180}.',
     ].join('\n'),
     'This is a calisthenics trainer: when a name is ambiguous prefer the bodyweight / bar exercise (calisthenics) over gym machines or dumbbells, e.g. "pullover" on a bar = Bar Pullover. Negative / eccentric versions are separate library exercises when they exist; otherwise use the base exercise and write "negative" in notes.',
-    `Today is ${today}. Write the title and notes in ${languageName(lang)} (short), exercise names in English.`,
+    `Today is ${today}. The title, the top-level notes and item / set notes that you write yourself are in ${languageName(lang)} (short); exercise names stay in English. Set and item notes copied from the notes (e.g. "false grip") keep their wording.`,
   ].join('\n\n');
 
 const MAX_REPS = 1000;
@@ -231,11 +263,35 @@ const resolveEntry = (
   return { exerciseId: null, name: null, match: null, candidates };
 };
 
+/**
+ * The session length is written on the first line ("9.11.2026 2:30h") or on a
+ * line of its own ("total 90 min", "czas 1h"); timed items ("HS session 40
+ * minutes") do not count.
+ */
+const LENGTH_RE =
+  /\b\d{1,2}(?::\d{2})?\s*h\b|\b\d+\s*(?:min|minutes?|minut)\b|\b\d+\s*['\u2019]/i;
+const TOTAL_RE = /^\s*(?:total|duration|czas|razem|łącznie)\b/i;
+
+const statesSessionLength = (text: string): boolean => {
+  const lines = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const first = (lines[0] ?? '').replace(/\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/, '');
+
+  return (
+    LENGTH_RE.test(first) ||
+    lines.some((l) => TOTAL_RE.test(l) && LENGTH_RE.test(l))
+  );
+};
+
 /** Validated model output -> workout draft + review entries. */
 export const buildQuickLog = (
   db: DB,
   output: QuickLogOutput,
   today: string,
+  /** The pasted notes (only to check numbers the model claims are in them) */
+  text: string,
 ): Omit<IQuickLogResult, 'sourceId'> => {
   const warnings: string[] = [];
   const date = validDate(output.date);
@@ -247,26 +303,45 @@ export const buildQuickLog = (
 
   output.items.forEach((item, itemIndex) => {
     const rest = clampNum(item.restSeconds, MAX_SECONDS, true);
-    const weight = clampNum(item.weightKg, 1000, false);
+    // Negative load = assistance (e.g. "-20kg" on a machine / counterweight)
+    const negative =
+      item.weightKg !== null &&
+      Number.isFinite(item.weightKg) &&
+      item.weightKg < 0;
+    const weight = negative ? null : clampNum(item.weightKg, 1000, false);
+    const assistance = negative ? 'other' : (item.assistance ?? 'none');
+    const assistanceNote = (
+      item.assistanceNote ?? (negative ? `${item.weightKg}kg` : '')
+    )
+      .trim()
+      .slice(0, 200);
+    const setWeights = item.setWeightsKg.map((w) => clampNum(w, 1000, false));
+    const setNotes = item.setNotes.map((n) => n.trim().slice(0, 500));
     const reps = item.reps.map((r) => clampNum(r, MAX_REPS, true));
     const holds = item.holdSeconds.map((h) => clampNum(h, MAX_SECONDS, false));
     const duration = clampNum(item.durationSeconds, MAX_SECONDS, true);
     if ([...reps, ...holds].some((v) => v === null)) {
       warnings.push(`Item ${itemIndex + 1}: dropped invalid numbers.`);
     }
-    const set = (patch: Partial<IWorkoutSet>): IWorkoutSet => ({
+    const set = (patch: Partial<IWorkoutSet>, i: number): IWorkoutSet => ({
       ...emptySet(),
-      weightKg: weight,
+      weightKg: setWeights[i] ?? weight,
       restSeconds: rest,
+      assistance,
+      assistanceNote: assistance === 'none' ? '' : assistanceNote,
+      notes: setNotes[i] ?? '',
       ...patch,
     });
     const count = Math.max(reps.length, holds.length);
+    if (setNotes.length > Math.max(count, 1)) {
+      warnings.push(`Item ${itemIndex + 1}: more set notes than sets.`);
+    }
     const finalSets: IWorkoutSet[] =
       count > 0
         ? Array.from({ length: count }, (_, i) =>
-            set({ reps: reps[i] ?? null, holdSeconds: holds[i] ?? null }),
+            set({ reps: reps[i] ?? null, holdSeconds: holds[i] ?? null }, i),
           )
-        : [set({ durationSeconds: duration })];
+        : [set({ durationSeconds: duration }, 0)];
     const notes = (item.notes ?? '').trim().slice(0, 1000);
     const resolved = item.exercises.map((e) => ({
       written: e.written.trim().slice(0, 200),
@@ -308,7 +383,13 @@ export const buildQuickLog = (
     }
   });
 
-  const duration = clampNum(output.durationMin, 1440, true);
+  let duration = clampNum(output.durationMin, 1440, true);
+  if (duration !== null && !statesSessionLength(text)) {
+    warnings.push(
+      'The notes give no session length — duration left empty (the model guessed one).',
+    );
+    duration = null;
+  }
 
   return {
     workout: {

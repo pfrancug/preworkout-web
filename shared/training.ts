@@ -215,6 +215,8 @@ export interface IWorkoutSummary {
   setCount: number;
   /** Exercise names in order (for list display). */
   exerciseNames: string[];
+  /** Non-empty set notes, distinct, in order ("Exercise set N: note"). */
+  setNotes: string[];
 }
 
 // AI plan adjustment (proposal -> owner accepts / rejects)

@@ -12,10 +12,10 @@ Zrobione i sprawdzone na API / tymczasowej kopii bazy, ale nie przeklikane w UI:
 - [ ] Nazwy ćwiczeń jako chipy z podpowiedzią w raportach i w czacie (także aliasy w podpowiedzi).
 - [ ] Czy czat faktycznie woła `search_exercises` przed zaproponowaniem ćwiczeń.
 - [ ] Edycja aliasów na stronie ćwiczeń (dodaj / usuń, komunikaty kolizji EN + PL).
+- [ ] Notatki do serii na liście treningów / w dniu kalendarza i w podsumowaniach serii (przegląd szybkiego zapisu, tabela „Źródło”).
 - [ ] Sekcja „Źródło / Source” w edytorze treningu: oryginalny tekst, tabela dopasowań i wyróżnienia zmian (przed i po zapisie).
 - [ ] Szybki zapis (`/workouts/quick`): przegląd, wybór ćwiczenia, „Pomiń”, „Dodaj jako alias”, przejście do edytora z wersją roboczą i zapis; superseria / kombinacja w edytorze.
 
 ## Pomysły
 
 - [ ] Korekta planu: dopracować prompt — w ostatnim teście `qwen3.5:9b` zmniejszył zakres Dip przy RPE 8 na górze zakresu (powinna być progresja).
-- [ ] Szybki zapis: tytuł treningu bywa po angielsku przy języku PL.

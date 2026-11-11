@@ -66,6 +66,7 @@ const compactWorkouts = (db: DB, personId: string, range: IDateRange) =>
       planDay: w.planDayName,
       exercises: w.exerciseNames,
       sets: w.setCount,
+      setNotes: w.setNotes,
       rpe: w.rpe,
       durationMin: w.durationMin,
     }));

@@ -46,7 +46,7 @@ Ustawienia zadań są w jednym rejestrze `server/ai/tasks.ts` (pokazywanym też 
 | `plan_adjustment`   | JSON (zod)        | nie / 1                      | 0,2   | plan z krótkimi refami, progres, realizacja, kandydaci z biblioteki                  | `plan_proposals` → akceptacja                 |
 | `quick_log`         | JSON (zod)        | tak (`search_exercises`) / 4 | 0,1   | dzisiejsza data; model sam wyszukuje każde ćwiczenie                                 | `workout_sources` + wersja robocza → przegląd |
 
-**Narzędzia czatu** (read-only): `get_profile`, `get_weight_trend`, `get_nutrition_summary`, `get_training_summary`, `get_exercise_progress`, `get_notes`, `get_cycle_report`, `get_coach_notes`, `search_exercises` (FTS5 + trigramy + aliasy), `calculate_daily_calories`.
+**Narzędzia czatu** (read-only): `get_profile`, `get_weight_trend`, `get_nutrition_summary`, `get_training_summary`, `get_exercise_progress`, `get_notes`, `get_cycle_report`, `get_workout_log` (serie z notatkami), `get_coach_notes`, `search_exercises` (FTS5 + trigramy + aliasy), `calculate_daily_calories`.
 
 **Nazwy ćwiczeń** zawsze po angielsku, jak w bazie; raporty i czat oznaczają je `[[Nazwa]]`, a UI rozwiązuje je (nazwa / alias / FTS5) na chip z opisem. Szczegóły kodu: [`FEATURES.md`](./FEATURES.md).
 

@@ -19,8 +19,8 @@ import { AI_PROVIDERS } from '../../shared/ai.ts';
 import { AiUnavailableError, resolveModel } from '../ai/provider.ts';
 import {
   buildQuickLog,
-  QUICK_LOG_JSON_MESSAGE,
   QUICK_LOG_SEARCH_MESSAGE,
+  quickLogJsonMessage,
   quickLogSchema,
   quickLogSystemPrompt,
   quickLogTools,
@@ -103,7 +103,7 @@ export const registerQuickLogRoutes = (person: PersonApp, db: DB) => {
             messages: [
               notes,
               ...history,
-              { role: 'user', content: QUICK_LOG_JSON_MESSAGE },
+              { role: 'user', content: quickLogJsonMessage(body.lang) },
             ],
             output: Output.object({ schema: quickLogSchema }),
             temperature: config.temperature[body.provider],
@@ -127,7 +127,7 @@ export const registerQuickLogRoutes = (person: PersonApp, db: DB) => {
           );
         }
 
-        const built = buildQuickLog(db, output.data, today);
+        const built = buildQuickLog(db, output.data, today, body.text);
         // Immutable record, kept even if the workout is never saved
         const sourceId = createWorkoutSource(db, c.get('personId'), {
           sourceText: body.text,

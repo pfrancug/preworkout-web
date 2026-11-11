@@ -21,6 +21,7 @@ import { getSettings } from '../repository.ts';
 import { calculateCaloriesTool } from '../tools.ts';
 import { COACH_TOPICS, coachNote } from './coach.ts';
 import { searchExercises } from './knowledge.ts';
+import { workoutLog } from './workoutText.ts';
 
 const rangeInput = z.object({
   from: z.string().optional().describe('Start date YYYY-MM-DD'),
@@ -142,6 +143,24 @@ export const createPersonTools = (db: DB, personId: string) => ({
         exercises: q
           ? all.filter((e) => e.name.toLowerCase().includes(q))
           : all,
+      };
+    },
+  }),
+  get_workout_log: tool({
+    description:
+      'Logged workouts in a date range with every set (reps / hold / time, added kg, assistance, RPE, per-set notes) and exercise notes, newest first. Optional exercise name filter (substring).',
+    inputSchema: rangeInput.extend({
+      exercise: z
+        .string()
+        .optional()
+        .describe('Filter by exercise name (substring)'),
+    }),
+    execute: async ({ exercise, ...input }) => {
+      const range = resolveRange(input);
+
+      return {
+        range,
+        workouts: workoutLog(db, personId, range.from, range.to, exercise, 10),
       };
     },
   }),

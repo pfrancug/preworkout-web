@@ -49,6 +49,15 @@ export const DayWorkouts = ({ date }: DayWorkoutsProps) => {
             <span className={'truncate text-xs text-muted-foreground'}>
               {w.exerciseNames.join(', ')}
             </span>
+
+            {w.setNotes.length > 0 && (
+              <span
+                className={'truncate text-xs text-muted-foreground/80 italic'}
+                title={w.setNotes.join('\n')}
+              >
+                {w.setNotes.join(' · ')}
+              </span>
+            )}
           </div>
 
           <span className={'shrink-0 text-xs text-muted-foreground'}>
