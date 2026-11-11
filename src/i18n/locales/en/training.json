@@ -94,11 +94,12 @@
       "noResults": "No exercises found.",
       "allCategories": "All categories",
       "allDifficulties": "All levels",
-      "count": "{{count}} exercises"
+      "count": "{{count}} exercises",
+      "allModalities": "All types"
     },
     "exercises": {
       "title": "Exercises",
-      "description": "Calisthenics exercise library with progressions. Add your own exercises or adjust the seeded ones.",
+      "description": "Exercise library: calisthenics with progressions plus gym, mobility and cardio exercises from free-exercise-db. Search is ranked by the server (names first). Add your own exercises or adjust the seeded ones.",
       "add": "Add exercise",
       "edit": "Edit exercise",
       "newTitle": "New exercise",

@@ -174,3 +174,16 @@ export const deleteWorkout = async (
   await invalidateResource(workoutsKey(personId));
   await invalidateAnalytics(personId);
 };
+
+/** Ranked ids from the SQLite FTS5 search (name, aliases, muscles, description). */
+export const searchExerciseIds = async (
+  query: string,
+  limit = 2000,
+): Promise<string[]> => {
+  const rows = await request<{ id: string; name: string }[]>(
+    'GET',
+    `/exercises/search?q=${encodeURIComponent(query)}&limit=${limit}`,
+  );
+
+  return rows.map((r) => r.id);
+};

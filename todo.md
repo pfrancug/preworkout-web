@@ -297,7 +297,8 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 - [x] Import [Martjn/calisthenics_exercises](https://huggingface.co/datasets/Martjn/calisthenics_exercises) (Apache-2.0) i [RafaelJaime/calisthenics_exercises](https://huggingface.co/datasets/RafaelJaime/calisthenics_exercises) (CC0) do tabeli `exercises` (źródło + licencja) — `003_seed_exercises.sql`, 254 ćwiczenia, generator w `db/seeds/`.
 - [x] Wyszukiwanie FTS5 po bibliotece ćwiczeń + narzędzie AI `search_exercises` — `006_exercises_fts.sql` (triggery), `server/ai/knowledge.ts` (bm25, prefiks, dokładna nazwa najpierw, fallback OR / LIKE), `GET /api/exercises/search`.
-- [ ] Seed siłowni (`modality = 'gym'`) z [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain) — patrz `docs/LOCAL-AI.md`.
+- [x] Seed siłowni (`modality = 'gym'`) z [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain) — patrz `docs/LOCAL-AI.md`. _(`009_seed_gym_exercises.sql`: 858 ćwiczeń (siłownia / mobilność / cardio), generator `db/seeds/build_gym_exercises.py`, duplikaty i istniejące nazwy pomijane.)_
+- [x] Strona ćwiczeń korzysta z wyszukiwania FTS5 (`GET /api/exercises/search`, ranking z serwera, debounce, filtr po rodzaju; filtr po stronie klienta jako fallback).
 - [ ] `docs/coach/*.md` — metodyka trenera (progresje, deload, kryteria przejścia), wczytywana do promptów wg zadania.
 
 ### 13.8 Strojenie

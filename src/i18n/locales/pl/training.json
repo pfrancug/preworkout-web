@@ -94,11 +94,12 @@
       "noResults": "Nie znaleziono ćwiczeń.",
       "allCategories": "Wszystkie kategorie",
       "allDifficulties": "Wszystkie poziomy",
-      "count": "Ćwiczenia: {{count}}"
+      "count": "Ćwiczenia: {{count}}",
+      "allModalities": "Wszystkie rodzaje"
     },
     "exercises": {
       "title": "Ćwiczenia",
-      "description": "Biblioteka ćwiczeń kalistenicznych z progresjami. Dodawaj własne ćwiczenia lub poprawiaj zaimportowane.",
+      "description": "Biblioteka ćwiczeń: kalistenika z progresjami oraz ćwiczenia siłowe, mobilność i cardio z free-exercise-db. Wyszukiwanie układa wyniki na serwerze (najpierw nazwy). Dodaj własne ćwiczenia albo popraw zaimportowane.",
       "add": "Dodaj ćwiczenie",
       "edit": "Edytuj ćwiczenie",
       "newTitle": "Nowe ćwiczenie",

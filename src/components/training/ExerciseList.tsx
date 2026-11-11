@@ -13,8 +13,10 @@ import {
 import {
   EXERCISE_CATEGORIES,
   EXERCISE_DIFFICULTIES,
+  EXERCISE_MODALITIES,
   NONE_VALUE,
 } from '@constants/training';
+import { useExerciseSearch } from '@hooks/useExerciseSearch';
 import { matchesExercise } from '@lib/training';
 import { cn } from '@lib/utils';
 import { Search } from 'lucide-react';
@@ -38,18 +40,34 @@ export const ExerciseList = ({
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState(NONE_VALUE);
   const [difficulty, setDifficulty] = useState(NONE_VALUE);
+  const [modality, setModality] = useState(NONE_VALUE);
+  /** Ranked FTS5 ids; null = empty query or not ready (client filter). */
+  const rankedIds = useExerciseSearch(query);
 
-  const filtered = useMemo(
-    () =>
-      exercises.filter(
-        (e: IExercise) =>
-          (showArchived || !e.archived) &&
-          (category === NONE_VALUE || e.category === category) &&
-          (difficulty === NONE_VALUE || e.difficulty === difficulty) &&
-          matchesExercise(e, query),
-      ),
-    [exercises, showArchived, category, difficulty, query],
-  );
+  const filtered = useMemo(() => {
+    const keep = (e: IExercise) =>
+      (showArchived || !e.archived) &&
+      (modality === NONE_VALUE || e.modality === modality) &&
+      (category === NONE_VALUE || e.category === category) &&
+      (difficulty === NONE_VALUE || e.difficulty === difficulty);
+    if (rankedIds) {
+      const local = new Map(exercises.map((e) => [e.id, e]));
+
+      return rankedIds
+        .map((id) => local.get(id))
+        .filter((e): e is IExercise => e !== undefined && keep(e));
+    }
+
+    return exercises.filter((e) => keep(e) && matchesExercise(e, query));
+  }, [
+    exercises,
+    showArchived,
+    modality,
+    category,
+    difficulty,
+    query,
+    rankedIds,
+  ]);
 
   return (
     <div className={cn('flex min-h-0 flex-col gap-3', className)}>
@@ -69,7 +87,25 @@ export const ExerciseList = ({
         />
       </div>
 
-      <div className={'grid grid-cols-2 gap-2'}>
+      <div className={'grid grid-cols-3 gap-2'}>
+        <Select onValueChange={setModality} value={modality}>
+          <SelectTrigger aria-label={t('training.fields.modality')}>
+            <SelectValue />
+          </SelectTrigger>
+
+          <SelectContent>
+            <SelectItem value={NONE_VALUE}>
+              {t('training.picker.allModalities')}
+            </SelectItem>
+
+            {EXERCISE_MODALITIES.map((m) => (
+              <SelectItem key={m} value={m}>
+                {t(`training.modality.${m}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
         <Select onValueChange={setCategory} value={category}>
           <SelectTrigger aria-label={t('training.fields.category')}>
             <SelectValue />

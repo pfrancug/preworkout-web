@@ -29,7 +29,7 @@ Routing: `src/AppRoutes.tsx`. Nav: `src/components/AppSidebar.tsx`. Page titles:
 | `/plans`                         | `PlansPage`               | Training plans; activate / deactivate (one active per person), delete                                                                                                                                                                        |
 | `/plans/:planId/adjust`          | `PlanAdjustPage`          | AI plan adjustment: generate a proposal, review the diff (before → after, reason), accept selected changes / reject                                                                                                                          |
 | `/plans/new`, `/plans/:id`       | `PlanEditorPage`          | Plan (goal, dates, weeks), days, exercises with targets; "Log this day"                                                                                                                                                                      |
-| `/exercises`                     | `ExercisesPage`           | Exercise library: search, filters, progression chain, custom exercises                                                                                                                                                                       |
+| `/exercises`                     | `ExercisesPage`           | Exercise library: server-ranked FTS5 search, filters (type, category, level), progression chain, custom exercises                                                                                                                            |
 
 Unknown paths redirect to `/`.
 
@@ -47,7 +47,7 @@ Unknown paths redirect to `/`.
 
 ## Data model (SQLite)
 
-Schema: `db/migrations/*.sql` (applied on server start, tracked in `schema_migrations`): `001_init` core, `002_training` training tables, `003_seed_exercises` exercise library seed, `004_chat_provider` provider/model per chat message, `005_nutrition_goals` daily kcal/macro goal, `006_exercises_fts` FTS5 index of the exercise library, `007_ai_reports` saved AI reports, `008_plan_proposals` AI plan change proposals. SQL lives in `server/repository.ts` and `server/training/*.ts`; shared types in `shared/types.ts` and `shared/training.ts` (zod).
+Schema: `db/migrations/*.sql` (applied on server start, tracked in `schema_migrations`): `001_init` core, `002_training` training tables, `003_seed_exercises` exercise library seed, `004_chat_provider` provider/model per chat message, `005_nutrition_goals` daily kcal/macro goal, `006_exercises_fts` FTS5 index of the exercise library, `007_ai_reports` saved AI reports, `008_plan_proposals` AI plan change proposals, `009_seed_gym_exercises` gym / mobility / cardio exercises from free-exercise-db. SQL lives in `server/repository.ts` and `server/training/*.ts`; shared types in `shared/types.ts` and `shared/training.ts` (zod).
 
 | Table                               | Contents                                                                                                                                                                                                                                                            |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -105,7 +105,7 @@ Client: `src/lib/api/*` (fetch + a small subscribe/invalidate store; mutations r
 
 ## Training (calisthenics first)
 
-- Exercise library seeded from [Martjn/calisthenics_exercises](https://huggingface.co/datasets/Martjn/calisthenics_exercises) (Apache-2.0) and [RafaelJaime/calisthenics_exercises](https://huggingface.co/datasets/RafaelJaime/calisthenics_exercises) (CC0): 254 exercises after merging duplicates, with progression chains. Generator + attribution: `db/seeds/` (`build_exercises.py`, `README.md`). Exercise data stays in English; the UI is translated.
+- Exercise library seeded from [Martjn/calisthenics_exercises](https://huggingface.co/datasets/Martjn/calisthenics_exercises) (Apache-2.0) and [RafaelJaime/calisthenics_exercises](https://huggingface.co/datasets/RafaelJaime/calisthenics_exercises) (CC0): 254 exercises after merging duplicates, with progression chains. Plus 858 gym (`modality` gym), stretching (mobility) and cardio exercises from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense / public domain; 18 duplicates of the calisthenics seed skipped; rows are skipped when the id or name already exists). The library page ranks results with `GET /api/exercises/search` (debounced, client filter as fallback). Generator + attribution: `db/seeds/` (`build_exercises.py`, `build_gym_exercises.py`, `README.md`). Exercise data stays in English; the UI is translated.
 - Logging a session from a plan day prefills exercises, variants and sets from the targets and shows the target next to each exercise.
 - The calendar day view lists workouts of that day and links to logging one.
 - Gym later: add exercises with `modality = 'gym'` and `measurement = 'reps_weight'` (sets already store `weight_kg`); no schema change needed.

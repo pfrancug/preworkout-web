@@ -46,6 +46,9 @@ const parseBody = async <T>(
   return { data: result.data };
 };
 
+/** Library page asks for the whole ranked list (the library has ~1100 rows). */
+const MAX_SEARCH_LIMIT = 2000;
+
 export const createExerciseRoutes = (db: DB) => {
   const app = new HonoApp();
 
@@ -53,7 +56,10 @@ export const createExerciseRoutes = (db: DB) => {
 
   /** Full-text search (FTS5): `?q=&limit=` -> ranked `{ id, name }[]`. */
   app.get('/exercises/search', (c) => {
-    const limit = Math.min(50, Math.max(1, Number(c.req.query('limit')) || 20));
+    const limit = Math.min(
+      MAX_SEARCH_LIMIT,
+      Math.max(1, Number(c.req.query('limit')) || 20),
+    );
     const rows = searchExerciseRows(
       db,
       c.req.query('q') ?? '',
