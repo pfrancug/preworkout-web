@@ -56,6 +56,8 @@ export interface IAiStreamStatus {
 export interface IAiStatus {
   xai: IAiProviderStatus;
   local: ILocalAiStatus;
+  /** True when this instance always uses xAI (Vercel / libsql, or AI_PROVIDER=xai). */
+  cloud?: boolean;
 }
 
 /** First SSE event of a chat stream. */

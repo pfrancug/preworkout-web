@@ -1,16 +1,17 @@
-# Deploy na Vercel (bez AI)
+# Deploy na Vercel (Turso + xAI)
 
-Gałąź `deploy/vercel-noai`. Lokalna wersja z AI (`feat/single-user-sqlite`) bez zmian w działaniu.
+Gałąź `deploy/vercel-noai`. Lokalnie aplikacja działa jak dotychczas: better-sqlite3 i AI przez Ollama (`qwen3.5:9b`). W chmurze baza to Turso (libsql), a AI to xAI (Grok) — nigdy Ollama.
 
 ## Jak to działa
 
-- Frontend: statyczny build Vite (`VITE_AI_ENABLED=false` - chowa czat, raporty, quick log, adjust planu, reprocess, ustawienia AI, stronę System).
+- Frontend: statyczny build Vite. `VITE_AI_ENABLED=true` pokazuje czat, raporty, quick log, adjust planu, reprocess, ustawienia AI i stronę System. W skrypcie buildu domyślnie jest `false`, jeśli zmienna nie jest ustawiona przy buildzie.
 - API: ta sama aplikacja Hono (`server/app.ts`) jako jedna funkcja Vercel (`server/vercel.ts`), Node 24.
-- Build: `npm run build:vercel` (`scripts/build-vercel.mjs`) tworzy `.vercel/output` (Build Output API v3): `static/` + `functions/api.func` (esbuild bundle + `db/migrations` + natywny `libsql`) + `config.json` (pliki, `/api/*` -> funkcja, reszta -> `index.html`).
+- Build: `npm run build:vercel` (`scripts/build-vercel.mjs`) tworzy `.vercel/output` (Build Output API v3): `static/` + `functions/api.func` (esbuild bundle + `db/migrations` + `docs/coach` + natywny `libsql`) + `config.json` (pliki, `/api/*` -> funkcja, reszta -> `index.html`).
 - Baza: Turso (libSQL) przez pakiet `libsql` (API jak better-sqlite3, synchronicznie) jako embedded replica w `/tmp`; odczyty lokalnie, zapisy na primary, `sync()` przed każdym requestem i po zapisie. Migracje stosują się same przy starcie funkcji.
 - Lokalnie nadal better-sqlite3 i `data/preworkout.sqlite`, nawet gdy `.env` ma `DATABASE_URL`. libsql tylko przy `DB_DRIVER=libsql` albo na Vercel (`VERCEL=1`, chyba że `DB_DRIVER=sqlite`).
 - Ochrona: `APP_PASSWORD` -> ekran logowania, podpisane ciasteczko httpOnly (180 dni). Bez `APP_PASSWORD` brak ochrony. Dodatkowo można włączyć Vercel Deployment Protection.
-- AI na serwerze: `AI_ENABLED=false` (domyślnie w funkcji) -> wszystkie `/api/**/ai/**` i `/api/system` zwracają 404, zero wywołań Ollama/xAI.
+- AI na serwerze: `AI_ENABLED=true` włącza `/api/**/ai/**` i `/api/system`. W chmurze (Vercel albo `DB_DRIVER=libsql`) provider jest zawsze xAI (`@ai-sdk/xai`) — Ollama nie jest wywoływana. Domyślny model: `grok-4.3` (szybki Grok z tool calling i structured output), do nadpisania przez `XAI_MODEL`. Lokalnie zostaje Ollama, chyba że ustawisz `AI_PROVIDER=xai` (albo `XAI_PROVIDER=xai`) przy obecnym `XAI_API_KEY`.
+- Notatki metody trenera (`docs/coach/*.md`) są kopiowane do funkcji Vercel (`includeFiles` + kopia w buildzie), bo AI czyta je w runtime.
 
 ## Ustawienia projektu Vercel
 
@@ -24,12 +25,19 @@ Gałąź `deploy/vercel-noai`. Lokalna wersja z AI (`feat/single-user-sqlite`) b
 | Node.js           | 24.x (funkcja: `nodejs24.x` w `.vc-config.json`) |
 | Production Branch | `deploy/vercel-noai`                             |
 
-Zmienne środowiskowe (Production):
+Zmienne środowiskowe (Production i Preview):
 
-- `DATABASE_URL` - `libsql://...` (Turso)
-- `DATABASE_TOKEN` - token Turso
-- `APP_PASSWORD` - hasło do aplikacji
-- opcjonalnie: `SESSION_SECRET` (inaczej wyprowadzany z hasła), `AI_ENABLED=false`, `VITE_AI_ENABLED=false` (oba to i tak domyślne w buildzie/funkcji)
+- `DATABASE_URL` — `libsql://...` (Turso)
+- `DATABASE_TOKEN` — token Turso
+- `APP_PASSWORD` — hasło do aplikacji
+- `XAI_API_KEY` — klucz API xAI (typ sensitive)
+- `AI_ENABLED=true` — włącza endpointy AI w funkcji (bez tego domyślnie `false`)
+- `VITE_AI_ENABLED=true` — musi być ustawione na etapie **buildu**, żeby frontend pokazał funkcje AI
+- opcjonalnie: `XAI_MODEL` (domyślnie `grok-4.3`)
+- opcjonalnie: `SESSION_SECRET` (inaczej wyprowadzany z hasła)
+- opcjonalnie: `AI_PROVIDER=xai` (w chmurze i tak wymuszone)
+
+Bez `AI_ENABLED=true` i `VITE_AI_ENABLED=true` AI zostaje wyłączone (domyślne zachowanie funkcji i buildu).
 
 ## Baza w chmurze
 

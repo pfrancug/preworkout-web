@@ -2,7 +2,7 @@
  * Coach method notes (docs/coach/*.md) as AI context. Read on every request,
  * so edits apply without a restart. Topics per task: `coach` in tasks.ts.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 export const COACH_TOPICS = [
   'progressions',
@@ -12,7 +12,13 @@ export const COACH_TOPICS = [
 
 export type CoachTopic = (typeof COACH_TOPICS)[number];
 
-const COACH_DIR = new URL('../../docs/coach/', import.meta.url);
+/** Source tree (`server/ai`) or the Vercel function bundle (`docs/coach` next to the entry). */
+const COACH_DIR =
+  [
+    new URL('../../docs/coach/', import.meta.url),
+    new URL('./docs/coach/', import.meta.url),
+  ].find((url) => existsSync(url)) ??
+  new URL('../../docs/coach/', import.meta.url);
 
 /** One note without its "Sources" list (keeps the prompt short); '' if missing. */
 export const coachNote = (topic: CoachTopic): string => {

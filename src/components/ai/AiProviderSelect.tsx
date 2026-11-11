@@ -68,7 +68,11 @@ export const AiProviderSelect = ({
         <SelectValue />
       </SelectTrigger>
 
-      <SelectContent>{(['xai', 'local'] as const).map(option)}</SelectContent>
+      <SelectContent>
+        {(status?.cloud ? (['xai'] as const) : (['xai', 'local'] as const)).map(
+          option,
+        )}
+      </SelectContent>
     </Select>
   );
 };

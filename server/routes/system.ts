@@ -10,7 +10,12 @@ import { Hono } from 'hono';
 
 import { AI_TASKS } from '../../shared/ai.ts';
 import { idleTimeoutMs, loadTimeoutMs, withTag } from '../ai/ollama.ts';
-import { localStatus, ollamaConfig, xaiStatus } from '../ai/provider.ts';
+import {
+  effectiveProvider,
+  localStatus,
+  ollamaConfig,
+  xaiStatus,
+} from '../ai/provider.ts';
 import { AI_TASK_CONFIG } from '../ai/tasks.ts';
 import { getPreferences } from '../repository.ts';
 
@@ -39,9 +44,10 @@ export const createSystemRoutes = (db: DB) => {
     const xai = xaiStatus();
     const local = await localStatus();
     const prefs = getPreferences(db) as { aiProvider?: AiProvider } | null;
-    const provider: AiProvider =
+    const provider: AiProvider = effectiveProvider(
       prefs?.aiProvider ??
-      (!local.available && xai.available ? 'xai' : 'local');
+        (!local.available && xai.available ? 'xai' : 'local'),
+    );
     const activeModel =
       provider === 'xai'
         ? xai.available

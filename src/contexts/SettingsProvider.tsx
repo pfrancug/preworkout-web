@@ -31,17 +31,27 @@ const fetchUserSettings = async (userId: string): Promise<IUserSettings> => {
 };
 
 /**
- * No explicit choice yet: local when Ollama runs with the model pulled,
- * otherwise xAI when its key is configured, otherwise local.
+ * No explicit choice yet: xAI on a cloud deploy, else local when Ollama
+ * runs with the model pulled, otherwise xAI when its key is configured.
  */
+const preferredAiProvider = (status: {
+  cloud?: boolean;
+  local: { available: boolean };
+  xai: { available: boolean };
+}): AiProvider => {
+  if (status.cloud || (!status.local.available && status.xai.available)) {
+    return 'xai';
+  }
+
+  return 'local';
+};
+
 const defaultAiProvider = async (): Promise<AiProvider> => {
   if (!AI_ENABLED) {
     return 'local';
   }
   try {
-    const status = await loadAiStatus();
-
-    return !status.local.available && status.xai.available ? 'xai' : 'local';
+    return preferredAiProvider(await loadAiStatus());
   } catch {
     return 'local';
   }
@@ -50,10 +60,22 @@ const defaultAiProvider = async (): Promise<AiProvider> => {
 const fetchPreferences = async (): Promise<{
   preferences: IUserPreferences;
   isNew: boolean;
+  persistProvider?: boolean;
 }> => {
   const storedPreferences = await loadPreferences();
-  const aiProvider =
-    storedPreferences?.aiProvider ?? (await defaultAiProvider());
+  let aiProvider = storedPreferences?.aiProvider ?? (await defaultAiProvider());
+  let persistProvider = false;
+  if (AI_ENABLED && aiProvider === 'local') {
+    try {
+      const preferred = preferredAiProvider(await loadAiStatus());
+      if (preferred === 'xai') {
+        aiProvider = 'xai';
+        persistProvider = !!storedPreferences;
+      }
+    } catch {
+      // keep the detected / stored value
+    }
+  }
 
   return storedPreferences
     ? {
@@ -63,6 +85,7 @@ const fetchPreferences = async (): Promise<{
           aiProvider,
         },
         isNew: false,
+        persistProvider,
       }
     : { preferences: { ...defaultPreferences, aiProvider }, isNew: true };
 };
@@ -83,13 +106,13 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   // Load the active person's settings (+ global preferences) once on mount
   useEffect(() => {
     Promise.all([fetchUserSettings(activePersonId), fetchPreferences()])
-      .then(([loadedSettings, { preferences, isNew }]) => {
+      .then(([loadedSettings, { preferences, isNew, persistProvider }]) => {
         // For new users, save the detected browser language to preferences
         const loadedPreferences = isNew
           ? { ...preferences, language: i18n.language }
           : preferences;
 
-        if (isNew) {
+        if (isNew || persistProvider) {
           savePreferences(loadedPreferences).catch(() => {});
         }
 

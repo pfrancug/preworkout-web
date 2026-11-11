@@ -15,7 +15,7 @@ import { createXai } from '@ai-sdk/xai';
 import { AiUnavailableError } from './errors.ts';
 import { loadedModels, ollamaVersion, withTag } from './ollama.ts';
 
-const DEFAULT_XAI_MODEL = 'grok-4-1-fast-reasoning';
+const DEFAULT_XAI_MODEL = 'grok-4.3';
 
 /**
  * Thinking of local reasoning models (qwen3.5): `OLLAMA_REASONING_EFFORT`
@@ -57,6 +57,45 @@ export const ollamaConfig = () => ({
   model: env('OLLAMA_MODEL') ?? DEFAULT_OLLAMA_MODEL,
 });
 
+/** Requested provider from AI_PROVIDER or XAI_PROVIDER (e.g. `xai`). */
+const envProvider = () =>
+  (env('AI_PROVIDER') ?? env('XAI_PROVIDER') ?? '').toLowerCase();
+
+/**
+ * Cloud / Vercel (libsql) always uses xAI — never Ollama.
+ * Also when `XAI_API_KEY` is set and `AI_PROVIDER=xai` (or `XAI_PROVIDER=xai`).
+ */
+export const cloudAi = (): boolean => {
+  if (process.env.VERCEL === '1' || env('DB_DRIVER') === 'libsql') {
+    return true;
+  }
+
+  return envProvider() === 'xai' && !!env('XAI_API_KEY');
+};
+
+/** Provider actually used: xAI in the cloud, otherwise the request (default local). */
+export const effectiveProvider = (requested?: AiProvider | null): AiProvider =>
+  cloudAi() ? 'xai' : (requested ?? 'local');
+
+/** Stub Ollama status for cloud deploys (no network call). */
+export const cloudLocalStatus = (): ILocalAiStatus => {
+  const { baseUrl, model } = ollamaConfig();
+
+  return {
+    baseUrl,
+    model,
+    available: false,
+    reachable: false,
+    activeModel: null,
+    installed: [],
+    version: null,
+    loaded: [],
+    code: 'ollama_unreachable',
+    error:
+      'Local Ollama is not used on this deployment; xAI is the AI provider.',
+  };
+};
+
 const xaiModelId = () => env('XAI_MODEL') ?? DEFAULT_XAI_MODEL;
 
 export const xaiStatus = (): IAiProviderStatus =>
@@ -71,6 +110,9 @@ export const xaiStatus = (): IAiProviderStatus =>
 
 /** Asks Ollama which models are pulled (`GET /api/tags`). */
 export const localStatus = async (): Promise<ILocalAiStatus> => {
+  if (cloudAi()) {
+    return cloudLocalStatus();
+  }
   const { baseUrl, model } = ollamaConfig();
   const base = {
     baseUrl,
@@ -138,6 +180,7 @@ export interface ResolvedModel {
 export const resolveModel = async (
   provider: AiProvider,
 ): Promise<ResolvedModel> => {
+  provider = effectiveProvider(provider);
   if (provider === 'xai') {
     const status = xaiStatus();
     const apiKey = env('XAI_API_KEY');

@@ -20,6 +20,7 @@ import { buildSystemPrompt } from '../ai/context.ts';
 import { ensureModelLoaded } from '../ai/ollama.ts';
 import {
   AiUnavailableError,
+  cloudAi,
   localStatus,
   resolveModel,
   xaiStatus,
@@ -51,13 +52,23 @@ export const createAiRoutes = () => {
   const app = new HonoApp();
 
   app.get('/ai/status', async (c) => {
-    const status: IAiStatus = { xai: xaiStatus(), local: await localStatus() };
+    const status: IAiStatus = {
+      xai: xaiStatus(),
+      local: await localStatus(),
+      cloud: cloudAi(),
+    };
 
     return c.json(status);
   });
 
   /** Loads the local model now (time-boxed), e.g. from the System page. */
   app.post('/ai/warmup', async (c) => {
+    if (cloudAi()) {
+      return c.json(
+        { error: 'Local model warmup is not available on this deployment' },
+        404,
+      );
+    }
     try {
       const resolved = await resolveModel('local');
       const started = Date.now();

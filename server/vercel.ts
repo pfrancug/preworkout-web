@@ -2,7 +2,8 @@
  * Vercel function entry (bundled by `scripts/build-vercel.mjs` into
  * `.vercel/output/functions/api.func`). Same Hono app as the local server,
  * backed by Turso (`DATABASE_URL` + `DATABASE_TOKEN`) through an
- * embedded replica in /tmp. AI is off unless `AI_ENABLED=true`.
+ * embedded replica in /tmp. AI is off unless `AI_ENABLED=true`; when on,
+ * the provider is xAI (never Ollama).
  */
 import type { IOpenedDatabase } from './db.ts';
 

@@ -1,11 +1,11 @@
 /**
- * Vercel build (no AI): `npm run build:vercel`, run by Vercel as the build command.
+ * Vercel build: `npm run build:vercel`, run by Vercel as the build command.
  * Writes a Build Output API v3 tree to `.vercel/output/`:
  *   static/              Vite SPA (built with VITE_AI_ENABLED=false unless set)
  *   functions/api.func/  the Hono API (server/vercel.ts bundled by esbuild)
- *                        + db/migrations + the native `libsql` package
+ *                        + db/migrations + docs/coach + the native `libsql` package
  *   config.json          routes: files, /api/* -> function, rest -> index.html
- * Docs: docs/deploy-vercel.md
+ * Cloud AI is xAI (never Ollama) when AI_ENABLED=true. Docs: docs/deploy-vercel.md
  */
 import { execSync } from 'node:child_process';
 import {
@@ -55,6 +55,9 @@ await build({
 cpSync(join(root, 'db', 'migrations'), join(func, 'migrations'), {
   recursive: true,
 });
+cpSync(join(root, 'docs', 'coach'), join(func, 'docs', 'coach'), {
+  recursive: true,
+});
 
 /** Node-style lookup of `<dir>/node_modules/<name>/package.json` up the tree (ignores `exports`). */
 const findPackageJson = (name, fromDir) => {
@@ -101,8 +104,9 @@ writeFileSync(
   JSON.stringify(
     {
       handler: 'index.mjs',
+      includeFiles: ['docs/coach/**'],
       launcherType: 'Nodejs',
-      maxDuration: 30,
+      maxDuration: 60,
       runtime: 'nodejs24.x',
       shouldAddHelpers: false,
       supportsResponseStreaming: true,
