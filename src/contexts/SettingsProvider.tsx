@@ -29,10 +29,15 @@ const fetchUserSettings = async (userId: string): Promise<IUserSettings> => {
     : defaultSettings;
 };
 
-/** No explicit choice yet: xAI when its key is configured, otherwise local. */
+/**
+ * No explicit choice yet: local when Ollama runs with the model pulled,
+ * otherwise xAI when its key is configured, otherwise local.
+ */
 const defaultAiProvider = async (): Promise<AiProvider> => {
   try {
-    return (await loadAiStatus()).xai.available ? 'xai' : 'local';
+    const status = await loadAiStatus();
+
+    return !status.local.available && status.xai.available ? 'xai' : 'local';
   } catch {
     return 'local';
   }

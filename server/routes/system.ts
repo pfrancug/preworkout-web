@@ -40,7 +40,8 @@ export const createSystemRoutes = (db: DB) => {
     const local = await localStatus();
     const prefs = getPreferences(db) as { aiProvider?: AiProvider } | null;
     const provider: AiProvider =
-      prefs?.aiProvider ?? (xai.available ? 'xai' : 'local');
+      prefs?.aiProvider ??
+      (!local.available && xai.available ? 'xai' : 'local');
     const activeModel =
       provider === 'xai'
         ? xai.available

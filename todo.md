@@ -256,7 +256,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 - [x] `server/ai/provider.ts`: `xai` (`@ai-sdk/xai`) / `local` (`@ai-sdk/openai-compatible`, `OLLAMA_BASE_URL` + `/v1`, `OLLAMA_MODEL`, `OLLAMA_FALLBACK_MODEL`). `OLLAMA_NUM_CTX` odpada — kontekst ustawia Ollama (`OLLAMA_CONTEXT_LENGTH`), API zgodne z OpenAI go nie przyjmuje.
 - [x] Ogólny endpoint `POST /api/people/:personId/ai/chat` (SSE jak dziś); `/api/ai/grok` usunięty.
 - [x] `GET /api/ai/status` — dostępność xAI (klucz) i Ollamy (`/api/tags`, czy model pobrany).
-- [x] `aiProvider: 'xai' | 'local'` w `app_preferences` (globalnie; dopóki nie wybrany: `xai` gdy jest `XAI_API_KEY`, inaczej `local`).
+- [x] `aiProvider: 'xai' | 'local'` w `app_preferences` (globalnie; dopóki nie wybrany: `local` gdy Ollama działa i model jest pobrany, inaczej `xai` gdy jest `XAI_API_KEY`, inaczej `local`).
 - [x] Przełącznik w nagłówku czatu + w Preferencjach; wyłączona opcja z podpowiedzią, gdy provider niedostępny; bez automatycznego fallbacku na xAI.
 - [x] Zapisywać provider + model przy odpowiedziach / raportach. — odpowiedzi czatu (`004_chat_provider.sql`); raporty dojdą w 13.5.
 - [x] i18n PL+EN, `.env.example`, `docs/setup.md`, `docs/FEATURES.md`.
