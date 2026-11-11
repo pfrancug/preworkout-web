@@ -30,6 +30,14 @@
       "ollama_load_timeout": "Lokalny model {{model}} nie załadował się na czas i żądanie zostało przerwane. Sprawdź „ollama ps”, zrestartuj Ollamę albo użyj mniejszego modelu.",
       "ollama_timeout": "Lokalny model przestał odpowiadać i żądanie zostało anulowane. Spróbuj ponownie albo użyj mniejszego modelu."
     },
-    "loadingModel": "Ładowanie {{model}} do pamięci (pierwsze użycie może potrwać do minuty)…"
+    "loadingModel": "Ładowanie {{model}} do pamięci (pierwsze użycie może potrwać do minuty)…",
+    "proposedPlan": {
+      "label": "Propozycja planu",
+      "meta": "{{days}} dni · {{weeks}} tygodni",
+      "save": "Zapisz jako nowy plan",
+      "saving": "Zapisywanie…",
+      "open": "Otwórz plan",
+      "saveError": "Nie udało się zapisać planu. Spróbuj ponownie."
+    }
   }
 }

@@ -21,6 +21,11 @@ import { getSettings } from '../repository.ts';
 import { calculateCaloriesTool } from '../tools.ts';
 import { COACH_TOPICS, coachNote } from './coach.ts';
 import { searchExercises } from './knowledge.ts';
+import {
+  proposePlanInputSchema,
+  type ProposePlanSink,
+  resolveProposedPlan,
+} from './proposePlan.ts';
 import { workoutLog } from './workoutText.ts';
 
 const rangeInput = z.object({
@@ -87,7 +92,11 @@ export const getProfile = (db: DB, personId: string) => {
   };
 };
 
-export const createPersonTools = (db: DB, personId: string) => ({
+export const createPersonTools = (
+  db: DB,
+  personId: string,
+  sink?: ProposePlanSink,
+) => ({
   get_profile: tool({
     description:
       'Profile of the person: age, height, sex, latest weight, saved daily kcal/macro goal, today.',
@@ -199,4 +208,37 @@ export const createPersonTools = (db: DB, personId: string) => ({
       searchExercises(db, query, difficulty),
   }),
   calculate_daily_calories: calculateCaloriesTool,
+  propose_training_plan: tool({
+    description:
+      'Propose a new training plan for this person. Call after reading recent workouts (get_workout_log), the profile, and coach notes (periodization and progressions). Infer days/week, cycle length and targets from history unless the user already specified them in the message — do not ask clarifying questions. Use only library exercise names returned by search_exercises. This does not save the plan; the user confirms in the UI.',
+    inputSchema: proposePlanInputSchema,
+    execute: async (input) => {
+      const result = resolveProposedPlan(db, input);
+      if (result.ok) {
+        if (sink) {
+          sink.proposedPlan = result.proposal;
+        }
+
+        return {
+          ok: true,
+          name: result.proposal.name,
+          weeks: result.proposal.weeks,
+          days: result.proposal.days.map((d) => ({
+            name: d.name,
+            week: d.week,
+            exercises: d.exercises.map((e) => ({
+              name: e.exerciseName,
+              targetSets: e.targetSets,
+              targetRepsMin: e.targetRepsMin,
+              targetRepsMax: e.targetRepsMax,
+            })),
+          })),
+          message:
+            'The plan is proposed in the UI. Tell the user briefly why it fits; they can save it with one tap. Do not claim it is already saved.',
+        };
+      }
+
+      return result;
+    },
+  }),
 });

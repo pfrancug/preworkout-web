@@ -489,15 +489,27 @@ export const getMessages = (db: DB, personId: string): IChatMessage[] =>
          WHERE person_id = ? ORDER BY sort_index, id`,
       )
       .all(personId) as MessageRow[]
-  ).map((r) => ({
-    role: r.role,
-    parts: JSON.parse(r.parts) as IChatMessage['parts'],
-    ...(r.attached_dataset
-      ? { attachedDataset: JSON.parse(r.attached_dataset) as unknown[] }
-      : {}),
-    ...(r.provider ? { provider: r.provider } : {}),
-    ...(r.model ? { model: r.model } : {}),
-  }));
+  ).map((r) => {
+    const stored = JSON.parse(r.parts) as Array<{
+      text: string;
+      proposedPlan?: IChatMessage['proposedPlan'];
+    }>;
+    const proposedPlan = stored[0]?.proposedPlan;
+    const parts = stored.map((part) => ({
+      text: part.text,
+    }));
+
+    return {
+      role: r.role,
+      parts: parts as IChatMessage['parts'],
+      ...(r.attached_dataset
+        ? { attachedDataset: JSON.parse(r.attached_dataset) as unknown[] }
+        : {}),
+      ...(r.provider ? { provider: r.provider } : {}),
+      ...(r.model ? { model: r.model } : {}),
+      ...(proposedPlan ? { proposedPlan } : {}),
+    };
+  });
 
 /** Replace the whole chat history of a person (the client saves the full list). */
 export const replaceMessages = (
@@ -515,7 +527,17 @@ export const replaceMessages = (
       insert.run(
         personId,
         m.role,
-        JSON.stringify(m.parts ?? []),
+        JSON.stringify(
+          m.proposedPlan
+            ? [
+                {
+                  ...(m.parts?.[0] ?? { text: '' }),
+                  proposedPlan: m.proposedPlan,
+                },
+                ...(m.parts ?? []).slice(1),
+              ]
+            : (m.parts ?? []),
+        ),
         m.attachedDataset ? JSON.stringify(m.attachedDataset) : null,
         i,
         typeof m.provider === 'string' ? m.provider.slice(0, 20) : null,

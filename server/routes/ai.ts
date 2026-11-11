@@ -8,6 +8,7 @@
  * SSE format: see server/ai/stream.ts.
  */
 import type { IAiStatus } from '../../shared/ai.ts';
+import type { ProposePlanSink } from '../ai/proposePlan.ts';
 import type { DB } from '../db.ts';
 import type { Hono } from 'hono';
 
@@ -122,6 +123,8 @@ export const registerAiRoutes = (person: PersonApp, db: DB) => {
       throw error;
     }
 
+    const sink: ProposePlanSink = {};
+
     return aiSseResponse({
       resolved,
       run: (abortSignal) =>
@@ -140,9 +143,11 @@ export const registerAiRoutes = (person: PersonApp, db: DB) => {
           temperature: AI_TASK_CONFIG.chat.temperature[body.provider],
           maxRetries: 0,
           abortSignal,
-          tools: createPersonTools(db, personId),
+          tools: createPersonTools(db, personId, sink),
           stopWhen: stepCountIs(AI_TASK_CONFIG.chat.maxSteps[body.provider]),
         }),
+      onComplete: () =>
+        sink.proposedPlan ? { proposedPlan: sink.proposedPlan } : undefined,
     });
   });
 };

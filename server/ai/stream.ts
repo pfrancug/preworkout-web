@@ -114,7 +114,7 @@ export const aiSseResponse = ({
         if (failure) {
           throw failure;
         }
-        if (onComplete && text) {
+        if (onComplete) {
           const extra = await onComplete(text);
           if (extra) {
             send(extra);

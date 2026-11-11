@@ -10,7 +10,10 @@ import type {
   IWorkoutSummary,
 } from './types';
 
+import { proposedPlanToInput } from '../../../shared/training';
 import { invalidateAnalytics } from './analytics';
+
+export { proposedPlanToInput };
 import { ApiError, personPath, request } from './http';
 import { invalidateResource, subscribeResource } from './store';
 

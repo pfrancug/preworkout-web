@@ -2,6 +2,7 @@
  * Data shapes shared by the frontend (src/) and the local API server (server/).
  * Pure types only — no runtime code, no path aliases.
  */
+import type { IProposedTrainingPlan } from './training.ts';
 
 export interface IUserSettings {
   name: string;
@@ -86,6 +87,8 @@ export interface IChatMessage<TDataset = unknown> {
   /** Provider / model that wrote an assistant message */
   provider?: string;
   model?: string;
+  /** Proposed training plan attached to an assistant message (saved on click). */
+  proposedPlan?: IProposedTrainingPlan;
 }
 
 /** Import payload of one person's data (scripts/import-owner-export.ts). */

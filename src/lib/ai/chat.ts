@@ -64,6 +64,7 @@ export const streamAiSse = async (
   const decoder = new TextDecoder();
   let fullText = '';
   let buffer = '';
+  let gotExtra = false;
 
   const handle = (data: string) => {
     if (data === '[DONE]') {
@@ -93,6 +94,7 @@ export const streamAiSse = async (
       fullText += parsed.text;
       callbacks.onChunk(fullText);
     } else {
+      gotExtra = true;
       callbacks.onEvent?.(parsed);
     }
   };
@@ -113,7 +115,11 @@ export const streamAiSse = async (
     }
   }
 
-  if (!fullText) {
+  if (buffer.trim().startsWith('data: ')) {
+    handle(buffer.trim().slice(6));
+  }
+
+  if (!fullText && !gotExtra) {
     throw new AiChatError('The model returned an empty response');
   }
 

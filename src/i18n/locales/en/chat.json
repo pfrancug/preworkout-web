@@ -30,6 +30,14 @@
       "ollama_load_timeout": "The local model {{model}} did not load in time and the request was stopped. Check \"ollama ps\", restart Ollama or use a smaller model.",
       "ollama_timeout": "The local model stopped responding and the request was cancelled. Try again or use a smaller model."
     },
-    "loadingModel": "Loading {{model}} into memory (first use can take up to a minute)…"
+    "loadingModel": "Loading {{model}} into memory (first use can take up to a minute)…",
+    "proposedPlan": {
+      "label": "Proposed plan",
+      "meta": "{{days}} days · {{weeks}} weeks",
+      "save": "Save as new plan",
+      "saving": "Saving…",
+      "open": "Open plan",
+      "saveError": "Could not save the plan. Try again."
+    }
   }
 }

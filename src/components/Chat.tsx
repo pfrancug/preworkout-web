@@ -1,8 +1,13 @@
 import type { ChatProps, Message } from './types';
-import type { IAiChatRequest, IAiStreamMeta } from '@lib/api';
+import type {
+  IAiChatRequest,
+  IAiStreamMeta,
+  IProposedTrainingPlan,
+} from '@lib/api';
 import type { ChangeEvent, KeyboardEvent } from 'react';
 
 import { AiProviderSelect } from '@components/ai/AiProviderSelect';
+import { ProposedPlanCard } from '@components/chat/ProposedPlanCard';
 import { ExerciseMarkdown } from '@components/training/ExerciseMarkdown';
 import { Alert, AlertDescription, AlertTitle } from '@components/ui/alert';
 import { Button } from '@components/ui/button';
@@ -19,6 +24,7 @@ import { useActivePerson } from '@contexts/useActivePerson';
 import { useSettings } from '@contexts/useSettings';
 import { useAiStatus } from '@hooks/useAiStatus';
 import { AiChatError, streamChat } from '@lib/ai';
+import { proposedPlanToInput, savePlan } from '@lib/api';
 import {
   clearUserMessages,
   saveUserMessages,
@@ -115,6 +121,8 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
   const [isAttached, setIsAttached] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [loadingModel, setLoadingModel] = useState<string | null>(null);
+  const [savingPlanAt, setSavingPlanAt] = useState<number | null>(null);
+
   const [messages, setMessages] = useState<Message[]>([]);
   const [isAtTop, setIsAtTop] = useState(true);
   const [isAtBottom, setIsAtBottom] = useState(true);
@@ -257,9 +265,10 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
     };
 
     let meta: IAiStreamMeta | null = null;
+    let proposedPlan: IProposedTrainingPlan | undefined;
 
     try {
-      await streamChat(activePersonId, request, {
+      const fullText = await streamChat(activePersonId, request, {
         onMeta: (m) => {
           meta = m;
         },
@@ -270,11 +279,27 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
             role: 'model',
             parts: [{ text }],
             ...(meta ?? {}),
+            ...(proposedPlan ? { proposedPlan } : {}),
           };
           finalMessages = [...messages, newUserMessage, modelMessage];
           setMessages(finalMessages);
         },
+        onEvent: (event) => {
+          if (event.proposedPlan && typeof event.proposedPlan === 'object') {
+            proposedPlan = event.proposedPlan as IProposedTrainingPlan;
+          }
+        },
       });
+      if (proposedPlan) {
+        const modelMessage: Message = {
+          role: 'model',
+          parts: [{ text: fullText }],
+          ...(meta ?? {}),
+          proposedPlan,
+        };
+        finalMessages = [...messages, newUserMessage, modelMessage];
+        setMessages(finalMessages);
+      }
     } catch (error) {
       console.error('AI error:', error);
       const code = error instanceof AiChatError ? error.code : null;
@@ -305,6 +330,40 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
           toast.error(t('common.saveError'));
         }
       }
+    }
+  };
+
+  const handleSaveProposedPlan = async (index: number) => {
+    const current = messages[index]?.proposedPlan;
+    if (!current || current.savedPlanId) {
+      return;
+    }
+    setSavingPlanAt(index);
+    try {
+      const saved = await savePlan(
+        activePersonId,
+        null,
+        proposedPlanToInput(current),
+      );
+      setMessages((prev) => {
+        const next = prev.map((m, i) =>
+          i === index && m.proposedPlan
+            ? {
+                ...m,
+                proposedPlan: { ...m.proposedPlan, savedPlanId: saved.id },
+              }
+            : m,
+        );
+        saveUserMessages(activePersonId, next).catch(() => {
+          toast.error(t('common.saveError'));
+        });
+
+        return next;
+      });
+    } catch {
+      toast.error(t('chat.proposedPlan.saveError'));
+    } finally {
+      setSavingPlanAt(null);
     }
   };
 
@@ -453,6 +512,22 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
                         </div>
                       )}
                     </div>
+
+                    {!isUser &&
+                      message.proposedPlan &&
+                      !isCurrentlyStreaming && (
+                        <ProposedPlanCard
+                          plan={message.proposedPlan}
+                          saving={savingPlanAt === index}
+                          onSave={
+                            message.proposedPlan.savedPlanId
+                              ? undefined
+                              : () => {
+                                  void handleSaveProposedPlan(index);
+                                }
+                          }
+                        />
+                      )}
 
                     {!isUser && message.model && !isCurrentlyStreaming && (
                       <span

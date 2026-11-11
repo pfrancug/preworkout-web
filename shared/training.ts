@@ -135,6 +135,57 @@ export interface ITrainingPlan extends ITrainingPlanInput {
   updatedAt: string;
 }
 
+/** Chat-proposed plan (resolved library ids + display names). Saved only on click. */
+export interface IProposedPlanExercise extends IPlanExercise {
+  exerciseName: string;
+  measurement: ExerciseMeasurement;
+}
+
+export interface IProposedPlanDay extends Omit<IPlanDay, 'exercises'> {
+  exercises: IProposedPlanExercise[];
+}
+
+export interface IProposedTrainingPlan extends ITrainingPlanInput {
+  days: IProposedPlanDay[];
+  rationale: string;
+  /** Set on the client after the owner saves the plan. */
+  savedPlanId?: string;
+}
+
+/** Drop display-only fields so the payload matches `planInputSchema`. */
+export const proposedPlanToInput = (
+  proposed: IProposedTrainingPlan,
+): ITrainingPlanInput => ({
+  name: proposed.name,
+  goal: proposed.goal,
+  notes: proposed.notes,
+  startDate: proposed.startDate,
+  endDate: proposed.endDate,
+  weeks: proposed.weeks,
+  isActive: false,
+  days: proposed.days.map((day) => ({
+    id: day.id,
+    week: day.week,
+    name: day.name,
+    notes: day.notes,
+    exercises: day.exercises.map((ex) => ({
+      id: ex.id,
+      exerciseId: ex.exerciseId,
+      variant: ex.variant,
+      targetSets: ex.targetSets,
+      targetRepsMin: ex.targetRepsMin,
+      targetRepsMax: ex.targetRepsMax,
+      targetHoldMin: ex.targetHoldMin,
+      targetHoldMax: ex.targetHoldMax,
+      targetWeightKg: ex.targetWeightKg,
+      targetRpe: ex.targetRpe,
+      restSeconds: ex.restSeconds,
+      progressionTarget: ex.progressionTarget,
+      notes: ex.notes,
+    })),
+  })),
+});
+
 export interface ITrainingPlanSummary {
   id: string;
   name: string;

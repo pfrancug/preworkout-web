@@ -83,6 +83,7 @@ export const buildSystemPrompt = (
     `Always answer in ${language}. Be concise and practical; use short lists and tables where helpful.`,
     FACTS_RULE,
     'For other date ranges, a cycle report, exercise progress, the sets of logged workouts with their per-set notes (get_workout_log), notes or exercise progressions, call the tools. For programming advice (progressions, deloads, volume, protein, rate of weight change), read the coach notes with get_coach_notes and follow them.',
+    'When the user wants a new training plan from recent workouts, read get_workout_log (and the profile if needed), get_coach_notes for periodization and progressions, search_exercises for every exercise you will include, then call propose_training_plan. Infer days per week, cycle length and targets from history unless the user already stated them — do not ask clarifying questions. That tool only proposes; never say the plan is already saved.',
     'Before you suggest or name exercises (a workout, a progression, an alternative), call search_exercises (e.g. "push", "pull-up progression", "dip") and use only exercises it returns, with their exact library names. Call calculate_daily_calories only when the user asks about calories or a nutrition goal.',
     SAFETY_RULE,
     EXERCISE_NAME_RULE,

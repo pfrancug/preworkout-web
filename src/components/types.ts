@@ -1,7 +1,11 @@
 import type { ModalView } from './calendar/types';
 import type { IRow } from '@app-types/types';
 import type { ActivityIconId } from '@constants/activities';
-import type { IActivityCategory, ICalendarEntry } from '@lib/api';
+import type {
+  IActivityCategory,
+  ICalendarEntry,
+  IProposedTrainingPlan,
+} from '@lib/api';
 
 export interface ActivityNoteModalProps {
   modalView: ModalView;
@@ -38,6 +42,7 @@ export interface Message {
   /** Provider / model that wrote an assistant message */
   provider?: string;
   model?: string;
+  proposedPlan?: IProposedTrainingPlan;
 }
 
 export interface FullCalendarViewProps {
