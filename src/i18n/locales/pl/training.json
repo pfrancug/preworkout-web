@@ -321,6 +321,24 @@
       },
       "firstSaveNote": "„Zapisane” to trening z pierwszego zapisu; rekordu źródła nie można edytować, usuwa się go tylko razem z treningiem.",
       "unsavedNote": "„Zapisane” pokazuje teraz stan edytora — rekord zostanie powiązany z treningiem przy pierwszym zapisie."
+    },
+    "view": {
+      "edit": "Edytuj",
+      "preview": "Podgląd",
+      "draftPending": "Masz niezapisane zmiany w edytorze.",
+      "continueEditing": "Kontynuuj edycję",
+      "sessionRpe": "RPE sesji {{rpe}}",
+      "setN": "Seria {{n}}",
+      "timed": "sesja na czas",
+      "rest": "Przerwa {{time}}",
+      "restPerSet": "Przerwy po seriach: {{times}}",
+      "noSets": "Brak zapisanych serii.",
+      "target": "Cel z planu: {{target}}",
+      "weeks_one": "{{count}} tydzień",
+      "weeks_few": "{{count}} tygodnie",
+      "weeks_many": "{{count}} tygodni",
+      "weeks_other": "{{count}} tygodnia",
+      "noDays": "Ten plan nie ma jeszcze dni."
     }
   }
 }

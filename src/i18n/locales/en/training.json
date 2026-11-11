@@ -317,6 +317,22 @@
       },
       "firstSaveNote": "\"Saved\" is the workout as saved the first time; the source record cannot be edited and is deleted only with the workout.",
       "unsavedNote": "\"Saved\" shows the editor now — the record is linked to the workout on its first save."
+    },
+    "view": {
+      "edit": "Edit",
+      "preview": "Preview",
+      "draftPending": "You have unsaved changes in the editor.",
+      "continueEditing": "Continue editing",
+      "sessionRpe": "Session RPE {{rpe}}",
+      "setN": "Set {{n}}",
+      "timed": "timed session",
+      "rest": "Rest {{time}}",
+      "restPerSet": "Rest per set: {{times}}",
+      "noSets": "No sets logged.",
+      "target": "Plan target: {{target}}",
+      "weeks_one": "{{count}} week",
+      "weeks_other": "{{count}} weeks",
+      "noDays": "This plan has no days yet."
     }
   }
 }

@@ -25,6 +25,13 @@ const readLocal = <T>(storage: string): IDraft<T> | null => {
   }
 };
 
+/** Whether this browser holds an unsaved draft for that editor (fast, local only). */
+export const hasLocalDraft = (
+  personId: string,
+  kind: DraftKind,
+  key: string,
+): boolean => readLocal(storageKey(personId, kind, key)) !== null;
+
 const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T | null> =>
   Promise.race([
     promise,

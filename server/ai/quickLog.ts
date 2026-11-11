@@ -102,7 +102,7 @@ export const quickLogSchema = z.object({
           .string()
           .nullable()
           .describe(
-            'what applies to the whole exercise: style ("slow", "deep"), equipment, surface; short',
+            'what applies to the whole exercise: style ("slow", "deep"), equipment, surface; short. Never words that are already part of the name or the numbers ("weighted", "session", typos of the name); "" if nothing is left',
           ),
       }),
     )

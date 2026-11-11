@@ -159,13 +159,9 @@ const WorkoutEditor = () => {
       const saved = await saveWorkout(activePersonId, workoutId ?? null, draft);
       drafts.clear();
       toast.success(t('training.workouts.saved'));
-      if (isNew) {
-        guard.allowNext();
-        navigate(`/workouts/${saved.id}`, { replace: true });
-      } else {
-        setBase(saved);
-        setDraft(saved);
-      }
+      // Back to the read-only preview
+      guard.allowNext();
+      navigate(`/workouts/${saved.id}`, { replace: true });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
     } finally {
@@ -194,9 +190,16 @@ const WorkoutEditor = () => {
         icon={<Dumbbell className={'h-8 w-8 text-primary'} />}
         actions={
           <>
-            <Button onClick={() => navigate('/workouts')} variant={'ghost'}>
+            <Button
+              variant={'ghost'}
+              onClick={() =>
+                navigate(isNew ? '/workouts' : `/workouts/${workoutId}`)
+              }
+            >
               <ArrowLeft className={'mr-2 h-4 w-4'} />
-              {t('training.workouts.title')}
+              {isNew
+                ? t('training.workouts.title')
+                : t('training.view.preview')}
             </Button>
 
             {!isNew && (

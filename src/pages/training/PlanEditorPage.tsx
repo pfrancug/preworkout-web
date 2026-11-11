@@ -116,14 +116,9 @@ const PlanEditor = () => {
       const saved = await savePlan(activePersonId, planId ?? null, draft);
       drafts.clear();
       toast.success(t('training.plans.saved'));
-      if (isNew) {
-        guard.allowNext();
-        navigate(`/plans/${saved.id}`, { replace: true });
-      } else {
-        setBase(saved);
-        setDraft(saved);
-        setSavedDayIds(new Set(saved.days.map((d) => d.id)));
-      }
+      // Back to the read-only preview
+      guard.allowNext();
+      navigate(`/plans/${saved.id}`, { replace: true });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
     } finally {
@@ -175,9 +170,12 @@ const PlanEditor = () => {
         icon={<ClipboardList className={'h-8 w-8 text-primary'} />}
         actions={
           <>
-            <Button onClick={() => navigate('/plans')} variant={'ghost'}>
+            <Button
+              onClick={() => navigate(isNew ? '/plans' : `/plans/${planId}`)}
+              variant={'ghost'}
+            >
               <ArrowLeft className={'mr-2 h-4 w-4'} />
-              {t('training.plans.title')}
+              {isNew ? t('training.plans.title') : t('training.view.preview')}
             </Button>
 
             <Button

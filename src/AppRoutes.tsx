@@ -14,9 +14,11 @@ import { ExercisesPage } from '@pages/training/ExercisesPage';
 import { PlanAdjustPage } from '@pages/training/PlanAdjustPage';
 import { PlanEditorPage } from '@pages/training/PlanEditorPage';
 import { PlansPage } from '@pages/training/PlansPage';
+import { PlanViewPage } from '@pages/training/PlanViewPage';
 import { QuickLogPage } from '@pages/training/QuickLogPage';
 import { WorkoutEditorPage } from '@pages/training/WorkoutEditorPage';
 import { WorkoutsPage } from '@pages/training/WorkoutsPage';
+import { WorkoutViewPage } from '@pages/training/WorkoutViewPage';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 const PageRoutes = () => (
@@ -40,13 +42,17 @@ const PageRoutes = () => (
 
     <Route element={<WorkoutEditorPage />} path={'/workouts/new'} />
 
-    <Route element={<WorkoutEditorPage />} path={'/workouts/:workoutId'} />
+    <Route element={<WorkoutViewPage />} path={'/workouts/:workoutId'} />
+
+    <Route element={<WorkoutEditorPage />} path={'/workouts/:workoutId/edit'} />
 
     <Route element={<PlansPage />} path={'/plans'} />
 
     <Route element={<PlanEditorPage />} path={'/plans/new'} />
 
-    <Route element={<PlanEditorPage />} path={'/plans/:planId'} />
+    <Route element={<PlanViewPage />} path={'/plans/:planId'} />
+
+    <Route element={<PlanEditorPage />} path={'/plans/:planId/edit'} />
 
     <Route element={<PlanAdjustPage />} path={'/plans/:planId/adjust'} />
 
