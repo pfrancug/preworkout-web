@@ -21,15 +21,18 @@ import {
   elapsedMs,
   finishExercise,
   goTo,
+  incompleteExercises,
   logSet,
   nextOpenIndex,
   pauseSession,
+  removeIncomplete,
   reopenExercise,
   restRemaining,
   resumeSession,
   setPending,
   setTimerElapsed,
   skipExercise,
+  skipIncomplete,
   startSetTimer,
   stopSetTimer,
   toWorkoutInput,
@@ -60,12 +63,18 @@ import { FinishScreen } from './FinishScreen';
 import { formatClock, formatElapsed } from './format';
 import { LogSheet } from './LogSheet';
 import { exerciseName, groupLabelsOf, setText } from './names';
-import { AddSheet, ConfirmSheet, ExercisesSheet, MenuSheet } from './sheets';
+import {
+  AddSheet,
+  ConfirmSheet,
+  ExercisesSheet,
+  MenuSheet,
+  UnfinishedSheet,
+} from './sheets';
 import { LvIconButton, LvPill, Ring, RollText } from './ui';
 
 import './live.css';
 
-type Sheet = 'log' | 'list' | 'add' | 'menu' | 'discard' | null;
+type Sheet = 'log' | 'list' | 'add' | 'menu' | 'discard' | 'unfinished' | null;
 type Mood = 'active' | 'rest' | 'done' | 'paused';
 
 const range = (min: number | null, max: number | null): string | null =>
@@ -234,6 +243,7 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
     setIndex: number;
   } | null>(null);
   const [finishing, setFinishing] = useState(false);
+  const [addGroupId, setAddGroupId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [dir, setDir] = useState<'left' | 'right' | null>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -399,11 +409,46 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
     setSheet('list');
   };
 
-  const handleAdd = (exercise: IExercise, mode: AddMode) => {
+  const openAdd = (groupId?: string) => {
+    setAddGroupId(groupId ?? null);
+    setSheet('add');
+  };
+
+  const handleAdd = (
+    exercise: IExercise,
+    mode: AddMode,
+    groupId?: string | null,
+  ) => {
+    const previous = session;
+    const grouped = mode === 'superset' || mode === 'combo' || !!groupId;
     buzz(12);
-    act((s) => addExercise(s, exercise, mode, prefs.defaultRest));
+    act((s) =>
+      addExercise(s, exercise, mode, prefs.defaultRest, groupId ?? null),
+    );
     setSheet(null);
-    toast.success(t('training.live.added', { name: exercise.name }));
+    setAddGroupId(null);
+    toast.success(
+      t('training.live.added', { name: exercise.name }),
+      grouped
+        ? {
+            action: {
+              label: t('training.live.undo'),
+              onClick: () => setSession(previous),
+            },
+          }
+        : undefined,
+    );
+  };
+
+  const leftover = incompleteExercises(session);
+  const requestFinish = () => {
+    setSheet(null);
+    if (leftover.length > 0) {
+      setSheet('unfinished');
+
+      return;
+    }
+    setFinishing(true);
   };
 
   const handleSave = async () => {
@@ -542,10 +587,10 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
         </div>
         <h1
           className={cn(
-            'mt-2 px-2 leading-[1.05] font-extrabold tracking-tight text-balance',
+            'mt-2 px-2 leading-[1.15] font-semibold tracking-tight text-balance',
             names.length > 1
-              ? 'text-[28px]'
-              : 'text-[34px] short-landscape:text-[28px]',
+              ? 'text-[24px]'
+              : 'text-[28px] short-landscape:text-[24px]',
           )}
         >
           {names.map((id, k) => {
@@ -1072,7 +1117,7 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
           onPress={() => {
             buzz(14);
             if (allDone) {
-              setFinishing(true);
+              requestFinish();
             } else {
               setDir('left');
               act((s, at) =>
@@ -1103,7 +1148,7 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
         <p className={'lv-caps'}>{t('training.live.adHoc')}</p>
         <h1
           className={
-            'mt-2 text-[34px] leading-tight font-extrabold tracking-tight'
+            'mt-2 text-[28px] leading-tight font-semibold tracking-tight'
           }
         >
           {t('training.live.emptyTitle')}
@@ -1118,10 +1163,7 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
 
   const emptyDock = () => (
     <div className={'flex flex-col items-center gap-1'}>
-      <Orb
-        label={t('training.live.addExercise')}
-        onPress={() => setSheet('add')}
-      >
+      <Orb label={t('training.live.addExercise')} onPress={() => openAdd()}>
         <Plus className={'size-11'} strokeWidth={2.6} />
       </Orb>
       <span className={'mt-1 text-[13px] font-semibold'}>
@@ -1299,7 +1341,7 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
         act={act}
         byId={byId}
         elapsed={formatElapsed(elapsed)}
-        onAdd={() => setSheet('add')}
+        onAdd={openAdd}
         onClose={() => setSheet(null)}
         onEditSet={openEdit}
         open={sheet === 'list'}
@@ -1312,15 +1354,44 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
       <AddSheet
         exercises={exercises}
         hasCurrent={!!current}
-        onClose={() => setSheet(null)}
+        key={addGroupId ?? 'add'}
         onPick={handleAdd}
         open={sheet === 'add'}
+        targetGroupId={addGroupId}
+        fromPlan={session.exercises
+          .filter((item) => item.target)
+          .map((item) => byId.get(item.item.exerciseId))
+          .filter((item): item is IExercise => !!item)}
+        onClose={() => {
+          setSheet(null);
+          setAddGroupId(null);
+        }}
+        recent={[...session.exercises]
+          .reverse()
+          .map((item) => byId.get(item.item.exerciseId))
+          .filter((item): item is IExercise => !!item)}
+      />
+      <UnfinishedSheet
+        names={leftover.map(({ exercise }) => exerciseName(exercise, byId))}
+        onClose={() => setSheet(null)}
+        open={sheet === 'unfinished'}
+        onRemove={() => {
+          act(removeIncomplete);
+          setSheet(null);
+          setFinishing(true);
+        }}
+        onSkip={() => {
+          act(skipIncomplete);
+          setSheet(null);
+          setFinishing(true);
+        }}
       />
       <MenuSheet
         elapsedMs={elapsed}
-        onAdd={() => setSheet('add')}
+        onAdd={() => openAdd()}
         onClose={() => setSheet(null)}
         onDiscard={() => setSheet('discard')}
+        onFinish={requestFinish}
         onList={() => setSheet('list')}
         onVibrate={(v) => updatePrefs({ vibrate: v })}
         open={sheet === 'menu'}
@@ -1328,10 +1399,6 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
         sound={prefs.sound}
         vibrate={canVibrate() ? prefs.vibrate : null}
         wakeNote={!wake.supported}
-        onFinish={() => {
-          setSheet(null);
-          setFinishing(true);
-        }}
         onPause={() => {
           act(paused ? resumeSession : pauseSession);
           setSheet(null);

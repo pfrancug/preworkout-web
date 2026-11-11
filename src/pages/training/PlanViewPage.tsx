@@ -73,7 +73,7 @@ const PlanView = ({ planId }: { planId: string }) => {
   return (
     <div
       className={
-        'mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6'
+        'mx-auto flex w-full max-w-4xl flex-1 flex-col gap-3 p-3 sm:gap-6 sm:p-6'
       }
     >
       <PageHeader
@@ -82,23 +82,30 @@ const PlanView = ({ planId }: { planId: string }) => {
         title={plan.name}
         actions={
           <>
-            <Button onClick={() => navigate('/plans')} variant={'ghost'}>
-              <ArrowLeft className={'mr-2 h-4 w-4'} />
+            <Button
+              className={'h-9'}
+              onClick={() => navigate('/plans')}
+              size={'sm'}
+              variant={'ghost'}
+            >
+              <ArrowLeft className={'mr-1.5 h-4 w-4'} />
               {t('training.plans.title')}
             </Button>
 
             {AI_ENABLED && (
               <Button
+                className={'h-9'}
                 onClick={() => navigate(`/plans/${planId}/adjust`)}
+                size={'sm'}
                 variant={'outline'}
               >
-                <Sparkles className={'mr-2 h-4 w-4'} />
+                <Sparkles className={'mr-1.5 h-4 w-4'} />
                 {t('training.adjust.open')}
               </Button>
             )}
 
-            <Button onClick={edit}>
-              <Pencil className={'mr-2 h-4 w-4'} />
+            <Button className={'h-9'} onClick={edit} size={'sm'}>
+              <Pencil className={'mr-1.5 h-4 w-4'} />
               {t('training.view.edit')}
             </Button>
           </>
@@ -152,7 +159,7 @@ const PlanView = ({ planId }: { planId: string }) => {
         </p>
       )}
 
-      <div className={'space-y-3'}>
+      <div className={'space-y-2'}>
         {plan.days.map((day) => (
           <PlanDayView
             byId={byId}

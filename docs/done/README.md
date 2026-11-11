@@ -41,6 +41,7 @@ Wszystkie odhaczone punkty z [`todo.md`](../../todo.md) (przepisanie na local-fi
 | [background-jobs.md](./background-jobs.md) | Generowanie AI i aktywny trening przetrwają zamknięcie karty (`ai_jobs`, `waitUntil`, keepalive draft) | — |
 
 | [turso-local-dev.md](./turso-local-dev.md) | Lokalny `dev:all` na Turso; better-sqlite3 usunięte z runtime; jedyna różnica to przełącznik Ollama | — |
+| [mobile-live-lists.md](./mobile-live-lists.md) | Lżejszy mobile, lista ćwiczeń na żywo (split / undo), blokada zakończenia, gęste listy planów i treningów | — |
 
 | [chat-training-plan.md](./chat-training-plan.md) | Czat układa plan treningowy z ostatnich treningów; zapis dopiero po kliknięciu w kartę | — |
 

@@ -582,5 +582,30 @@
         "combo": "Do combo"
       }
     }
+  },
+  "live": {
+    "addToSuperset": "+ do superserii",
+    "addToSupersetHint": "Ćwiczenie trafi do tej superserii. Zestawy zostają przy swoim ćwiczeniu.",
+    "pullFromSuperset": "Wyciągnij z superserii",
+    "splitSuperset": "Rozdziel superserię",
+    "splitCombo": "Rozdziel kombinację",
+    "undo": "Cofnij",
+    "recentExercises": "Ostatnio",
+    "fromPlan": "Z planu",
+    "allExercises": "Wszystkie",
+    "unfinishedTitle": "Nie można jeszcze zakończyć",
+    "unfinishedCount_one": "Zostało {{count}} ćwiczenie",
+    "unfinishedCount_few": "Zostały {{count}} ćwiczenia",
+    "unfinishedCount_many": "Zostało {{count}} ćwiczeń",
+    "unfinishedCount_other": "Zostało {{count}} ćwiczeń",
+    "skipUnfinished": "Pomiń niedokończone",
+    "removeUnfinished": "Usuń niedokończone",
+    "continueWorkout": "Wróć do treningu"
+  },
+  "plans": {
+    "exercisesCount_one": "{{count}} ćwiczenie",
+    "exercisesCount_few": "{{count}} ćwiczenia",
+    "exercisesCount_many": "{{count}} ćwiczeń",
+    "exercisesCount_other": "{{count}} ćwiczeń"
   }
 }

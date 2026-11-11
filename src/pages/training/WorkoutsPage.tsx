@@ -1,11 +1,7 @@
 import type { ITrainingPlan } from '@lib/api';
 
-import { ExerciseChipList } from '@components/training/ExerciseChipList';
 import { PageHeader } from '@components/training/PageHeader';
-import { TermTooltip } from '@components/training/TermTooltip';
-import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
-import { Card, CardContent } from '@components/ui/card';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,7 +11,6 @@ import {
 } from '@components/ui/dropdown-menu';
 import { AI_ENABLED } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
-import { useExercises } from '@hooks/useExercises';
 import { usePlans } from '@hooks/usePlans';
 import { useWorkouts } from '@hooks/useWorkouts';
 import { loadPlan } from '@lib/api';
@@ -30,7 +25,6 @@ export const WorkoutsPage = () => {
   const navigate = useNavigate();
   const { activePersonId } = useActivePerson();
   const { workouts, loading } = useWorkouts();
-  const { byId } = useExercises();
   const { plans } = usePlans();
   const [loadedPlan, setLoadedPlan] = useState<ITrainingPlan | null>(null);
 
@@ -53,16 +47,14 @@ export const WorkoutsPage = () => {
 
   const formatDate = (date: string) =>
     new Date(`${date}T00:00:00`).toLocaleDateString(i18n.language, {
-      weekday: 'short',
       day: 'numeric',
       month: 'short',
-      year: 'numeric',
     });
 
   return (
     <div
       className={
-        'mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6'
+        'mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3 p-3 sm:gap-6 sm:p-6'
       }
     >
       <PageHeader
@@ -73,9 +65,16 @@ export const WorkoutsPage = () => {
           <>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant={'outline'}>
-                  <ClipboardList className={'mr-2 h-4 w-4'} />
-                  {t('training.workouts.fromPlan')}
+                <Button
+                  aria-label={t('training.workouts.fromPlan')}
+                  className={'h-9'}
+                  size={'sm'}
+                  variant={'outline'}
+                >
+                  <ClipboardList className={'h-4 w-4 sm:mr-1.5'} />
+                  <span className={'hidden sm:inline'}>
+                    {t('training.workouts.fromPlan')}
+                  </span>
                 </Button>
               </DropdownMenuTrigger>
 
@@ -109,24 +108,38 @@ export const WorkoutsPage = () => {
 
             {AI_ENABLED && (
               <Button
+                aria-label={t('training.quickLog.button')}
+                className={'h-9'}
                 onClick={() => navigate('/workouts/quick')}
+                size={'sm'}
                 variant={'outline'}
               >
-                <Zap className={'mr-2 h-4 w-4'} />
-                {t('training.quickLog.button')}
+                <Zap className={'h-4 w-4 sm:mr-1.5'} />
+                <span className={'hidden sm:inline'}>
+                  {t('training.quickLog.button')}
+                </span>
               </Button>
             )}
 
             <Button
+              aria-label={t('training.workouts.log')}
+              className={'h-9'}
               onClick={() => navigate('/workouts/new')}
+              size={'sm'}
               variant={'outline'}
             >
-              <Plus className={'mr-2 h-4 w-4'} />
-              {t('training.workouts.log')}
+              <Plus className={'h-4 w-4 sm:mr-1.5'} />
+              <span className={'hidden sm:inline'}>
+                {t('training.workouts.log')}
+              </span>
             </Button>
 
-            <Button onClick={() => navigate('/live')}>
-              <Play className={'mr-2 h-4 w-4'} />
+            <Button
+              className={'h-9'}
+              onClick={() => navigate('/live')}
+              size={'sm'}
+            >
+              <Play className={'mr-1.5 h-4 w-4'} />
               {t('training.live.startButton')}
             </Button>
           </>
@@ -139,72 +152,56 @@ export const WorkoutsPage = () => {
         </p>
       )}
 
-      <div className={'space-y-2'}>
-        {workouts.map((w) => (
-          <Card
-            className={'cursor-pointer py-3 transition-colors hover:bg-accent'}
-            key={w.id}
-            onClick={() => navigate(`/workouts/${w.id}`)}
-          >
-            <CardContent className={'flex flex-wrap items-center gap-3 px-4'}>
-              <div className={'w-32 shrink-0 text-sm text-muted-foreground'}>
-                {formatDate(w.date)}
-              </div>
+      <div
+        className={
+          'divide-y divide-border/60 overflow-hidden rounded-xl border border-border/50'
+        }
+      >
+        {workouts.map((w) => {
+          const summary = [
+            t('training.plans.exercisesCount', { count: w.exerciseCount }),
+            t('training.workouts.setsCount', { count: w.setCount }),
+            w.durationMin !== null
+              ? `${w.durationMin} ${t('training.units.min')}`
+              : null,
+            w.rpe !== null ? `RPE ${w.rpe}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ');
 
-              <div className={'flex min-w-0 flex-1 flex-col gap-1'}>
-                <div className={'flex flex-wrap items-center gap-2'}>
-                  <span className={'font-medium'}>
-                    {w.title || t('training.workouts.untitled')}
-                  </span>
-
-                  {w.planDayName && (
-                    <Badge variant={'secondary'}>
-                      {w.planName ? `${w.planName}: ` : ''}
-                      {w.planDayName}
-                    </Badge>
-                  )}
-                </div>
-
-                <ExerciseChipList
-                  byId={byId}
-                  ids={w.exerciseIds}
-                  names={w.exerciseNames}
-                />
-
-                {w.setNotes.length > 0 && (
-                  <span
-                    title={w.setNotes.join('\n')}
-                    className={
-                      'truncate text-xs text-muted-foreground/80 italic'
-                    }
-                  >
-                    {w.setNotes.join(' · ')}
-                  </span>
-                )}
-              </div>
-
-              <div
+          return (
+            <button
+              key={w.id}
+              onClick={() => navigate(`/workouts/${w.id}`)}
+              type={'button'}
+              className={
+                'flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-accent/60'
+              }
+            >
+              <span
                 className={
-                  'flex shrink-0 gap-3 text-xs text-muted-foreground tabular-nums'
+                  'w-14 shrink-0 text-xs leading-tight text-muted-foreground'
                 }
               >
-                <span>
-                  {t('training.workouts.setsCount', { count: w.setCount })}
+                {formatDate(w.date)}
+              </span>
+              <span className={'min-w-0 flex-1'}>
+                <span className={'block truncate text-[15px] font-medium'}>
+                  {w.title || t('training.workouts.untitled')}
                 </span>
-
-                {w.durationMin !== null && (
-                  <span>{`${w.durationMin} ${t('training.units.min')}`}</span>
-                )}
-
-                {w.rpe !== null && (
-                  <span>
-                    <TermTooltip term={'rpe'}>{'RPE'}</TermTooltip> {w.rpe}
-                  </span>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+                <span
+                  className={
+                    'mt-0.5 block truncate text-xs text-muted-foreground'
+                  }
+                >
+                  {w.planDayName
+                    ? `${w.planName ? `${w.planName}: ` : ''}${w.planDayName} · ${summary}`
+                    : summary}
+                </span>
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

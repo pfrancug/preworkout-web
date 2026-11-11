@@ -4,9 +4,7 @@ import { BackgroundBanner } from '@components/ai/BackgroundBanner';
 import { ConfirmDeleteDialog } from '@components/training/ConfirmDeleteDialog';
 import { CreatePlanWithAi } from '@components/training/CreatePlanWithAi';
 import { PageHeader } from '@components/training/PageHeader';
-import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
-import { Card, CardContent } from '@components/ui/card';
 import { EN_DASH } from '@constants/display';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useAiJobs } from '@hooks/useAiJobs';
@@ -60,7 +58,7 @@ export const PlansPage = () => {
   return (
     <div
       className={
-        'mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6'
+        'mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3 p-3 sm:gap-6 sm:p-6'
       }
     >
       <PageHeader
@@ -70,8 +68,13 @@ export const PlansPage = () => {
         actions={
           <>
             <CreatePlanWithAi />
-            <Button onClick={() => navigate('/plans/new')}>
-              <Plus className={'mr-2 h-4 w-4'} />
+            <Button
+              className={'h-9'}
+              onClick={() => navigate('/plans/new')}
+              size={'sm'}
+              variant={'outline'}
+            >
+              <Plus className={'mr-1 h-4 w-4'} />
               {t('training.plans.add')}
             </Button>
           </>
@@ -90,66 +93,79 @@ export const PlansPage = () => {
         </p>
       )}
 
-      <div className={'space-y-2'}>
-        {plans.map((plan) => (
-          <Card
-            className={'cursor-pointer py-3 transition-colors hover:bg-accent'}
-            key={plan.id}
-            onClick={() => navigate(`/plans/${plan.id}`)}
-          >
-            <CardContent className={'flex flex-wrap items-center gap-3 px-4'}>
-              <div className={'flex min-w-0 flex-1 flex-col gap-1'}>
-                <div className={'flex flex-wrap items-center gap-2'}>
-                  <span className={'font-medium'}>{plan.name}</span>
+      <div
+        className={
+          'divide-y divide-border/60 overflow-hidden rounded-xl border border-border/50'
+        }
+      >
+        {plans.map((plan) => {
+          const meta = [
+            t('training.plans.daysCount', { count: plan.dayCount }),
+            plan.goal,
+            plan.startDate &&
+              `${plan.startDate}${plan.endDate ? ` ${EN_DASH} ${plan.endDate}` : ''}`,
+          ]
+            .filter(Boolean)
+            .join(' · ');
 
-                  {plan.isActive && <Badge>{t('training.plans.active')}</Badge>}
-
-                  <Badge variant={'outline'}>
-                    {t('training.plans.daysCount', { count: plan.dayCount })}
-                  </Badge>
-                </div>
-
-                {(plan.goal || plan.startDate) && (
-                  <span className={'truncate text-xs text-muted-foreground'}>
-                    {[
-                      plan.goal,
-                      plan.startDate &&
-                        `${plan.startDate}${plan.endDate ? ` ${EN_DASH} ${plan.endDate}` : ''}`,
-                    ]
-                      .filter(Boolean)
-                      .join(' | ')}
+          return (
+            <div
+              className={
+                'flex items-center gap-2 px-3 py-2.5 hover:bg-accent/60'
+              }
+              key={plan.id}
+            >
+              <button
+                className={'min-w-0 flex-1 text-left'}
+                onClick={() => navigate(`/plans/${plan.id}`)}
+                type={'button'}
+              >
+                <span className={'flex min-w-0 items-center gap-1.5'}>
+                  {plan.isActive && (
+                    <span
+                      className={'size-1.5 shrink-0 rounded-full bg-primary'}
+                      title={t('training.plans.active')}
+                    />
+                  )}
+                  <span className={'truncate text-[15px] font-medium'}>
+                    {plan.name}
+                  </span>
+                </span>
+                {meta && (
+                  <span
+                    className={
+                      'mt-0.5 block truncate text-xs text-muted-foreground'
+                    }
+                  >
+                    {meta}
                   </span>
                 )}
-              </div>
-
-              <div
-                className={'flex gap-1'}
-                onClick={(e) => e.stopPropagation()}
-              >
-                <Button
-                  onClick={() => toggleActive(plan)}
-                  size={'sm'}
-                  variant={plan.isActive ? 'secondary' : 'outline'}
-                >
-                  <Power className={'mr-1 h-4 w-4'} />
-                  {plan.isActive
+              </button>
+              <Button
+                className={'h-8 w-8 shrink-0'}
+                onClick={() => void toggleActive(plan)}
+                size={'icon'}
+                variant={'ghost'}
+                aria-label={
+                  plan.isActive
                     ? t('training.plans.deactivate')
-                    : t('training.plans.activate')}
-                </Button>
-
-                <Button
-                  aria-label={t('common.delete')}
-                  className={'text-destructive'}
-                  onClick={() => setToDelete(plan)}
-                  size={'icon'}
-                  variant={'ghost'}
-                >
-                  <Trash2 className={'h-4 w-4'} />
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+                    : t('training.plans.activate')
+                }
+              >
+                <Power className={'h-4 w-4'} />
+              </Button>
+              <Button
+                aria-label={t('common.delete')}
+                className={'h-8 w-8 shrink-0 text-destructive'}
+                onClick={() => setToDelete(plan)}
+                size={'icon'}
+                variant={'ghost'}
+              >
+                <Trash2 className={'h-4 w-4'} />
+              </Button>
+            </div>
+          );
+        })}
       </div>
 
       <ConfirmDeleteDialog

@@ -568,5 +568,26 @@
         "combo": "Into combo"
       }
     }
+  },
+  "live": {
+    "addToSuperset": "+ to superset",
+    "addToSupersetHint": "The exercise is added to this superset. Logged sets stay on their exercise.",
+    "pullFromSuperset": "Pull out of superset",
+    "splitSuperset": "Split superset",
+    "splitCombo": "Split combo",
+    "undo": "Undo",
+    "recentExercises": "Recent",
+    "fromPlan": "From the plan",
+    "allExercises": "All",
+    "unfinishedTitle": "Can't finish yet",
+    "unfinishedCount_one": "{{count}} exercise left",
+    "unfinishedCount_other": "{{count}} exercises left",
+    "skipUnfinished": "Skip unfinished",
+    "removeUnfinished": "Remove unfinished",
+    "continueWorkout": "Back to workout"
+  },
+  "plans": {
+    "exercisesCount_one": "{{count}} exercise",
+    "exercisesCount_other": "{{count}} exercises"
   }
 }

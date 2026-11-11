@@ -303,7 +303,7 @@ export const moveExercise = (
   const current =
     s.current === index ? to : s.current === to ? index : s.current;
 
-  return { ...s, exercises, current };
+  return normalizeGroupContiguity({ ...s, exercises, current });
 };
 
 export const removeExercise = (
@@ -336,9 +336,10 @@ export const addExercise = (
   exercise: IExercise,
   mode: AddMode,
   defaultRest: number,
+  targetGroupId?: string | null,
 ): ILiveSession => {
   const current = s.exercises[s.current];
-  if (mode === 'combo' && current) {
+  if (mode === 'combo' && current && !targetGroupId) {
     const sequence =
       current.item.sequence.length > 1
         ? [...current.item.sequence, exercise.id]
@@ -362,39 +363,241 @@ export const addExercise = (
     null,
     current?.restSeconds ?? defaultRest,
   );
+  const intoGroup =
+    targetGroupId ??
+    (mode === 'superset' && current ? (current.item.groupId ?? newId()) : null);
+  if (intoGroup) {
+    const members = allGroupIndices(s, intoGroup);
+    const last =
+      members.length > 0
+        ? members[members.length - 1]
+        : current
+          ? s.current
+          : s.exercises.length - 1;
+    const ref = s.exercises[members[0] ?? (current ? s.current : last)];
+    const added: ILiveExercise = {
+      ...fresh,
+      plannedSets: ref?.plannedSets ?? fresh.plannedSets,
+      restSeconds: ref?.restSeconds ?? fresh.restSeconds,
+      item: { ...fresh.item, groupId: intoGroup },
+    };
+    const exercises = [...s.exercises];
+    const insertAt = Math.max(-1, last) + 1;
+    exercises.splice(insertAt, 0, added);
+    if (current && !current.item.groupId && intoGroup && !targetGroupId) {
+      const currentIndex = exercises.findIndex(
+        (e) => e.item.id === current.item.id,
+      );
+      if (currentIndex >= 0) {
+        exercises[currentIndex] = {
+          ...exercises[currentIndex],
+          item: { ...exercises[currentIndex].item, groupId: intoGroup },
+        };
+      }
+    }
+
+    return { ...s, exercises };
+  }
   if (!current || mode === 'end') {
     return { ...s, exercises: [...s.exercises, fresh] };
   }
-  const groupId =
-    mode === 'superset' ? (current.item.groupId ?? newId()) : null;
-  const added: ILiveExercise = groupId
-    ? {
-        ...fresh,
-        plannedSets: current.plannedSets,
-        item: { ...fresh.item, groupId },
-      }
-    : fresh;
   const exercises = [...s.exercises];
-  exercises.splice(s.current + 1, 0, added);
-  if (groupId) {
-    exercises[s.current] = {
-      ...current,
-      item: { ...current.item, groupId },
-    };
-  }
+  exercises.splice(s.current + 1, 0, fresh);
 
   return { ...s, exercises };
 };
 
-/** Leaves the superset (the exercise gets its own rest again). */
+const allGroupIndices = (s: ILiveSession, groupId: string): number[] =>
+  s.exercises
+    .map((e, i) => (e.item.groupId === groupId ? i : -1))
+    .filter((i) => i >= 0);
+
+const collapseSingletons = (s: ILiveSession): ILiveSession => {
+  const counts = new Map<string, number>();
+  for (const e of s.exercises) {
+    if (e.item.groupId) {
+      counts.set(e.item.groupId, (counts.get(e.item.groupId) ?? 0) + 1);
+    }
+  }
+  let changed = false;
+  const exercises = s.exercises.map((e) => {
+    const groupId = e.item.groupId;
+    if (!groupId || (counts.get(groupId) ?? 0) > 1) {
+      return e;
+    }
+    changed = true;
+
+    return { ...e, item: { ...e.item, groupId: null } };
+  });
+
+  return changed ? { ...s, exercises } : s;
+};
+
+/** Members that are no longer in a contiguous block leave the group. Sets stay put. */
+const normalizeGroupContiguity = (s: ILiveSession): ILiveSession => {
+  const ids = [
+    ...new Set(
+      s.exercises
+        .map((e) => e.item.groupId)
+        .filter((groupId): groupId is string => !!groupId),
+    ),
+  ];
+  let next = s;
+  for (const groupId of ids) {
+    const indices = allGroupIndices(next, groupId);
+    if (indices.length <= 1) {
+      continue;
+    }
+    let bestStart = 0;
+    let bestLen = 1;
+    let runStart = 0;
+    for (let k = 1; k <= indices.length; k++) {
+      if (k === indices.length || indices[k] !== indices[k - 1] + 1) {
+        const len = k - runStart;
+        if (len > bestLen) {
+          bestLen = len;
+          bestStart = runStart;
+        }
+        runStart = k;
+      }
+    }
+    const keep = new Set(indices.slice(bestStart, bestStart + bestLen));
+    if (keep.size === indices.length) {
+      continue;
+    }
+    next = {
+      ...next,
+      exercises: next.exercises.map((e, i) =>
+        e.item.groupId === groupId && !keep.has(i)
+          ? { ...e, item: { ...e.item, groupId: null } }
+          : e,
+      ),
+    };
+  }
+
+  return collapseSingletons(next);
+};
+
+/** Leaves the superset (the exercise keeps its sets; leftover singles dissolve). */
 export const ungroupExercise = (
   s: ILiveSession,
   index: number,
 ): ILiveSession => {
   const e = s.exercises[index];
+  if (!e?.item.groupId) {
+    return s;
+  }
 
-  return updateExercise(s, index, { item: { ...e.item, groupId: null } });
+  return collapseSingletons(
+    updateExercise(s, index, { item: { ...e.item, groupId: null } }),
+  );
 };
+
+/** Splits a whole superset; each exercise keeps its own logged sets. */
+export const splitGroup = (s: ILiveSession, groupId: string): ILiveSession => ({
+  ...s,
+  exercises: s.exercises.map((e) =>
+    e.item.groupId === groupId
+      ? { ...e, item: { ...e.item, groupId: null } }
+      : e,
+  ),
+});
+
+/** Turns a combo back into separate exercises. Logged sets stay on the first step. */
+export const splitCombo = (s: ILiveSession, index: number): ILiveSession => {
+  const e = s.exercises[index];
+  if (!e || e.item.sequence.length <= 1) {
+    return s;
+  }
+  const [first, ...rest] = e.item.sequence;
+  const extras = rest.map((exerciseId) =>
+    liveExercise(
+      {
+        id: newId(),
+        exerciseId,
+        planExerciseId: null,
+        variant: null,
+        notes: '',
+        groupId: e.item.groupId,
+        sequence: [],
+        sets: [],
+      },
+      null,
+      e.restSeconds,
+    ),
+  );
+  const head: ILiveExercise = {
+    ...e,
+    item: { ...e.item, exerciseId: first, sequence: [] },
+  };
+  const exercises = [...s.exercises];
+  exercises.splice(index, 1, head, ...extras);
+
+  return collapseSingletons({ ...s, exercises });
+};
+
+export type LiveBlock =
+  | { type: 'group'; groupId: string; indices: number[] }
+  | { type: 'single'; index: number };
+
+/** Visual grouping for the queue: contiguous supersets vs standalone rows. */
+export const liveBlocks = (s: ILiveSession): LiveBlock[] => {
+  const out: LiveBlock[] = [];
+  let i = 0;
+  while (i < s.exercises.length) {
+    const groupId = s.exercises[i].item.groupId;
+    if (groupId) {
+      const indices = [i];
+      let j = i + 1;
+      while (
+        j < s.exercises.length &&
+        s.exercises[j].item.groupId === groupId
+      ) {
+        indices.push(j);
+        j += 1;
+      }
+      out.push(
+        indices.length > 1
+          ? { type: 'group', groupId, indices }
+          : { type: 'single', index: i },
+      );
+      i = j;
+    } else {
+      out.push({ type: 'single', index: i });
+      i += 1;
+    }
+  }
+
+  return out;
+};
+
+/** Still open and short of the planned sets (or with no sets at all). */
+export const hasIncompleteSets = (e: ILiveExercise): boolean => {
+  if (e.status === 'done' || e.status === 'skipped') {
+    return false;
+  }
+
+  return e.item.sets.length < Math.max(1, e.plannedSets);
+};
+
+export const incompleteExercises = (
+  s: ILiveSession,
+): { index: number; exercise: ILiveExercise }[] =>
+  s.exercises
+    .map((exercise, index) => ({ index, exercise }))
+    .filter(({ exercise }) => hasIncompleteSets(exercise));
+
+export const skipIncomplete = (s: ILiveSession): ILiveSession =>
+  incompleteExercises(s).reduceRight(
+    (acc, { index }) => skipExercise(acc, index),
+    s,
+  );
+
+export const removeIncomplete = (s: ILiveSession): ILiveSession =>
+  incompleteExercises(s).reduceRight(
+    (acc, { index }) => removeExercise(acc, index),
+    s,
+  );
 
 // Sets and rest
 

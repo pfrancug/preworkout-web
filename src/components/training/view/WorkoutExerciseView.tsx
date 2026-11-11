@@ -1,15 +1,13 @@
 import type { WorkoutExerciseViewProps } from './types';
 
-import { Badge } from '@components/ui/badge';
 import { commonRest, formatSeconds, isTimedSession } from '@lib/workoutView';
-import { ArrowRight, Hourglass, Target, Timer } from 'lucide-react';
-import { Fragment } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ExerciseName } from './ExerciseName';
 import { SetChip } from './SetChip';
 
-/** Read-only exercise of a workout: name(s), note, sets, rest. */
+/** Compact read-only exercise: one summary line, details on demand. */
 export const WorkoutExerciseView = ({
   item,
   n,
@@ -18,105 +16,98 @@ export const WorkoutExerciseView = ({
   target,
 }: WorkoutExerciseViewProps) => {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   const ids = item.sequence.length > 1 ? item.sequence : [item.exerciseId];
   const timed = isTimedSession(item);
   const rest = commonRest(item);
-  const perSetRest = rest === null && item.sets.some((s) => s.restSeconds);
+  const summary = timed
+    ? formatSeconds(item.sets[0]?.durationSeconds ?? 0, units)
+    : item.sets
+        .map((set) =>
+          set.reps !== null
+            ? String(set.reps)
+            : set.holdSeconds
+              ? `${set.holdSeconds}${units.seconds}`
+              : set.durationSeconds
+                ? formatSeconds(set.durationSeconds, units)
+                : '–',
+        )
+        .join(', ');
+  const extra =
+    item.notes.trim() ||
+    target ||
+    rest ||
+    item.sets.some((s) => s.notes.trim() || s.weightKg || s.rpe !== null);
 
   return (
-    <div className={'space-y-2'}>
-      <div className={'flex flex-wrap items-center gap-2'}>
-        <span className={'w-5 text-sm text-muted-foreground tabular-nums'}>
+    <div>
+      <button
+        className={'flex w-full items-baseline gap-2 py-1 text-left'}
+        onClick={() => extra && setOpen((value) => !value)}
+        type={'button'}
+      >
+        <span
+          className={'w-4 shrink-0 text-xs text-muted-foreground tabular-nums'}
+        >
           {n}
           {'.'}
         </span>
-
-        {ids.map((id, i) => (
-          <Fragment key={`${id}-${i}`}>
-            {i > 0 && (
-              <ArrowRight className={'h-3.5 w-3.5 text-muted-foreground'} />
-            )}
-            <ExerciseName byId={byId} id={id} />
-          </Fragment>
-        ))}
-
-        {ids.length > 1 && (
-          <Badge variant={'secondary'}>{t('training.workouts.sequence')}</Badge>
-        )}
-
-        {item.variant && <Badge variant={'outline'}>{item.variant}</Badge>}
-      </div>
-
-      <div className={'space-y-2 pl-7'}>
-        {item.notes.trim() && (
-          <p className={'text-sm text-muted-foreground italic'}>
-            {item.notes.trim()}
-          </p>
-        )}
-
-        {target && (
-          <p
-            className={
-              'flex items-center gap-1.5 text-xs text-muted-foreground'
-            }
-          >
-            <Target className={'h-3.5 w-3.5'} />
-            {t('training.view.target', { target })}
-          </p>
-        )}
-
-        {timed ? (
-          <div
-            className={
-              'inline-flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2'
-            }
-          >
-            <Timer className={'h-5 w-5 text-primary'} />
-            <span className={'text-lg font-semibold tabular-nums'}>
-              {formatSeconds(item.sets[0].durationSeconds ?? 0, units)}
+        <span className={'min-w-0 flex-1 truncate text-[14px] font-medium'}>
+          {ids.map((id, i) => (
+            <Fragment key={`${id}-${i}`}>
+              {i > 0 && (
+                <ArrowRight
+                  className={
+                    'mx-0.5 inline size-3 align-[-1px] text-muted-foreground'
+                  }
+                />
+              )}
+              {byId.get(id)?.name ?? id}
+            </Fragment>
+          ))}
+          {item.variant ? (
+            <span className={'font-normal text-muted-foreground'}>
+              {` · ${item.variant}`}
             </span>
-            <span className={'text-xs text-muted-foreground'}>
-              {t('training.view.timed')}
-            </span>
-            {item.sets[0].notes.trim() && (
-              <span className={'text-xs text-muted-foreground italic'}>
-                {item.sets[0].notes.trim()}
-              </span>
+          ) : null}
+        </span>
+        <span
+          className={
+            'max-w-[42%] shrink-0 truncate text-xs tabular-nums text-muted-foreground'
+          }
+        >
+          {item.sets.length === 0 ? t('training.view.noSets') : summary}
+        </span>
+      </button>
+      {open && extra && (
+        <div className={'space-y-1.5 pb-2 pl-6'}>
+          {item.notes.trim() ? (
+            <p className={'text-xs text-muted-foreground italic'}>
+              {item.notes.trim()}
+            </p>
+          ) : null}
+          {target ? (
+            <p className={'text-xs text-muted-foreground'}>
+              {t('training.view.target', { target })}
+            </p>
+          ) : null}
+          {!timed &&
+            item.sets.some(
+              (s) => s.weightKg || s.rpe !== null || s.notes.trim(),
+            ) && (
+              <div className={'flex flex-wrap gap-1.5'}>
+                {item.sets.map((set, i) => (
+                  <SetChip key={i} n={i + 1} set={set} units={units} />
+                ))}
+              </div>
             )}
-          </div>
-        ) : (
-          <div className={'flex flex-wrap gap-2'}>
-            {item.sets.map((set, i) => (
-              <SetChip key={i} n={i + 1} set={set} units={units} />
-            ))}
-          </div>
-        )}
-
-        {(rest || perSetRest) && (
-          <p
-            className={
-              'flex items-center gap-1.5 text-xs text-muted-foreground'
-            }
-          >
-            <Hourglass className={'h-3.5 w-3.5'} />
-            {rest
-              ? t('training.view.rest', { time: formatSeconds(rest, units) })
-              : t('training.view.restPerSet', {
-                  times: item.sets
-                    .map((s) =>
-                      s.restSeconds ? formatSeconds(s.restSeconds, units) : '–',
-                    )
-                    .join(', '),
-                })}
-          </p>
-        )}
-
-        {item.sets.length === 0 && (
-          <p className={'text-xs text-muted-foreground'}>
-            {t('training.view.noSets')}
-          </p>
-        )}
-      </div>
+          {rest ? (
+            <p className={'text-xs text-muted-foreground'}>
+              {t('training.view.rest', { time: formatSeconds(rest, units) })}
+            </p>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 };

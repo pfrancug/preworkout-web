@@ -1,14 +1,11 @@
 import type { PlanDayViewProps, PlanExerciseViewProps } from './types';
 
-import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
-import { Card, CardContent } from '@components/ui/card';
 import { formatTarget } from '@lib/training';
-import { formatSeconds } from '@lib/workoutView';
-import { Dumbbell, Hourglass, Play, TrendingUp } from 'lucide-react';
+import { cn } from '@lib/utils';
+import { ChevronDown, Play } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-
-import { ExerciseName } from './ExerciseName';
 
 const PlanExerciseView = ({ item, n, byId }: PlanExerciseViewProps) => {
   const { t } = useTranslation();
@@ -25,47 +22,35 @@ const PlanExerciseView = ({ item, n, byId }: PlanExerciseViewProps) => {
     : '';
 
   return (
-    <div className={'space-y-1'}>
-      <div className={'flex flex-wrap items-center gap-2'}>
-        <span className={'w-5 text-sm text-muted-foreground tabular-nums'}>
-          {n}
-          {'.'}
-        </span>
-        <ExerciseName byId={byId} id={item.exerciseId} />
-        {item.variant && <Badge variant={'outline'}>{item.variant}</Badge>}
-        {target && (
+    <div className={'flex items-baseline gap-2 py-1'}>
+      <span
+        className={'w-4 shrink-0 text-xs text-muted-foreground tabular-nums'}
+      >
+        {n}
+        {'.'}
+      </span>
+      <span className={'min-w-0 flex-1 truncate text-[14px]'}>
+        {byId.get(item.exerciseId)?.name ?? item.exerciseId}
+        {item.variant ? (
           <span
-            className={
-              'rounded-md border bg-muted/40 px-2 py-0.5 text-sm font-semibold tabular-nums'
-            }
-          >
-            {target}
-          </span>
-        )}
-      </div>
-
-      <div className={'space-y-1 pl-7 text-xs text-muted-foreground'}>
-        {item.restSeconds !== null && (
-          <p className={'flex items-center gap-1.5'}>
-            <Hourglass className={'h-3.5 w-3.5'} />
-            {t('training.view.rest', {
-              time: formatSeconds(item.restSeconds, units),
-            })}
-          </p>
-        )}
-        {item.progressionTarget.trim() && (
-          <p className={'flex items-center gap-1.5'}>
-            <TrendingUp className={'h-3.5 w-3.5'} />
-            {item.progressionTarget.trim()}
-          </p>
-        )}
-        {item.notes.trim() && <p className={'italic'}>{item.notes.trim()}</p>}
-      </div>
+            className={'text-muted-foreground'}
+          >{` · ${item.variant}`}</span>
+        ) : null}
+      </span>
+      {target ? (
+        <span
+          className={
+            'max-w-[45%] shrink-0 truncate text-xs font-medium tabular-nums text-muted-foreground'
+          }
+        >
+          {target}
+        </span>
+      ) : null}
     </div>
   );
 };
 
-/** Read-only plan day: name, week, exercises with targets. */
+/** Read-only plan day: compact header, exercises expand on tap. */
 export const PlanDayView = ({
   day,
   byId,
@@ -73,58 +58,83 @@ export const PlanDayView = ({
   onStart,
 }: PlanDayViewProps) => {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const count = day.exercises.length;
 
   return (
-    <Card className={'gap-3 py-4'}>
-      <CardContent className={'space-y-3 px-4'}>
-        <div className={'flex flex-wrap items-center justify-between gap-2'}>
-          <div className={'flex flex-wrap items-center gap-2'}>
-            <span className={'font-medium'}>{day.name}</span>
-            {day.week !== null && (
-              <Badge variant={'secondary'}>
-                {`${t('training.fields.week')} ${day.week}`}
-              </Badge>
+    <div className={'rounded-xl border border-border/50'}>
+      <div className={'flex items-center gap-1 pr-1.5'}>
+        <button
+          className={
+            'flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-left'
+          }
+          onClick={() => setOpen((value) => !value)}
+          type={'button'}
+        >
+          <ChevronDown
+            className={cn(
+              'size-4 shrink-0 text-muted-foreground transition-transform',
+              open && 'rotate-180',
             )}
-          </div>
-          <div className={'flex flex-wrap gap-2'}>
-            {onLog && (
-              <Button onClick={onLog} size={'sm'} variant={'secondary'}>
-                <Dumbbell className={'mr-2 h-4 w-4'} />
-                {t('training.plans.logDay')}
-              </Button>
-            )}
-            {onStart && day.exercises.length > 0 && (
-              <Button onClick={onStart} size={'sm'}>
-                <Play className={'mr-2 h-4 w-4'} />
-                {t('training.live.startDay')}
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {day.notes.trim() && (
-          <p className={'text-sm text-muted-foreground italic'}>
-            {day.notes.trim()}
-          </p>
+          />
+          <span className={'min-w-0 flex-1 truncate text-[15px] font-medium'}>
+            {day.name}
+            {day.week !== null ? (
+              <span className={'font-normal text-muted-foreground'}>
+                {` · ${t('training.fields.week')} ${day.week}`}
+              </span>
+            ) : null}
+          </span>
+          <span
+            className={'shrink-0 text-xs text-muted-foreground tabular-nums'}
+          >
+            {t('training.plans.exercisesCount', { count })}
+          </span>
+        </button>
+        {onStart && count > 0 && (
+          <Button
+            aria-label={t('training.live.startDay')}
+            className={'h-8 w-8 shrink-0'}
+            onClick={onStart}
+            size={'icon'}
+            variant={'ghost'}
+          >
+            <Play className={'h-4 w-4'} />
+          </Button>
         )}
-
-        {day.exercises.length === 0 ? (
-          <p className={'text-sm text-muted-foreground'}>
-            {t('training.plans.noExercises')}
-          </p>
-        ) : (
-          <div className={'space-y-3'}>
-            {day.exercises.map((item, i) => (
+      </div>
+      {open && (
+        <div className={'border-t border-border/40 px-3 py-2'}>
+          {day.notes.trim() ? (
+            <p className={'mb-1.5 text-xs text-muted-foreground italic'}>
+              {day.notes.trim()}
+            </p>
+          ) : null}
+          {count === 0 ? (
+            <p className={'text-xs text-muted-foreground'}>
+              {t('training.plans.noExercises')}
+            </p>
+          ) : (
+            day.exercises.map((item, i) => (
               <PlanExerciseView
                 byId={byId}
                 item={item}
                 key={item.id}
                 n={i + 1}
               />
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+            ))
+          )}
+          {onLog && (
+            <button
+              className={'mt-1.5 text-xs font-medium text-primary'}
+              onClick={onLog}
+              type={'button'}
+            >
+              {t('training.plans.logDay')}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 };

@@ -53,7 +53,7 @@ export const LvCta = ({
     type={'button'}
     {...props}
     className={cn(
-      'lv-cta lv-press flex h-[60px] w-full items-center justify-center gap-2 rounded-full text-[17px] font-semibold tracking-tight disabled:opacity-40 disabled:shadow-none',
+      'lv-cta lv-press flex h-12 w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold tracking-tight disabled:opacity-40 disabled:shadow-none',
       className,
     )}
   >

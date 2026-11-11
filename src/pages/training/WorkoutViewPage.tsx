@@ -78,7 +78,7 @@ const WorkoutView = ({ workoutId }: { workoutId: string }) => {
   const category = categories.find((c) => c.id === workout.categoryId);
   const date = new Date(`${workout.date}T12:00:00`).toLocaleDateString(
     i18n.language,
-    { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' },
+    { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' },
   );
   const groups = groupWorkoutItems(workout.exercises);
   const supersetLabels = new Map<string, string>();
@@ -95,7 +95,7 @@ const WorkoutView = ({ workoutId }: { workoutId: string }) => {
   return (
     <div
       className={
-        'mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6'
+        'mx-auto flex w-full max-w-4xl flex-1 flex-col gap-3 p-3 sm:gap-6 sm:p-6'
       }
     >
       <PageHeader
@@ -103,8 +103,13 @@ const WorkoutView = ({ workoutId }: { workoutId: string }) => {
         title={workout.title || t('training.workouts.untitled')}
         actions={
           <>
-            <Button onClick={() => navigate('/workouts')} variant={'ghost'}>
-              <ArrowLeft className={'mr-2 h-4 w-4'} />
+            <Button
+              className={'h-9'}
+              onClick={() => navigate('/workouts')}
+              size={'sm'}
+              variant={'ghost'}
+            >
+              <ArrowLeft className={'mr-1.5 h-4 w-4'} />
               {t('training.workouts.title')}
             </Button>
 
@@ -118,8 +123,8 @@ const WorkoutView = ({ workoutId }: { workoutId: string }) => {
               </Button>
             )}
 
-            <Button onClick={edit}>
-              <Pencil className={'mr-2 h-4 w-4'} />
+            <Button className={'h-9'} onClick={edit} size={'sm'}>
+              <Pencil className={'mr-1.5 h-4 w-4'} />
               {t('training.view.edit')}
             </Button>
           </>
@@ -175,8 +180,8 @@ const WorkoutView = ({ workoutId }: { workoutId: string }) => {
           {t('training.workouts.noExercises')}
         </p>
       ) : (
-        <Card className={'py-4'}>
-          <CardContent className={'space-y-5 px-4'}>
+        <Card className={'py-3'}>
+          <CardContent className={'space-y-2 px-3'}>
             {groups.map((g) => {
               const label =
                 g.groupId && g.items.length > 1
@@ -208,7 +213,7 @@ const WorkoutView = ({ workoutId }: { workoutId: string }) => {
                 <div
                   key={g.groupId}
                   className={
-                    'space-y-4 rounded-md border-l-4 border-primary/60 bg-primary/5 py-3 pr-2 pl-3'
+                    'space-y-1 rounded-md border-l-2 border-primary/50 bg-primary/5 py-2 pr-2 pl-3'
                   }
                 >
                   <Badge variant={'secondary'}>
