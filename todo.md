@@ -20,6 +20,18 @@ Zrobione i sprawdzone na API / tymczasowej kopii bazy, ale nie przeklikane w UI:
 - [ ] Sekcja „Źródło / Source” w edytorze treningu: oryginalny tekst, tabela dopasowań i wyróżnienia zmian (przed i po zapisie).
 - [ ] Szybki zapis (`/workouts/quick`): przegląd, wybór ćwiczenia, „Pomiń”, „Dodaj jako alias”, przejście do edytora z wersją roboczą i zapis; superseria / kombinacja w edytorze.
 
+## Mapa mięśni / model 3D
+
+Specyfikacja i licencje: [`docs/research/3d-anatomy.md`](docs/research/3d-anatomy.md).
+
+- [ ] Dane: migracja `exercises.muscles_primary` (główne vs pomocnicze, ze źródeł seedów; kopia bazy przed migracją).
+- [ ] `shared/muscleGroups.ts`: taksonomia ~21 grup + mapowanie 74 wartości `muscles` (wagi przy rozbiciu, „inne”).
+- [ ] API `GET …/analytics/muscles?from&to&metric`: serie robocze ważone (główne 1,0 / pomocnicze 0,5), kombinacje = seria dla każdego ćwiczenia, serie na czas jako ekwiwalent, bez rozgrzewki.
+- [ ] Faza 1 (2D): mapa SVG przód / tył (MIT, np. `react-muscle-highlighter`), heatmapa Ember, legenda z liczbami, lista grup („najmniej trenowane”), klik → ćwiczenia z biblioteki, zakres dat, EN + PL, telefon.
+- [ ] Linki do physio-pedia.com wpisane ręcznie (tylko linki, bez treści i bez automatu — ToS).
+- [ ] Ekran „Źródła i licencje” (atrybucje modeli / SVG) przed udostępnieniem.
+- [ ] Faza 2 (3D): R3F + drei leniwie; model z BodyParts3D 4.0 (CC BY 4.0) uproszczony do ≤ 3–5 MB (prototyp: Écorché GLB, CC BY-SA 4.0); fallback do 2D.
+
 ## Pomysły
 
 - [ ] Korekta planu: dopracować prompt — w ostatnim teście `qwen3.5:9b` zmniejszył zakres Dip przy RPE 8 na górze zakresu (powinna być progresja).
