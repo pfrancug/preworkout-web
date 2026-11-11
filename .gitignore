@@ -9,6 +9,7 @@ dist-ssr/
 # Environment variables
 .env
 .env.production
+.env.backup-*
 
 # macOS
 .DS_Store

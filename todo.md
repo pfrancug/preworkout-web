@@ -250,7 +250,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 - [x] `ollama pull qwen3.5:9b` (główny) i `ollama pull qwen3.5:4b-q4_K_M` (fallback); opcjonalnie `SpeakLeash/bielik-11b-v3.0-instruct:Q4_K_M` do porównania PL. _(Wszystkie trzy w `ollama list`, 11.11.2026.)_
 - [x] Skrypt `scripts/setup-local.ps1` (`npm run setup:local`): npm install, `OLLAMA_CONTEXT_LENGTH` + restart Ollamy, kontrola / `-PullMissing` modeli, `.env` (modele, `-RemoveXaiKey` z kopią), kopia bazy, `-Warmup`, start `dev:all` i `-Open` /system — opis w `docs/setup.md`.
-- [ ] Ollama uruchomiona (`ollama serve` / autostart), `ollama ps` pokazuje `100% GPU` przy `num_ctx` 8192.
+- [x] Ollama uruchomiona (`ollama serve` / autostart), `ollama ps` pokazuje `100% GPU` przy `num_ctx` 8192. _(11.11.2026, RTX 4070 Laptop 8 GB: `qwen3.5:9b` 100% GPU / 5,6 GB dopiero z `OLLAMA_FLASH_ATTENTION=1` + `OLLAMA_KV_CACHE_TYPE=q8_0` (bez nich 12%/88% CPU/GPU) — ustawia to `setup:local`; `4b` 100% GPU / 3,4 GB; Bielik 11B nie mieści się (19%/81%).)_
 
 ### 13.1 Provider + przełącznik
 
@@ -306,7 +306,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 ### 13.8 Strojenie
 
 - [x] Strona **System** (`/system`, wzorem SwipeStats): pipeline AI krok po kroku, modele (główny / zapasowy / xAI / pobrane, stan w pamięci), które zadanie używa którego modelu, zasoby Ollamy, historia użycia, przycisk „Załaduj model teraz” — `GET /api/system`, EN + PL.
-- [ ] Ręczne porównanie xAI vs `qwen3.5:9b` vs Bielik na kilku realnych scenariuszach (bez testów automatycznych); wybór domyślnego modelu, `num_ctx`, liczby kroków.
+- [x] Ręczne porównanie xAI vs `qwen3.5:9b` vs Bielik na kilku realnych scenariuszach (bez testów automatycznych); wybór domyślnego modelu, `num_ctx`, liczby kroków. _(11.11.2026, bez xAI (brak klucza), `data/model-comparison-2026-11-11-01-38.md`: domyślny `qwen3.5:9b` (fakty poprawne, dobry polski, czat 9-20 s, raporty 16-28 s, 1. token ~1 s), zapasowy `qwen3.5:4b-q4_K_M` (2x szybszy, ale myli liczby i miesza angielski), Bielik odpada (raporty po angielsku, przecieka rozumowanie, 25-77 s). Kontekst 8192, kroki czatu 4 (lokalnie wystarczają 1-2), raporty 1 krok z pre-fetchem. Korekta planu JSON nieprzetestowana — brak aktywnego planu.)_
 - [x] Przygotowane do 13.8: `scripts/model-scenarios.json` (9 scenariuszy na realnych danych: czat PL/EN z narzędziami, 3 raporty, korekta planu + kryteria oceny) i `npm run compare:models -- --models a,b [--xai] [--only id]` → `data/model-comparison-*.md` (baza tylko do odczytu, czasy + odpowiedzi do ręcznej oceny). Uruchamia właściciel (ładuje modele na GPU).
 - [x] Pierwszy przebieg 13.8 (11.11.2026, `data/model-comparison-2026-11-11-01-19.md`): qwen3.5 myśli przed odpowiedzią (9b: 80-115 s do 1. tokenu raportu) → `OLLAMA_REASONING_EFFORT=none` domyślnie (krótka odpowiedź ~2 s); Bielik pisze raporty po angielsku i dopowiada fakty; okno 28 dni bez danych → dodane scenariusze z danymi (luty-marzec 2026). Do powtórzenia z nowymi ustawieniami.
 

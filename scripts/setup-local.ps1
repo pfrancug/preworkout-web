@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   1. npm install
-  2. User env OLLAMA_CONTEXT_LENGTH (default 8192); restarts the Ollama app only when the value changed (or with -RestartOllama)
+  2. User env OLLAMA_CONTEXT_LENGTH (default 8192), OLLAMA_FLASH_ATTENTION=1, OLLAMA_KV_CACHE_TYPE (default q8_0); restarts the Ollama app only when the value changed (or with -RestartOllama)
   3. Checks the local models (main, fallback, Bielik); pulls missing ones only with -PullMissing
   4. .env: creates it from .env.example if missing, sets OLLAMA_MODEL / OLLAMA_FALLBACK_MODEL (values of other keys are never printed)
   5. -RemoveXaiKey: empties XAI_API_KEY after backing up .env (the value is never printed)
@@ -24,6 +24,7 @@ param(
   [string]$FallbackModel = 'qwen3.5:4b-q4_K_M',
   [string[]]$ExtraModels = @('SpeakLeash/bielik-11b-v3.0-instruct:Q4_K_M'),
   [int]$ContextLength = 8192,
+  [ValidateSet('f16', 'q8_0', 'q4_0')][string]$KvCacheType = 'q8_0',
   [switch]$PullMissing,
   [switch]$RemoveXaiKey,
   [switch]$RestartOllama,
@@ -105,17 +106,28 @@ if ($SkipInstall) {
   Ok 'npm install gotowe' 'npm install done'
 }
 
-# 2. OLLAMA_CONTEXT_LENGTH + restart -------------------------------------------
-Step "Kontekst Ollamy (OLLAMA_CONTEXT_LENGTH=$ContextLength)" "Ollama context (OLLAMA_CONTEXT_LENGTH=$ContextLength)"
-$current = [Environment]::GetEnvironmentVariable('OLLAMA_CONTEXT_LENGTH', 'User')
-$changed = $current -ne "$ContextLength"
-if ($changed) {
-  [Environment]::SetEnvironmentVariable('OLLAMA_CONTEXT_LENGTH', "$ContextLength", 'User')
-  Ok "ustawiono zmienna uzytkownika (bylo: $(if ($current) { $current } else { 'brak' }))" "user variable set (was: $(if ($current) { $current } else { 'none' }))"
-} else {
-  Ok 'juz ustawione' 'already set'
+# 2. Ollama env (context, flash attention, KV cache) + restart -----------------
+# Flash attention + q8_0 KV cache keep qwen3.5:9b at 100% GPU with 8192 context on an 8 GB card
+# (11.11.2026: f16 KV = 12%/88% CPU/GPU, q8_0 = 100% GPU, 5.6 GB).
+Step "Ustawienia Ollamy (OLLAMA_CONTEXT_LENGTH=$ContextLength, KV $KvCacheType)" "Ollama settings (OLLAMA_CONTEXT_LENGTH=$ContextLength, KV $KvCacheType)"
+$ollamaEnv = [ordered]@{
+  OLLAMA_CONTEXT_LENGTH  = "$ContextLength"
+  OLLAMA_FLASH_ATTENTION = '1'
+  OLLAMA_KV_CACHE_TYPE   = $KvCacheType
 }
-$env:OLLAMA_CONTEXT_LENGTH = "$ContextLength"
+$changed = $false
+foreach ($name in $ollamaEnv.Keys) {
+  $want = $ollamaEnv[$name]
+  $current = [Environment]::GetEnvironmentVariable($name, 'User')
+  if ($current -ne $want) {
+    [Environment]::SetEnvironmentVariable($name, $want, 'User')
+    $changed = $true
+    Ok "$name=$want (bylo: $(if ($current) { $current } else { 'brak' }))" "$name=$want (was: $(if ($current) { $current } else { 'none' }))"
+  } else {
+    Ok "$name=$want juz ustawione" "$name=$want already set"
+  }
+  Set-Item -Path "Env:$name" -Value $want
+}
 if ($changed -or $RestartOllama) {
   $procs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -in @('ollama app', 'ollama') })
   if ($procs.Count -gt 0) {
@@ -132,7 +144,7 @@ if ($changed -or $RestartOllama) {
     Later 'Ollama nie jest zainstalowana: https://ollama.com' 'Ollama is not installed: https://ollama.com'
   }
   for ($i = 0; $i -lt 30 -and -not (Test-Ollama); $i++) { Start-Sleep -Seconds 1 }
-  if (Test-Ollama) { Ok 'Ollama dziala z nowym kontekstem' 'Ollama running with the new context' }
+  if (Test-Ollama) { Ok 'Ollama dziala z nowymi ustawieniami' 'Ollama running with the new settings' }
 } else {
   Info 'bez restartu Ollamy (nic sie nie zmienilo; wymus: -RestartOllama)' 'no Ollama restart (nothing changed; force: -RestartOllama)'
 }
