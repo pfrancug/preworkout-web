@@ -41,7 +41,7 @@ export const quickLogSchema = z.object({
         kind: z
           .enum(['single', 'superset', 'sequence'])
           .describe(
-            "single = one exercise; superset = exercises joined with '+' (alternated, each does all sets); sequence = exercises joined with '->' done in order as ONE set (combo / flow)",
+            "single = one exercise; sequence = combo: exercises done one after another with NO rest in between as ONE set ('A -> B', and 'A + B' unless it says superset); superset = only when the notes say superset / SS or the exercises alternate with their own rests (each does all its sets)",
           ),
         exercises: z
           .array(
@@ -52,6 +52,13 @@ export const quickLogSchema = z.object({
                 .nullable()
                 .describe(
                   'exact library name from search_exercises results, null if nothing fits',
+                ),
+              reps: z
+                .array(z.number())
+                .max(30)
+                .nullable()
+                .describe(
+                  'own reps of THIS exercise inside a combo, only when it differs from the item reps: a lead-in without a number gets [1] ("pullover + straight bar dips 6,6,6" -> pullover [1]), an explicit count is used ("2 pullover + 6 dips" -> pullover [2]); null otherwise (also for the last exercise)',
                 ),
             }),
           )
@@ -147,7 +154,8 @@ export const quickLogSystemPrompt = (lang: string, today: string): string =>
       '- Rest = restSeconds: "3min" / "3 min" = 180, "3:30min" (m:ss) = 210, "90s" = 90, "2\u2019" or "2\'" = 120. A time anywhere in the line (" - 3min", ", 3:30min,") is the rest between sets, unless it is a session length ("40 minutes session").',
       '- Added load applies to EVERY set of that exercise: "weighted pullups, 20kg" / "+20kg" / "20 kg" / "BW+10" -> weightKg 20 (BW+10 -> 10), unless given per set: "4@20, 3@25" -> reps [4, 3], setWeightsKg [20, 25], weightKg null. Negative load or assistance ("-20kg", "band", "red band") -> assistance other / band with assistanceNote "-20kg" / "red band", weightKg null.',
       '- Set notes: a word or phrase right after ONE set value belongs to THAT set only: "1 - false grip, 1 - false grip, 1 - wrist only" -> reps [1, 1, 1], setNotes ["false grip", "false grip", "wrist only"] (here " - " joins a set and its note, it is not rest). Words that describe the whole exercise go to the item notes: style before the name ("slow chest to bar" -> notes "slow", "deep dips" -> exercise Dip, notes "deep"), equipment, surface.',
-      '- "A + B 6,6,6" = ONE item, kind superset, exercises [A, B], reps [6, 6, 6].',
+      '- "A + B 6,6,6" with no rest between A and B = a COMBO: ONE item, kind sequence (one continuous chain, zero rest inside; the rest is only between whole combo sets). The numbers belong to the LAST exercise (B). An exercise before "+" without its own number is a lead-in / transition done ONCE per set: its exercise reps [1]. Example: "pullover + straight bar dips 6,6,6 - 3 min" = one pullover to get on top of the bar, then straight away 6 straight bar dips, three times -> {kind sequence, exercises [{written "pullover", name "Bar Pullover", reps [1]}, {written "straight bar dips", name "Straight Bar Dip", reps null}], reps [6,6,6], restSeconds 180}. NOT two exercises with 6,6,6 each and NOT a superset. Explicit counts stay: "2 pullover + 6 dips" -> pullover reps [2], item reps [6].',
+      '- Superset (kind superset, exercises alternate, each does all sets) ONLY when the notes say "superset" / "SS" or give separate rests for each: "SS: pike pu 8,8 + hollow hold 20s,20s - 90s" -> pike reps [8,8], item holdSeconds [20,20].',
       '- "A -> B -> C" = ONE item, kind sequence, exercises [A, B, C] in order; "1 rep" = reps [1]. Text before ":" (e.g. "transition freestyle") goes to notes.',
       '- "<skill> session ... 45 minutes" = ONE item with durationSeconds 2700 (no reps / holds); equipment / surface ("floor / paralettes") goes to notes. A skill session (handstand, planche, front lever...) uses the static hold exercise of that skill (e.g. Handstand Hold for free handstand practice).',
       '- Keep the order of the lines. Never merge two lines into one item and never invent sets, reps or exercises.',
@@ -155,8 +163,8 @@ export const quickLogSystemPrompt = (lang: string, today: string): string =>
     ].join('\n'),
     [
       'Example (different notes):',
-      'Notes: "12.3.2026 1h / ring rows 10,10,8 - 2min / pike pu + hollow hold 8,8 - 90s / planche lean session 20 min / muscle up -> dip 2 reps"',
-      'Items: {kind single, exercises [{written "ring rows", name "Ring Row"}], reps [10,10,8], restSeconds 120}; {kind superset, exercises [{written "pike pu", name "Pike Push-Up"}, {written "hollow hold", name "Hollow Body Hold"}], reps [8,8], restSeconds 90}; {kind single, exercises [{written "planche lean session", name "Planche Lean"}], reps [], durationSeconds 1200}; {kind sequence, exercises [{written "muscle up", name "Muscle-Up"}, {written "dip", name "Dip"}], reps [2]}.',
+      'Notes: "12.3.2026 1h / ring rows 10,10,8 - 2min / SS pike pu 8,8 + hollow hold 20s,20s - 90s / planche lean session 20 min / muscle up -> dip 2 reps"',
+      'Items: {kind single, exercises [{written "ring rows", name "Ring Row"}], reps [10,10,8], restSeconds 120}; {kind superset, exercises [{written "pike pu", name "Pike Push-Up", reps [8,8]}, {written "hollow hold", name "Hollow Body Hold"}], reps [], holdSeconds [20,20], restSeconds 90}; {kind single, exercises [{written "planche lean session", name "Planche Lean"}], reps [], durationSeconds 1200}; {kind sequence, exercises [{written "muscle up", name "Muscle-Up"}, {written "dip", name "Dip"}], reps [2]}.',
       'Example 2 (different notes): "weighted dips, 15kg, 2:30min, 5,5,4 / slow archer pu, 3 - left, 3 - right, 90s / pull-ups 5@10, 4@15 - 2\u2019 / band muscle up 3,3 - 3min"',
       'Items: {exercises [{written "weighted dips", name "Dip"}], reps [5,5,4], setNotes [], weightKg 15, restSeconds 150}; {exercises [{written "archer pu", name "Archer Push-Up"}], reps [3,3], setNotes ["left","right"], notes "slow", restSeconds 90}; {exercises [{written "pull-ups", name "Pull-Up"}], reps [5,4], setWeightsKg [10,15], weightKg null, restSeconds 120}; {exercises [{written "band muscle up", name "Muscle-Up"}], reps [3,3], assistance band, assistanceNote "band", restSeconds 180}.',
     ].join('\n'),
@@ -285,6 +293,135 @@ const statesSessionLength = (text: string): boolean => {
   );
 };
 
+const SUPERSET_RE = /\b(?:superset|super-set|ss)\b/i;
+
+/**
+ * "A + B 6,6,6" (no rest inside) is a combo: the counts belong to the last
+ * exercise, A is a lead-in done once per set. Conservative check on the pasted
+ * line: one line holds every written name in order, split by exactly one "+"
+ * between each, the parts before the last "+" have no digits (no own counts)
+ * and the line does not say superset / SS. Returns the number of lead-ins or 0.
+ */
+export const leadInCount = (text: string, written: string[]): number => {
+  const names = written.map((w) => w.trim().toLowerCase());
+  if (names.length < 2 || names.some((n) => !n)) {
+    return 0;
+  }
+  for (const raw of text.split('\n')) {
+    const line = raw.trim().toLowerCase();
+    const parts = line.split('+');
+    if (parts.length !== names.length || SUPERSET_RE.test(line)) {
+      continue;
+    }
+    if (
+      names.every((n, i) => parts[i].includes(n)) &&
+      parts.slice(0, -1).every((p) => !/\d/.test(p))
+    ) {
+      return names.length - 1;
+    }
+  }
+
+  return 0;
+};
+
+type Item = QuickLogOutput['items'][number];
+
+/**
+ * Code-side fix of "A + B 6,6,6" lines (see leadInCount): when the model made
+ * a superset or two single items with the same reps, the line becomes one
+ * combo (sequence) whose lead-ins do 1 rep per set. Returns the items and a
+ * warning for each fixed line.
+ */
+const normalizeComboLines = (
+  items: Item[],
+  text: string,
+): { items: Item[]; fixed: string[] } => {
+  const out: Item[] = [];
+  const fixed: string[] = [];
+  const asCombo = (exercises: Item['exercises'], base: Item): Item => {
+    const leads = exercises.length - 1;
+
+    return {
+      ...base,
+      kind: 'sequence',
+      exercises: exercises.map((e, i) => ({
+        ...e,
+        reps: i < leads ? [1] : null,
+      })),
+    };
+  };
+  for (const item of items) {
+    const prev = out[out.length - 1];
+    const written = (list: Item['exercises']) => list.map((e) => e.written);
+    if (
+      item.kind !== 'sequence' &&
+      item.exercises.length > 1 &&
+      leadInCount(text, written(item.exercises)) > 0 &&
+      (item.kind === 'superset' ||
+        item.exercises.some(
+          (e, i) =>
+            i < item.exercises.length - 1 && e.reps?.some((r) => r !== 1),
+        ))
+    ) {
+      out.push(asCombo(item.exercises, item));
+      fixed.push(written(item.exercises).join(' + '));
+      continue;
+    }
+    if (
+      item.kind === 'sequence' &&
+      leadInCount(text, written(item.exercises)) > 0 &&
+      item.exercises
+        .slice(0, -1)
+        .some((e) => !e.reps || e.reps.some((r) => r !== 1))
+    ) {
+      // Combo kept, but the lead-ins copied the counts (or have none): 1 rep
+      out.push(asCombo(item.exercises, item));
+      continue;
+    }
+    if (
+      prev &&
+      item.kind === 'single' &&
+      prev.kind === 'single' &&
+      item.exercises.length === 1 &&
+      prev.exercises.length === 1 &&
+      JSON.stringify(prev.reps) === JSON.stringify(item.reps) &&
+      leadInCount(text, written([...prev.exercises, ...item.exercises])) === 1
+    ) {
+      out[out.length - 1] = asCombo(
+        [...prev.exercises, ...item.exercises],
+        item,
+      );
+      fixed.push(written([...prev.exercises, ...item.exercises]).join(' + '));
+      continue;
+    }
+    out.push(item);
+  }
+
+  return { items: out, fixed };
+};
+
+/** "1× Bar Pullover → 6× Straight Bar Dip" (counts of a combo with lead-ins). */
+const comboNote = (
+  names: string[],
+  own: (number[] | null)[],
+  reps: (number | null)[],
+): string => {
+  const last = reps.filter((r): r is number => r !== null);
+  const same = last.length > 0 && last.every((r) => r === last[0]);
+
+  return names
+    .map((name, i) => {
+      if (i < names.length - 1) {
+        const n = own[i]?.[0];
+
+        return n ? `${n}\u00D7 ${name}` : name;
+      }
+
+      return same ? `${last[0]}\u00D7 ${name}` : name;
+    })
+    .join(' \u2192 ');
+};
+
 /** Validated model output -> workout draft + review entries. */
 export const buildQuickLog = (
   db: DB,
@@ -300,8 +437,14 @@ export const buildQuickLog = (
   }
   const exercises: IWorkoutExercise[] = [];
   const entries: IQuickLogEntry[] = [];
+  const combos = normalizeComboLines(output.items, text);
+  for (const line of combos.fixed) {
+    warnings.push(
+      `"${line}": done as one combo (no rest inside), counts belong to the last exercise, lead-ins 1 rep per set.`,
+    );
+  }
 
-  output.items.forEach((item, itemIndex) => {
+  combos.items.forEach((item, itemIndex) => {
     const rest = clampNum(item.restSeconds, MAX_SECONDS, true);
     // Negative load = assistance (e.g. "-20kg" on a machine / counterweight)
     const negative =
@@ -350,12 +493,35 @@ export const buildQuickLog = (
 
     if (item.kind === 'sequence' && resolved.length > 1) {
       const index = exercises.length;
+      // Lead-ins with own counts ("1 pullover + 6 dips"): the set reps are the
+      // last exercise's; the per-exercise counts go to the note
+      const own = item.exercises.map((e) =>
+        e.reps
+          ? e.reps
+              .map((r) => clampNum(r, MAX_REPS, true))
+              .filter((r): r is number => r !== null)
+          : null,
+      );
+      // Only for "A + B 6,6,6" lines or real counts ("2 pullover + 6 dips");
+      // a "->" flow of single reps gets no note
+      const hasLeadIns =
+        leadInCount(
+          text,
+          item.exercises.map((e) => e.written),
+        ) > 0 || own.slice(0, -1).some((o) => o?.some((r) => r !== 1));
+      const counts = hasLeadIns
+        ? comboNote(
+            resolved.map((r, i) => r.name ?? item.exercises[i].written),
+            own,
+            reps,
+          )
+        : '';
       exercises.push({
         id: randomUUID(),
         exerciseId: resolved[0].exerciseId ?? '',
         planExerciseId: null,
         variant: null,
-        notes,
+        notes: [counts, notes].filter(Boolean).join('; ').slice(0, 1000),
         groupId: null,
         sequence: resolved.map((r) => r.exerciseId ?? ''),
         sets: finalSets,
@@ -368,7 +534,23 @@ export const buildQuickLog = (
     }
     const groupId =
       item.kind === 'superset' && resolved.length > 1 ? randomUUID() : null;
-    for (const r of resolved) {
+    resolved.forEach((r, position) => {
+      // Superset member with its own counts ("SS pike pu 8,8 + hollow hold 20s,20s")
+      const own = (item.exercises[position].reps ?? [])
+        .map((v) => clampNum(v, MAX_REPS, true))
+        .filter((v): v is number => v !== null);
+      const sets =
+        own.length > 0
+          ? Array.from(
+              { length: Math.max(own.length, finalSets.length) },
+              (_, i) => ({
+                ...(finalSets[i] ?? finalSets[0]),
+                reps: own[i] ?? own[own.length - 1],
+                holdSeconds: null,
+                durationSeconds: null,
+              }),
+            )
+          : finalSets.map((s) => ({ ...s }));
       entries.push({ exerciseIndex: exercises.length, position: 0, ...r });
       exercises.push({
         id: randomUUID(),
@@ -378,9 +560,9 @@ export const buildQuickLog = (
         notes,
         groupId,
         sequence: [],
-        sets: finalSets.map((s) => ({ ...s })),
+        sets,
       });
-    }
+    });
   });
 
   let duration = clampNum(output.durationMin, 1440, true);
