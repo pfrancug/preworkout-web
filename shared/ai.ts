@@ -75,3 +75,54 @@ export interface IAiChatRequest {
   /** Compact summary of older messages (client-side) */
   conversationSummary?: string;
 }
+
+// Tasks and reports
+
+/** Everything the AI is used for; each has its own prompt and settings (server/ai/tasks.ts). */
+export const AI_TASKS = [
+  'chat',
+  'evaluate',
+  'cycle_summary',
+  'nutrition_summary',
+  'plan_adjustment',
+] as const;
+export type AiTask = (typeof AI_TASKS)[number];
+
+/** Tasks that produce a saved text report. */
+export const REPORT_TYPES = [
+  'evaluate',
+  'cycle_summary',
+  'nutrition_summary',
+] as const;
+export type ReportType = (typeof REPORT_TYPES)[number];
+
+export interface IAiReportSummary {
+  id: number;
+  type: ReportType;
+  /** YYYY-MM-DD, inclusive */
+  dateFrom: string;
+  dateTo: string;
+  provider: AiProvider;
+  model: string;
+  lang: string;
+  createdAt: string;
+}
+
+export interface IAiReport extends IAiReportSummary {
+  /** Markdown answer of the model */
+  content: string;
+  /** Code-computed data the model was given (JSON) */
+  facts: unknown;
+}
+
+export interface IAiReportRequest {
+  type: ReportType;
+  provider: AiProvider;
+  lang: string;
+  /** Range: `days` ending today, or `from` / `to`; cycle_summary defaults to the active plan */
+  days?: number;
+  from?: string;
+  to?: string;
+  /** Optional extra question / focus from the coach */
+  focus?: string;
+}

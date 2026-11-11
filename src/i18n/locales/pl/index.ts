@@ -5,6 +5,7 @@ import chat from './chat.json';
 import common from './common.json';
 import dashboard from './dashboard.json';
 import diary from './diary.json';
+import reports from './reports.json';
 import settings from './settings.json';
 import training from './training.json';
 
@@ -18,4 +19,5 @@ export const pl = {
   ...calculator,
   ...settings,
   ...training,
+  ...reports,
 };

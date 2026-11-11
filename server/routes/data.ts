@@ -14,6 +14,7 @@ import { Hono } from 'hono';
 import * as repo from '../repository.ts';
 import { registerAiRoutes } from './ai.ts';
 import { registerAnalyticsRoutes } from './analytics.ts';
+import { registerReportRoutes } from './reports.ts';
 import { registerTrainingRoutes } from './training.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -219,6 +220,7 @@ export const createDataRoutes = (db: DB) => {
   registerTrainingRoutes(person, db);
   registerAnalyticsRoutes(person, db);
   registerAiRoutes(person, db);
+  registerReportRoutes(person, db);
 
   app.route('/people/:personId', person);
 

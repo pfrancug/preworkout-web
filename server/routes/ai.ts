@@ -25,13 +25,12 @@ import {
   xaiStatus,
 } from '../ai/provider.ts';
 import { aiSseResponse } from '../ai/stream.ts';
+import { AI_TASK_CONFIG } from '../ai/tasks.ts';
 import { createPersonTools } from '../ai/tools.ts';
 
 type PersonApp = Hono<{ Variables: { personId: string } }>;
 
 const MAX_PAYLOAD = 100_000;
-/** Small local models get fewer tool round-trips. */
-const MAX_STEPS = { xai: 5, local: 4 } as const;
 
 const chatRequestSchema = z.object({
   provider: z.enum(AI_PROVIDERS),
@@ -127,11 +126,11 @@ export const registerAiRoutes = (person: PersonApp, db: DB) => {
             ...body.messages,
             { role: 'user' as const, content: body.userMessage },
           ],
-          temperature: body.provider === 'local' ? 0.6 : 0.7,
+          temperature: AI_TASK_CONFIG.chat.temperature[body.provider],
           maxRetries: 0,
           abortSignal,
           tools: createPersonTools(db, personId),
-          stopWhen: stepCountIs(MAX_STEPS[body.provider]),
+          stopWhen: stepCountIs(AI_TASK_CONFIG.chat.maxSteps[body.provider]),
         }),
     });
   });

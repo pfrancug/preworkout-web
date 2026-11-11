@@ -7,6 +7,7 @@ export * from './diary';
 export * from './http';
 export * from './messages';
 export * from './people';
+export * from './reports';
 export * from './settings';
 export * from './training';
 export * from './types';

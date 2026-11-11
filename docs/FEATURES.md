@@ -17,6 +17,7 @@ Routing: `src/AppRoutes.tsx`. Nav: `src/components/AppSidebar.tsx`. Page titles:
 | `/calendar`                      | `CalendarPage`            | FullCalendar: activities and notes                                                                                                      |
 | `/calculator`                    | `CalculatorPage`          | TDEE / calorie targets from the profile; save the daily kcal/macro goal                                                                 |
 | `/chat`                          | `ChatPage`                | AI assistant (also available as the right-hand panel)                                                                                   |
+| `/reports`                       | `ReportsPage`             | AI reports per person: results evaluation, training cycle summary, weight / kcal / macro summary (generate, read, delete)               |
 | `/settings`                      | redirect                  | → `/settings/profile`                                                                                                                   |
 | `/settings/profile`              | `ProfileSettingsPage`     | Profile of the **active person**: name, age, height, sex, avatar                                                                        |
 | `/settings/categories`           | `CategoriesSettingsPage`  | Custom activity categories of the active person                                                                                         |
@@ -44,7 +45,7 @@ Unknown paths redirect to `/`.
 
 ## Data model (SQLite)
 
-Schema: `db/migrations/*.sql` (applied on server start, tracked in `schema_migrations`): `001_init` core, `002_training` training tables, `003_seed_exercises` exercise library seed, `004_chat_provider` provider/model per chat message, `005_nutrition_goals` daily kcal/macro goal, `006_exercises_fts` FTS5 index of the exercise library. SQL lives in `server/repository.ts` and `server/training/*.ts`; shared types in `shared/types.ts` and `shared/training.ts` (zod).
+Schema: `db/migrations/*.sql` (applied on server start, tracked in `schema_migrations`): `001_init` core, `002_training` training tables, `003_seed_exercises` exercise library seed, `004_chat_provider` provider/model per chat message, `005_nutrition_goals` daily kcal/macro goal, `006_exercises_fts` FTS5 index of the exercise library, `007_ai_reports` saved AI reports. SQL lives in `server/repository.ts` and `server/training/*.ts`; shared types in `shared/types.ts` and `shared/training.ts` (zod).
 
 | Table                               | Contents                                                                                                                                                                                                                                                            |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -56,6 +57,7 @@ Schema: `db/migrations/*.sql` (applied on server start, tracked in `schema_migra
 | `calendar_notes`                    | Per person: date → note                                                                                                                                                                                                                                             |
 | `chat_messages`                     | Per person: AI chat history (`role`, `parts` JSON, optional attached dataset, `provider` + `model` of answers)                                                                                                                                                      |
 | `nutrition_goals`                   | Per person: daily goal — `kcal`, optional `protein` / `fat` / `carbs` (g)                                                                                                                                                                                           |
+| `ai_reports`                        | Per person: saved AI report — `type`, date range, `provider` + `model`, `lang`, `focus`, markdown `content`, `facts` JSON the model got                                                                                                                             |
 | `exercises`                         | Shared library: name, `modality` (calisthenics now; gym/cardio/mobility ready), category, muscles, equipment, difficulty, `measurement` (reps / hold / reps_weight / distance_time), variants, prev/next progression links, source + license, `is_custom`, archived |
 | `exercises_fts`                     | FTS5 (`unicode61`, diacritics-insensitive) over name, aliases, family, muscles, category, equipment, description; kept in sync by triggers                                                                                                                          |
 | `training_plans`                    | Per person: name, goal, notes, start/end, weeks, `is_active` (max one per person)                                                                                                                                                                                   |
@@ -90,6 +92,7 @@ Hono on `@hono/node-server`, run with `tsx`; binds to `127.0.0.1:${API_PORT:-300
 | `GET /api/ai/status`                                                                                         | xAI key present? Ollama reachable, which models are pulled, model in use                                                                                                  |
 | `POST /api/ai/warmup`                                                                                        | Load the local model into memory now (time-boxed); `503` + `code` on failure                                                                                              |
 | `POST /api/people/:id/ai/chat`                                                                               | SSE chat (`meta` → `text` chunks → `[DONE]`, or `error`) with the chosen provider, person-scoped tools and the fact pack; `503` + `code` when the provider is unavailable |
+| `POST /api/people/:id/ai/reports`, `GET …/ai/reports[/:reportId]`, `DELETE …/ai/reports/:reportId`           | Report generation as SSE (same events as the chat, then `{ report }`), list, read (with facts), delete                                                                    |
 
 Client: `src/lib/api/*` (fetch + a small subscribe/invalidate store; mutations refetch). Env: `XAI_API_KEY` (xAI only), `OLLAMA_BASE_URL` / `OLLAMA_MODEL` / `OLLAMA_FALLBACK_MODEL` (local AI), optional `XAI_MODEL`, `SQLITE_PATH`, `API_PORT`.
 
@@ -112,6 +115,12 @@ Client: `src/lib/api/*` (fetch + a small subscribe/invalidate store; mutations r
 - Dashboard: `AnalyticsSection` (7 / 28 / 90 days) with stat cards and an exercise progress table; refreshed after diary, calendar, workout or goal changes. The same numbers are the AI fact pack and tools.
 
 ---
+
+## AI reports
+
+- `server/ai/tasks.ts`: one registry of AI tasks (`chat`, `evaluate`, `cycle_summary`, `nutrition_summary`, `plan_adjustment`) — tools on/off, max steps, temperature per provider, output (stream / object), what is pre-fetched, where it is saved. All tasks use the chosen provider's active model.
+- Reports get **pre-fetched facts** instead of tools (`server/ai/prefetch.ts`, `server/ai/planFacts.ts`), so a small local model needs one call: evaluation = stats vs the previous period, exercise progress, workouts, plan adherence (planned vs logged sessions), notes; cycle summary = active plan targets vs best sets (range = the plan's start–end, else 28 days), cycle report, adherence; nutrition = weight trend, kcal / macros vs goal (±10%), weekly averages, previous period.
+- Per-task prompts (`server/ai/prompts.ts`, answer in the UI language, fixed markdown sections). The answer, provider, model and facts are saved in `ai_reports`.
 
 ## AI chat
 

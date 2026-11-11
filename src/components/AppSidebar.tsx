@@ -19,6 +19,7 @@ import {
   CalendarDays,
   ClipboardList,
   Dumbbell,
+  FileText,
   Globe,
   Home,
   Library,
@@ -56,6 +57,11 @@ const menuItems = [
     titleKey: 'nav.chat',
     icon: MessageSquare,
     path: '/chat',
+  },
+  {
+    titleKey: 'nav.reports',
+    icon: FileText,
+    path: '/reports',
   },
 ];
 

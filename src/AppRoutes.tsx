@@ -5,6 +5,7 @@ import { CalendarPage } from '@pages/CalendarPage';
 import { ChatPage } from '@pages/ChatPage';
 import { DiaryPage } from '@pages/DiaryPage';
 import { MainPage } from '@pages/MainPage';
+import { ReportsPage } from '@pages/ReportsPage';
 import { CategoriesSettingsPage } from '@pages/settings/CategoriesSettingsPage';
 import { PreferencesSettingsPage } from '@pages/settings/PreferencesSettingsPage';
 import { ProfileSettingsPage } from '@pages/settings/ProfileSettingsPage';
@@ -26,6 +27,8 @@ const PageRoutes = () => (
     <Route element={<CalendarPage />} path={'/calendar'} />
 
     <Route element={<CalculatorPage />} path={'/calculator'} />
+
+    <Route element={<ReportsPage />} path={'/reports'} />
 
     <Route element={<WorkoutsPage />} path={'/workouts'} />
 

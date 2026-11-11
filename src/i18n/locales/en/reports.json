@@ -1,0 +1,27 @@
+{
+  "reports": {
+    "title": "AI reports",
+    "description": "The code computes the numbers (stats, progress, adherence) and the model interprets them. Reports are saved per person.",
+    "types": {
+      "evaluate": "Results evaluation",
+      "cycle_summary": "Training cycle summary",
+      "nutrition_summary": "Weight, kcal & macros"
+    },
+    "new": {
+      "title": "New report",
+      "description": "Pick a report and a range; the local model can take a minute or two.",
+      "type": "Report",
+      "range": "Range",
+      "planCycle": "Active plan cycle (or 28 days)",
+      "focus": "Focus (optional)",
+      "focusPlaceholder": "e.g. the pull-up progression, or the shoulder discomfort",
+      "generate": "Generate report",
+      "waiting": "{{model}} is reading the data…"
+    },
+    "saved": "Saved reports",
+    "empty": "No reports yet.",
+    "loading": "Loading…",
+    "loadError": "Could not load the report.",
+    "delete": "Delete report"
+  }
+}

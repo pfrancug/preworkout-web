@@ -273,7 +273,8 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 - [x] Narzędzia read-only przypięte do `personId` po stronie serwera: `get_profile`, `get_nutrition_summary`, `get_weight_trend`, `get_training_summary`, `get_notes`, `get_cycle_report` (+ istniejące `calculate_daily_calories`) — oraz `get_exercise_progress` i `search_exercises` (FTS5 od 13.7).
 - [x] Blok faktów (profil + analityka 7/28 dni + surowe ~14 dni) zamiast wysyłania całego datasetu z klienta — `server/ai/context.ts` (+ aktywny plan, ostatnie treningi).
 - [x] Prompt `chat`, odpowiedź w języku UI, `stopWhen` maks. 4 kroki (lokalnie; xAI 5).
-- [ ] Prompty `evaluate`, `adjust_plan`, `cycle_summary` + pre-fetch raportu dla zadań raportowych (razem z 13.5 / 13.6).
+- [x] Prompty `evaluate`, `cycle_summary`, `nutrition_summary` + pre-fetch danych dla zadań raportowych (`server/ai/prompts.ts`, `prefetch.ts`, rejestr zadań `tasks.ts`).
+- [ ] Prompt `adjust_plan` + pre-fetch (z 13.6).
 
 ### 13.4 Ustrukturyzowane dane treningowe
 
@@ -283,8 +284,8 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ### 13.5 Raporty (ocena wyników, podsumowanie cyklu)
 
-- [ ] Tabela `ai_reports` (osoba, typ, zakres dat, provider, model, treść, data).
-- [ ] Generowanie oceny tygodnia / cyklu i podsumowania cyklu; widok listy raportów per osoba.
+- [x] Tabela `ai_reports` (osoba, typ, zakres dat, provider, model, treść, data) — `007_ai_reports.sql` (+ `lang`, `focus`, `facts` JSON).
+- [x] Generowanie oceny tygodnia / cyklu i podsumowania cyklu; widok listy raportów per osoba — `/reports`: ocena wyników, podsumowanie cyklu (zakres z aktywnego planu), waga / kcal / makro; SSE, zapis, lista, usuwanie.
 
 ### 13.6 Dostosowanie planu
 

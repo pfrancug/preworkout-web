@@ -1,0 +1,27 @@
+{
+  "reports": {
+    "title": "Raporty AI",
+    "description": "Kod liczy liczby (statystyki, progres, realizację planu), a model je interpretuje. Raporty są zapisywane per osoba.",
+    "types": {
+      "evaluate": "Ocena wyników",
+      "cycle_summary": "Podsumowanie cyklu",
+      "nutrition_summary": "Waga, kcal i makro"
+    },
+    "new": {
+      "title": "Nowy raport",
+      "description": "Wybierz raport i zakres; lokalny model może potrzebować minuty lub dwóch.",
+      "type": "Raport",
+      "range": "Zakres",
+      "planCycle": "Cykl aktywnego planu (albo 28 dni)",
+      "focus": "Na czym się skupić (opcjonalnie)",
+      "focusPlaceholder": "np. progresja podciągania albo dyskomfort barku",
+      "generate": "Generuj raport",
+      "waiting": "{{model}} czyta dane…"
+    },
+    "saved": "Zapisane raporty",
+    "empty": "Brak raportów.",
+    "loading": "Ładowanie…",
+    "loadError": "Nie udało się wczytać raportu.",
+    "delete": "Usuń raport"
+  }
+}

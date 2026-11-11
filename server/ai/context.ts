@@ -13,12 +13,11 @@ import {
 } from '../analytics/index.ts';
 import { getPlan, listPlans } from '../training/plans.ts';
 import { listWorkouts } from '../training/workouts.ts';
+import { FACTS_RULE, languageName, PERSONA, SAFETY_RULE } from './prompts.ts';
 import { getProfile } from './tools.ts';
 
 const RAW_DIARY_DAYS = 14;
 const RECENT_WORKOUTS = 5;
-
-const LANGUAGES: Record<string, string> = { pl: 'Polish', en: 'English' };
 
 export const buildFacts = (db: DB, personId: string) => {
   const today = todayKey();
@@ -69,15 +68,15 @@ export const buildSystemPrompt = (
   lang: string,
   conversationSummary?: string,
 ): string => {
-  const language = LANGUAGES[lang.slice(0, 2)] ?? 'English';
+  const language = languageName(lang);
   const facts = JSON.stringify(buildFacts(db, personId));
 
   return [
-    'You are an experienced calisthenics coach and nutrition assistant working for a certified calisthenics trainer.',
+    PERSONA,
     `Always answer in ${language}. Be concise and practical; use short lists and tables where helpful.`,
-    'FACTS below were computed by code from the database (weights in kg, energy in kcal, dates YYYY-MM-DD). Use these numbers as they are; do not recompute averages or trends yourself.',
-    'For other date ranges, a cycle report, exercise progress, notes or exercise progressions, call the tools. Never invent data that is missing — say it is missing.',
-    'You give training and nutrition guidance, not medical diagnoses; suggest a doctor for pain or injuries.',
+    FACTS_RULE,
+    'For other date ranges, a cycle report, exercise progress, notes or exercise progressions, call the tools.',
+    SAFETY_RULE,
     `FACTS: ${facts}`,
     conversationSummary?.trim() ? conversationSummary.trim() : '',
   ]
