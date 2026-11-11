@@ -177,3 +177,13 @@ export interface DraftStatusProps {
 export interface UnsavedChangesDialogProps {
   blocker: Blocker;
 }
+
+export interface ExerciseRefChipProps {
+  exercise: IExercise;
+  byId: Map<string, IExercise>;
+}
+
+export interface ExerciseMarkdownProps {
+  text: string;
+  streaming?: boolean;
+}

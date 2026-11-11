@@ -291,6 +291,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 - [x] Tabela `ai_reports` (osoba, typ, zakres dat, provider, model, treść, data) — `007_ai_reports.sql` (+ `lang`, `focus`, `facts` JSON).
 - [x] Generowanie oceny tygodnia / cyklu i podsumowania cyklu; widok listy raportów per osoba — `/reports`: ocena wyników, podsumowanie cyklu (zakres z aktywnego planu), waga / kcal / makro; SSE, zapis, lista, usuwanie.
+- [x] Raporty w języku interfejsu (PL / EN) łącznie z nagłówkami i nagłówkami tabel (nagłówki podawane modelowi w danym języku); nazwy ćwiczeń zawsze po angielsku jak w bazie, oznaczane `[[Nazwa]]` i rozwiązywane w UI (dokładna nazwa / alias, potem FTS5 z kontrolą podobieństwa; nierozpoznane = zwykły tekst) jako wyróżniony chip z podpowiedzią (kategoria, rodzaj, poziom, mięśnie, sprzęt, łatwiejsze / trudniejsze, opis) — także w czacie (`ExerciseMarkdown`, `useExerciseRefs`, `src/lib/exerciseRefs.ts`).
 
 ### 13.6 Dostosowanie planu
 

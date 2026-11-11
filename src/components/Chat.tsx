@@ -3,6 +3,7 @@ import type { IAiChatRequest, IAiStreamMeta } from '@lib/api';
 import type { ChangeEvent, KeyboardEvent } from 'react';
 
 import { AiProviderSelect } from '@components/ai/AiProviderSelect';
+import { ExerciseMarkdown } from '@components/training/ExerciseMarkdown';
 import { Alert, AlertDescription, AlertTitle } from '@components/ui/alert';
 import { Button } from '@components/ui/button';
 import { ScrollArea } from '@components/ui/scroll-area';
@@ -29,7 +30,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Streamdown } from 'streamdown';
 
 const LoadingDots = () => (
   <div className={'flex items-center gap-1 py-1'}>
@@ -446,13 +446,10 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
                             'prose prose-sm dark:prose-invert max-w-full break-words [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_code]:break-all [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto'
                           }
                         >
-                          <Streamdown
-                            caret={isCurrentlyStreaming ? 'block' : undefined}
-                            isAnimating={isCurrentlyStreaming}
-                            mode={isCurrentlyStreaming ? 'streaming' : 'static'}
-                          >
-                            {message.parts[0].text}
-                          </Streamdown>
+                          <ExerciseMarkdown
+                            streaming={isCurrentlyStreaming}
+                            text={message.parts[0].text}
+                          />
                         </div>
                       )}
                     </div>

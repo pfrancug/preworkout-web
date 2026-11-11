@@ -18,27 +18,99 @@ export const FACTS_RULE =
 export const SAFETY_RULE =
   'You give training and nutrition guidance, not medical diagnoses; suggest a doctor for pain or injuries.';
 
-const TASK_INSTRUCTIONS: Record<Exclude<AiTask, 'chat'>, string> = {
-  evaluate: [
-    'Task: evaluate the training results of the period in FACTS.range (compare with previousPeriod and the plan adherence).',
-    'Format (markdown, max ~300 words): "## Summary" (2-3 sentences), "## What went well", "## What to improve", "## Next steps" (3 concrete, measurable actions for the next period).',
-    'Quote the key numbers (exercise bests vs previous, workouts per week, adherence). Mention notes about pain or fatigue if present.',
-  ].join('\n'),
-  cycle_summary: [
-    'Task: summarize the training cycle in FACTS.range for the trainer.',
-    'Format (markdown, max ~400 words): "## Cycle overview" (goal, dates, sessions done vs expected), "## Progress per exercise" (table: exercise | target | best now | best before), "## Consistency and recovery" (gaps, RPE, notes), "## Next cycle" (progressions to advance, exercises to hold or deload, with reasons).',
-    'Progress means: more reps, longer holds or more added kg at a similar RPE; no data = say "no sets logged".',
-  ].join('\n'),
-  nutrition_summary: [
-    'Task: summarize weight, calories and macros in FACTS.range.',
-    'Format (markdown, max ~300 words): "## Weight trend" (kg/week from FACTS, change, weekly averages), "## Calories and macros" (averages vs the saved goal, % of logged days within ±10% of the goal, protein g/kg), "## Consistency" (logged days), "## Recommendations" (2-4 concrete changes).',
-    'If no goal is saved, say so and judge against the trend instead.',
-  ].join('\n'),
-  plan_adjustment: [
-    'Task: propose changes to the training plan in FACTS.plan based on the results (FACTS.results) and adherence.',
-    'Rules: change only what the data supports; prefer small progressions (1-2 reps, 5-10 s holds, 2.5 kg) when targets were hit at a reasonable RPE; hold or regress when targets were missed or notes mention pain/fatigue.',
-    'Refer to days as their "ref" (D1, D2...) and plan exercises as their "ref" (E1, E2...). For "add" / "replace" give the exact exercise name from FACTS.candidates or the plan. Give a short reason for every change. Return an empty "changes" list when nothing should change.',
-  ].join('\n'),
+/**
+ * Exercise names stay exactly as in the library (English) and are marked
+ * [[Name]] so the UI can resolve them against the database and show details.
+ */
+export const EXERCISE_NAME_RULE =
+  'Exercise names: always write them exactly as in FACTS / tool results / the library (English, same spelling and capitalization), never translate them, and wrap every exercise name in double square brackets, e.g. [[Pull-Up]] or [[Australian Pull-Up]] — also in tables. Do not wrap anything else in [[ ]].';
+
+/** Report headings in the UI language (the model copies them verbatim). */
+const HEADINGS: Record<
+  'pl' | 'en',
+  Record<Exclude<AiTask, 'chat' | 'plan_adjustment'>, string[]>
+> = {
+  en: {
+    evaluate: ['Summary', 'What went well', 'What to improve', 'Next steps'],
+    cycle_summary: [
+      'Cycle overview',
+      'Progress per exercise',
+      'Consistency and recovery',
+      'Next cycle',
+    ],
+    nutrition_summary: [
+      'Weight trend',
+      'Calories and macros',
+      'Consistency',
+      'Recommendations',
+    ],
+  },
+  pl: {
+    evaluate: [
+      'Podsumowanie',
+      'Co poszło dobrze',
+      'Co poprawić',
+      'Następne kroki',
+    ],
+    cycle_summary: [
+      'Przegląd cyklu',
+      'Postęp w ćwiczeniach',
+      'Regularność i regeneracja',
+      'Następny cykl',
+    ],
+    nutrition_summary: [
+      'Trend wagi',
+      'Kalorie i makroskładniki',
+      'Regularność',
+      'Zalecenia',
+    ],
+  },
+};
+
+const headingsFor = (lang: string) =>
+  lang.slice(0, 2) === 'pl' ? HEADINGS.pl : HEADINGS.en;
+
+const TASK_INSTRUCTIONS: Record<
+  Exclude<AiTask, 'chat'>,
+  (lang: string) => string
+> = {
+  evaluate: (lang) => {
+    const [a, b, c, d] = headingsFor(lang).evaluate;
+
+    return [
+      'Task: evaluate the training results of the period in FACTS.range (compare with previousPeriod and the plan adherence).',
+      `Format (markdown, max ~300 words), exactly these headings: "## ${a}" (2-3 sentences), "## ${b}", "## ${c}", "## ${d}" (3 concrete, measurable actions for the next period).`,
+      'Quote the key numbers (exercise bests vs previous, workouts per week, adherence). Mention notes about pain or fatigue if present.',
+    ].join('\n');
+  },
+  cycle_summary: (lang) => {
+    const [a, b, c, d] = headingsFor(lang).cycle_summary;
+    const cols =
+      lang.slice(0, 2) === 'pl'
+        ? 'ćwiczenie | cel | najlepszy teraz | najlepszy wcześniej'
+        : 'exercise | target | best now | best before';
+
+    return [
+      'Task: summarize the training cycle in FACTS.range for the trainer.',
+      `Format (markdown, max ~400 words), exactly these headings: "## ${a}" (goal, dates, sessions done vs expected), "## ${b}" (table: ${cols}), "## ${c}" (gaps, RPE, notes), "## ${d}" (progressions to advance, exercises to hold or deload, with reasons).`,
+      'Progress means: more reps, longer holds or more added kg at a similar RPE; no data = say that no sets were logged.',
+    ].join('\n');
+  },
+  nutrition_summary: (lang) => {
+    const [a, b, c, d] = headingsFor(lang).nutrition_summary;
+
+    return [
+      'Task: summarize weight, calories and macros in FACTS.range.',
+      `Format (markdown, max ~300 words), exactly these headings: "## ${a}" (kg/week from FACTS, change, weekly averages), "## ${b}" (averages vs the saved goal, % of logged days within ±10% of the goal, protein g/kg), "## ${c}" (logged days), "## ${d}" (2-4 concrete changes).`,
+      'If no goal is saved, say so and judge against the trend instead.',
+    ].join('\n');
+  },
+  plan_adjustment: () =>
+    [
+      'Task: propose changes to the training plan in FACTS.plan based on the results (FACTS.results) and adherence.',
+      'Rules: change only what the data supports; prefer small progressions (1-2 reps, 5-10 s holds, 2.5 kg) when targets were hit at a reasonable RPE; hold or regress when targets were missed or notes mention pain/fatigue.',
+      'Refer to days as their "ref" (D1, D2...) and plan exercises as their "ref" (E1, E2...). For "add" / "replace" give the exact exercise name from FACTS.candidates or the plan (English, without [[ ]]). Give a short reason for every change. Return an empty "changes" list when nothing should change.',
+    ].join('\n'),
 };
 
 /** Full system prompt of a report / plan task. */
@@ -50,10 +122,11 @@ export const taskSystemPrompt = (
 ): string =>
   [
     PERSONA,
-    `Always answer in ${languageName(lang)}. Be concise and practical.`,
+    `Always answer in ${languageName(lang)}: every sentence, heading and table header, even though these instructions and FACTS keys are English. Be concise and practical.`,
     FACTS_RULE,
     SAFETY_RULE,
-    TASK_INSTRUCTIONS[task],
+    TASK_INSTRUCTIONS[task](lang),
+    task === 'plan_adjustment' ? '' : EXERCISE_NAME_RULE,
     coachBlock(AI_TASK_CONFIG[task].coach),
     focus?.trim() ? `The trainer's focus for this report: ${focus.trim()}` : '',
     `FACTS: ${JSON.stringify(facts)}`,

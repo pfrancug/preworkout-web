@@ -13,7 +13,13 @@ import {
 } from '../analytics/index.ts';
 import { getPlan, listPlans } from '../training/plans.ts';
 import { listWorkouts } from '../training/workouts.ts';
-import { FACTS_RULE, languageName, PERSONA, SAFETY_RULE } from './prompts.ts';
+import {
+  EXERCISE_NAME_RULE,
+  FACTS_RULE,
+  languageName,
+  PERSONA,
+  SAFETY_RULE,
+} from './prompts.ts';
 import { getProfile } from './tools.ts';
 
 const RAW_DIARY_DAYS = 14;
@@ -77,6 +83,7 @@ export const buildSystemPrompt = (
     FACTS_RULE,
     'For other date ranges, a cycle report, exercise progress, notes or exercise progressions, call the tools. For programming advice (progressions, deloads, volume, protein, rate of weight change), read the coach notes with get_coach_notes and follow them.',
     SAFETY_RULE,
+    EXERCISE_NAME_RULE,
     `FACTS: ${facts}`,
     conversationSummary?.trim() ? conversationSummary.trim() : '',
   ]
