@@ -33,6 +33,8 @@ export interface PlanDayViewProps {
   day: IPlanDay;
   byId: Map<string, IExercise>;
   onLog?: () => void;
+  /** Start this day as a live workout */
+  onStart?: () => void;
 }
 
 export interface PlanExerciseViewProps {

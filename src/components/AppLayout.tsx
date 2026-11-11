@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { AppSidebar } from '@components/AppSidebar';
 import { Chat } from '@components/Chat';
+import { LiveResumeBanner } from '@components/live/LiveResumeBanner';
 import {
   RightPanel,
   RightPanelProvider,
@@ -35,6 +36,7 @@ const PAGE_TITLE_KEYS: Record<string, string> = {
   '/settings/preferences': 'nav.settingsPreferences',
   '/admin': 'nav.admin',
   '/workouts': 'nav.workouts',
+  '/live': 'nav.live',
   '/plans': 'nav.plans',
   '/exercises': 'nav.exercises',
 };
@@ -113,6 +115,8 @@ export const AppLayout = ({ chatContent, children }: AppLayoutProps) => {
               )}
             </div>
           </header>
+
+          <LiveResumeBanner />
 
           {isChat ? (
             <div className={'flex min-h-0 flex-1 flex-col overflow-hidden'}>

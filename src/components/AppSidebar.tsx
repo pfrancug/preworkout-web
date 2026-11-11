@@ -27,6 +27,7 @@ import {
   MessageSquare,
   SlidersHorizontal,
   Tags,
+  Timer,
   User,
   Users,
 } from 'lucide-react';
@@ -67,6 +68,11 @@ const menuItems = [
 ];
 
 const trainingItems = [
+  {
+    titleKey: 'nav.live',
+    icon: Timer,
+    path: '/live',
+  },
   {
     titleKey: 'nav.workouts',
     icon: Dumbbell,

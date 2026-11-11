@@ -20,12 +20,7 @@ Zrobione i sprawdzone na API / tymczasowej kopii bazy, ale nie przeklikane w UI:
 - [ ] Sekcja „Źródło / Source” w edytorze treningu: oryginalny tekst, tabela dopasowań i wyróżnienia zmian (przed i po zapisie).
 - [ ] Szybki zapis (`/workouts/quick`): przegląd, wybór ćwiczenia, „Pomiń”, „Dodaj jako alias”, przejście do edytora z wersją roboczą i zapis; superseria / kombinacja w edytorze.
 - [ ] Telefon: przy `npm run dev:all` otworzyć wypisany adres `http://192.168.x.x:5173` w tej samej Wi-Fi — lista, dodanie treningu (nowe id bez `randomUUID`), czat / szybki zapis (strumień przez proxy).
-
-## Prowadź trening (live workout)
-
-Szczegóły zrobionych punktów: [`docs/done/live-workout.md`](docs/done/live-workout.md).
-
-- [ ] Wejścia: „Prowadź” przy dniu w podglądzie planu, „Prowadź trening” na liście treningów, pozycja w menu (Trening) i karta na pulpicie (start / wznów), baner „Trening w toku” pod nagłówkiem każdej strony.
+- [ ] Prowadź trening na telefonie (`/live`, http w sieci domowej): start z dnia planu i na gorąco, przerwa (−15 / +15, pomiń, dźwięk / wibracja po odblokowaniu dotknięciem), stoper utrzymania, edycja serii, superseria / kombinacja, przeładowanie strony w trakcie przerwy, pauza, zakończenie → podgląd i kalendarz, porzucenie; poziomo; baner „Trening w toku” i karta na pulpicie; EN + PL.
 
 ## Mapa mięśni / model 3D
 

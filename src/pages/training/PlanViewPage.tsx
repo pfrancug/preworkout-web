@@ -156,6 +156,7 @@ const PlanView = ({ planId }: { planId: string }) => {
             day={day}
             key={day.id}
             onLog={() => navigate(`/workouts/new?plan=${planId}&day=${day.id}`)}
+            onStart={() => navigate(`/live?plan=${planId}&day=${day.id}`)}
           />
         ))}
       </div>

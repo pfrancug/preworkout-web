@@ -5,7 +5,7 @@ import { Button } from '@components/ui/button';
 import { Card, CardContent } from '@components/ui/card';
 import { formatTarget } from '@lib/training';
 import { formatSeconds } from '@lib/workoutView';
-import { Dumbbell, Hourglass, TrendingUp } from 'lucide-react';
+import { Dumbbell, Hourglass, Play, TrendingUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ExerciseName } from './ExerciseName';
@@ -66,7 +66,12 @@ const PlanExerciseView = ({ item, n, byId }: PlanExerciseViewProps) => {
 };
 
 /** Read-only plan day: name, week, exercises with targets. */
-export const PlanDayView = ({ day, byId, onLog }: PlanDayViewProps) => {
+export const PlanDayView = ({
+  day,
+  byId,
+  onLog,
+  onStart,
+}: PlanDayViewProps) => {
   const { t } = useTranslation();
 
   return (
@@ -81,12 +86,20 @@ export const PlanDayView = ({ day, byId, onLog }: PlanDayViewProps) => {
               </Badge>
             )}
           </div>
-          {onLog && (
-            <Button onClick={onLog} size={'sm'} variant={'secondary'}>
-              <Dumbbell className={'mr-2 h-4 w-4'} />
-              {t('training.plans.logDay')}
-            </Button>
-          )}
+          <div className={'flex flex-wrap gap-2'}>
+            {onLog && (
+              <Button onClick={onLog} size={'sm'} variant={'secondary'}>
+                <Dumbbell className={'mr-2 h-4 w-4'} />
+                {t('training.plans.logDay')}
+              </Button>
+            )}
+            {onStart && day.exercises.length > 0 && (
+              <Button onClick={onStart} size={'sm'}>
+                <Play className={'mr-2 h-4 w-4'} />
+                {t('training.live.startDay')}
+              </Button>
+            )}
+          </div>
         </div>
 
         {day.notes.trim() && (
