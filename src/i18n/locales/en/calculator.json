@@ -42,6 +42,20 @@
       "midLoss": "Mild Weight Loss",
       "loss": "Weight Loss",
       "extreme": "Extreme Weight Loss"
+    },
+    "goal": {
+      "title": "Daily goal",
+      "description": "Saved goal of the active person. The dashboard and AI reports show how many logged days were within ±10% of it.",
+      "kcal": "Calories (kcal)",
+      "protein": "Protein (g)",
+      "fat": "Fat (g)",
+      "carbs": "Carbs (g)",
+      "tolerance": "A day counts as on target when the value is within ±10% of the goal. Macros are optional.",
+      "suggestMacros": "Suggest macros for {{weight}} kg",
+      "save": "Save goal",
+      "clear": "Remove goal",
+      "saved": "Goal saved",
+      "cleared": "Goal removed"
     }
   }
 }

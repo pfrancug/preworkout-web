@@ -59,3 +59,11 @@ export const invalidateResource = async (key: string): Promise<void> => {
     console.error(`Failed to refresh ${key}`, err);
   }
 };
+
+/** Refetches every subscribed resource whose key starts with `prefix`. */
+export const invalidateResourcePrefix = async (
+  prefix: string,
+): Promise<void> => {
+  const keys = [...resources.keys()].filter((k) => k.startsWith(prefix));
+  await Promise.all(keys.map((k) => invalidateResource(k)));
+};

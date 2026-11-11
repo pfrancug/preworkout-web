@@ -9,6 +9,7 @@ import type {
   IWorkoutSummary,
 } from './types';
 
+import { invalidateAnalytics } from './analytics';
 import { personPath, request } from './http';
 import { invalidateResource, subscribeResource } from './store';
 
@@ -114,6 +115,7 @@ export const deletePlan = async (
   );
   await invalidateResource(plansKey(personId));
   await invalidateResource(workoutsKey(personId));
+  await invalidateAnalytics(personId);
 };
 
 // Workout logs
@@ -156,6 +158,7 @@ export const saveWorkout = async (
       )
     : await request<IWorkout>('POST', workoutsPath(personId), input);
   await invalidateResource(workoutsKey(personId));
+  await invalidateAnalytics(personId);
 
   return workout;
 };
@@ -169,4 +172,5 @@ export const deleteWorkout = async (
     `${workoutsPath(personId)}/${encodeURIComponent(workoutId)}`,
   );
   await invalidateResource(workoutsKey(personId));
+  await invalidateAnalytics(personId);
 };

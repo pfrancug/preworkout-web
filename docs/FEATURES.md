@@ -15,7 +15,7 @@ Routing: `src/AppRoutes.tsx`. Nav: `src/components/AppSidebar.tsx`. Page titles:
 | `/`, `/dashboard`                | `MainPage`                | Charts / today overview (`TodayPanel`, spark charts)                                                                                    |
 | `/diary`                         | `DiaryPage`               | Daily weight + macros table                                                                                                             |
 | `/calendar`                      | `CalendarPage`            | FullCalendar: activities and notes                                                                                                      |
-| `/calculator`                    | `CalculatorPage`          | TDEE / calorie targets from the profile                                                                                                 |
+| `/calculator`                    | `CalculatorPage`          | TDEE / calorie targets from the profile; save the daily kcal/macro goal                                                                 |
 | `/chat`                          | `ChatPage`                | AI assistant (also available as the right-hand panel)                                                                                   |
 | `/settings`                      | redirect                  | → `/settings/profile`                                                                                                                   |
 | `/settings/profile`              | `ProfileSettingsPage`     | Profile of the **active person**: name, age, height, sex, avatar                                                                        |
@@ -44,7 +44,7 @@ Unknown paths redirect to `/`.
 
 ## Data model (SQLite)
 
-Schema: `db/migrations/*.sql` (applied on server start, tracked in `schema_migrations`): `001_init` core, `002_training` training tables, `003_seed_exercises` exercise library seed, `004_chat_provider` provider/model per chat message. SQL lives in `server/repository.ts` and `server/training/*.ts`; shared types in `shared/types.ts` and `shared/training.ts` (zod).
+Schema: `db/migrations/*.sql` (applied on server start, tracked in `schema_migrations`): `001_init` core, `002_training` training tables, `003_seed_exercises` exercise library seed, `004_chat_provider` provider/model per chat message, `005_nutrition_goals` daily kcal/macro goal. SQL lives in `server/repository.ts` and `server/training/*.ts`; shared types in `shared/types.ts` and `shared/training.ts` (zod).
 
 | Table                               | Contents                                                                                                                                                                                                                                                            |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -55,6 +55,7 @@ Schema: `db/migrations/*.sql` (applied on server start, tracked in `schema_migra
 | `calendar_entries`                  | Per person: date, activity/custom entry, time range, note                                                                                                                                                                                                           |
 | `calendar_notes`                    | Per person: date → note                                                                                                                                                                                                                                             |
 | `chat_messages`                     | Per person: AI chat history (`role`, `parts` JSON, optional attached dataset, `provider` + `model` of answers)                                                                                                                                                      |
+| `nutrition_goals`                   | Per person: daily goal — `kcal`, optional `protein` / `fat` / `carbs` (g)                                                                                                                                                                                           |
 | `exercises`                         | Shared library: name, `modality` (calisthenics now; gym/cardio/mobility ready), category, muscles, equipment, difficulty, `measurement` (reps / hold / reps_weight / distance_time), variants, prev/next progression links, source + license, `is_custom`, archived |
 | `training_plans`                    | Per person: name, goal, notes, start/end, weeks, `is_active` (max one per person)                                                                                                                                                                                   |
 | `plan_days`, `plan_exercises`       | Plan days (optional week) and exercises with targets: sets, reps/hold range, +kg, RPE, rest, progression target                                                                                                                                                     |
@@ -83,6 +84,7 @@ Hono on `@hono/node-server`, run with `tsx`; binds to `127.0.0.1:${API_PORT:-300
 | `GET/POST /api/people/:id/plans`, `GET/PUT/DELETE …/plans/:planId`, `POST …/plans/:planId/activate`          | Training plans with days + exercises (full document PUT; items keep their ids)                                                                                            |
 | `GET/POST /api/people/:id/workouts[?from&to]`, `GET/PUT/DELETE …/workouts/:workoutId`                        | Workout sessions with exercises + sets                                                                                                                                    |
 | `GET /api/people/:id/analytics/summary?days=` (or `from`/`to`), `…/analytics/exercises`, `…/analytics/cycle` | Code-computed stats: weight trend, nutrition, activities/workouts, per-exercise progress; cycle report vs the previous period                                             |
+| `GET/PUT /api/people/:id/goals`                                                                              | Daily kcal / macro goal (`null` values; all `null` removes it)                                                                                                            |
 | `GET /api/ai/status`                                                                                         | xAI key present? Ollama reachable, which models are pulled, model in use                                                                                                  |
 | `POST /api/people/:id/ai/chat`                                                                               | SSE chat (`meta` → `text` chunks → `[DONE]`, or `error`) with the chosen provider, person-scoped tools and the fact pack; `503` + `code` when the provider is unavailable |
 
@@ -101,9 +103,10 @@ Client: `src/lib/api/*` (fetch + a small subscribe/invalidate store; mutations r
 
 ## Statistics (code-computed)
 
-- `server/analytics/` (pure SQL/TS, no AI): weight (7-day averages, kg/week regression slope, change, min/max), nutrition (averages on logged days, protein g/kg, logging adherence, completed days), activities (calendar entries per category, per week, training days, longest break) and logged workouts (count, minutes, RPE).
+- `server/analytics/` (pure SQL/TS, no AI): weight (7-day averages, kg/week regression slope, change, min/max), nutrition (averages on logged days, protein g/kg, logging adherence, completed days, % of logged days within ±10% of the saved kcal / macro goal — the current goal is applied to the whole range), activities (calendar entries per category, per week, training days, longest break) and logged workouts (count, minutes, RPE).
 - Exercise progress (from the workout log, warm-ups excluded): max reps, max hold, max added kg, total reps / hold seconds, volume (reps × kg), sessions — compared with the same-length previous period.
-- Dashboard: `AnalyticsSection` (7 / 28 / 90 days) with stat cards and an exercise progress table. The same numbers are the AI fact pack and tools.
+- Daily goal (`nutrition_goals`, one per person): set on the Calculator page (presets from the TDEE result, macro suggestion 1.8 g protein + 0.8 g fat per kg, carbs from the rest).
+- Dashboard: `AnalyticsSection` (7 / 28 / 90 days) with stat cards and an exercise progress table; refreshed after diary, calendar, workout or goal changes. The same numbers are the AI fact pack and tools.
 
 ---
 

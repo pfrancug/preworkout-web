@@ -8,6 +8,7 @@ import { tool } from 'ai';
 import { z } from 'zod';
 
 import { nutritionSummary, weightTrend } from '../analytics/body.ts';
+import { getGoal } from '../analytics/goals.ts';
 import {
   cycleReport,
   exerciseProgress,
@@ -80,13 +81,14 @@ export const getProfile = (db: DB, personId: string) => {
     heightCm: Number(settings?.height) || null,
     sex: settings?.sex || null,
     latestWeight: latestWeight(db, personId, today),
+    nutritionGoal: getGoal(db, personId),
   };
 };
 
 export const createPersonTools = (db: DB, personId: string) => ({
   get_profile: tool({
     description:
-      'Profile of the person: age, height, sex, latest weight, today.',
+      'Profile of the person: age, height, sex, latest weight, saved daily kcal/macro goal, today.',
     inputSchema: z.object({}),
     execute: async () => getProfile(db, personId),
   }),
@@ -102,7 +104,7 @@ export const createPersonTools = (db: DB, personId: string) => ({
   }),
   get_nutrition_summary: tool({
     description:
-      'Average kcal and macros on logged days, protein g/kg, logging adherence for a date range.',
+      'Average kcal and macros on logged days, protein g/kg, logging adherence and % of days within ±10% of the saved goal for a date range.',
     inputSchema: rangeInput,
     execute: async (input) => {
       const range = resolveRange(input);

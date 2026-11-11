@@ -7,6 +7,7 @@ import type {
 import type { DB } from '../db.ts';
 
 import { addDays, diffDays, mean, round } from './dates.ts';
+import { getGoal, withinGoalPct } from './goals.ts';
 
 interface DiaryRow {
   date: string;
@@ -120,6 +121,7 @@ export const nutritionSummary = (
     );
   const protein = avgOf('protein');
   const weight = latestWeight(db, personId, range.to)?.weight ?? null;
+  const goal = getGoal(db, personId);
 
   return {
     loggedDays: logged.length,
@@ -133,5 +135,7 @@ export const nutritionSummary = (
     proteinPerKg:
       protein !== null && weight ? round(protein / weight, 2) : null,
     completedDays: rows.filter((r) => r.completed === 1).length,
+    goal,
+    withinGoalPct: withinGoalPct(logged, goal),
   };
 };

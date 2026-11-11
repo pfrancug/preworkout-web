@@ -1,5 +1,6 @@
 import type { ICalculatorForm } from './types';
 
+import { NutritionGoalCard } from '@components/goals/NutritionGoalCard';
 import { CALCULATOR_DEFAULTS } from '@constants/storage';
 import { useDataSet } from '@contexts/useDataSet';
 import { useSettings } from '@contexts/useSettings';
@@ -75,6 +76,15 @@ export const CalculatorPage = () => {
       <CalculatorForm onChange={handleChange} values={formValues} />
 
       <Results result={result} />
+
+      <NutritionGoalCard
+        weightKg={formValues.weight}
+        presets={[
+          { label: t('calculator.results.maintain'), kcal: result.maintain },
+          { label: t('calculator.results.midLoss'), kcal: result.mid },
+          { label: t('calculator.results.loss'), kcal: result.loss },
+        ]}
+      />
 
       <Equation />
     </div>

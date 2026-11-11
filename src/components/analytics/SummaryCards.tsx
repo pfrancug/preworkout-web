@@ -4,6 +4,7 @@ import { formatNumber, formatSigned } from '@lib/analytics';
 import { Activity, Dumbbell, Flame, Scale } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { macrosGoalLine, nutritionGoalLine } from './goalLines';
 import { StatCard } from './StatCard';
 
 /** Weight, nutrition, activity and workout stats computed on the server. */
@@ -52,6 +53,8 @@ export const SummaryCards = ({ summary }: SummaryCardsProps) => {
             logged: nutrition.loggedDays,
             days: range.days,
           }),
+          nutritionGoalLine(nutrition, t),
+          macrosGoalLine(nutrition, t),
         ]}
       />
 

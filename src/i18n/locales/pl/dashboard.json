@@ -36,7 +36,10 @@
       "best": "Najlepsza seria",
       "vsPrevious": "vs poprzednio",
       "volume": "Objętość",
-      "sessions": "Sesje: {{count}}"
+      "sessions": "Sesje: {{count}}",
+      "withinGoal": "W celu (±10% z {{goal}} kcal): {{pct}}% zalogowanych dni",
+      "macrosWithinGoal": "Makro w celu: B {{protein}}%, T {{fat}}%, W {{carbs}}%",
+      "noGoal": "Brak celu kcal (Kalkulator)"
     }
   },
   "today": {

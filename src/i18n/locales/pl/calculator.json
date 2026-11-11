@@ -42,6 +42,20 @@
       "midLoss": "Łagodna utrata wagi",
       "loss": "Utrata wagi",
       "extreme": "Ekstremalna utrata wagi"
+    },
+    "goal": {
+      "title": "Cel dzienny",
+      "description": "Zapisany cel aktywnej osoby. Dashboard i raporty AI pokazują, ile zalogowanych dni mieściło się w ±10% celu.",
+      "kcal": "Kalorie (kcal)",
+      "protein": "Białko (g)",
+      "fat": "Tłuszcz (g)",
+      "carbs": "Węglowodany (g)",
+      "tolerance": "Dzień jest „w celu”, gdy wartość mieści się w ±10% celu. Makro są opcjonalne.",
+      "suggestMacros": "Zaproponuj makro dla {{weight}} kg",
+      "save": "Zapisz cel",
+      "clear": "Usuń cel",
+      "saved": "Cel zapisany",
+      "cleared": "Cel usunięty"
     }
   }
 }

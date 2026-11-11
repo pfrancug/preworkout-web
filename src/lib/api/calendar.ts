@@ -1,5 +1,6 @@
 import type { ICalendarEntries, ICalendarEntry, ICalendarNotes } from './types';
 
+import { invalidateAnalytics } from './analytics';
 import { personPath, request } from './http';
 import { invalidateResource, subscribeResource } from './store';
 
@@ -53,6 +54,7 @@ export const createCalendarEntry = async (
     { date, entry: entryData },
   );
   await invalidateResource(entriesKey(personId));
+  await invalidateAnalytics(personId);
 
   return entry;
 };
@@ -68,6 +70,7 @@ export const deleteCalendarEntry = async (
 ): Promise<void> => {
   await request('DELETE', entryPath(personId, entryId));
   await invalidateResource(entriesKey(personId));
+  await invalidateAnalytics(personId);
 };
 
 export const updateCalendarEntryNote = async (
@@ -78,6 +81,7 @@ export const updateCalendarEntryNote = async (
 ): Promise<void> => {
   await request('PATCH', entryPath(personId, entryId), { note });
   await invalidateResource(entriesKey(personId));
+  await invalidateAnalytics(personId);
 };
 
 export const updateCalendarEntryTime = async (
@@ -92,6 +96,7 @@ export const updateCalendarEntryTime = async (
     ...(timeEnd !== undefined ? { timeEnd } : {}),
   });
   await invalidateResource(entriesKey(personId));
+  await invalidateAnalytics(personId);
 };
 
 export const subscribeToCalendarEntries = (

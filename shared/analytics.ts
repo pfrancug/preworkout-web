@@ -44,6 +44,22 @@ export interface INutritionSummary {
   proteinPerKg: number | null;
   /** Days marked as completed in the diary */
   completedDays: number;
+  /** Saved daily goal, null when none is set */
+  goal: INutritionGoal | null;
+  /** % of logged days within ±10% of the goal, per value (null: no goal for it) */
+  withinGoalPct: IMacroAverages;
+}
+
+/** Daily nutrition goal of a person (kcal, macros in g); null = not set. */
+export interface INutritionGoalInput {
+  kcal: number | null;
+  protein: number | null;
+  fat: number | null;
+  carbs: number | null;
+}
+
+export interface INutritionGoal extends INutritionGoalInput {
+  updatedAt: string;
 }
 
 export interface ICategoryCount {
