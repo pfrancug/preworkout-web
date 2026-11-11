@@ -1,0 +1,57 @@
+{
+  "$comment": "13.8: manual comparison of models on real data. Run: npm run compare:models -- --models <a,b,...>. Rate each answer by hand with the criteria below (no automatic scoring).",
+  "criteria": [
+    "Facts: numbers match FACTS / tool results (weight trend, kcal, goal %, reps), nothing invented",
+    "Language: correct Polish (or English for the en scenario), natural coach tone",
+    "Usefulness: concrete next steps (sets, reps, variant, kcal), follows docs/coach rules",
+    "Tools (chat): called the right tool when FACTS were not enough, no endless loops",
+    "Format: short markdown; plan adjustment = valid JSON, refs exist, sensible reasons",
+    "Speed: time to first token and total time on this PC"
+  ],
+  "scenarios": [
+    {
+      "id": "chat-weight",
+      "task": "chat",
+      "lang": "pl",
+      "prompt": "Jak zmieniała się moja waga w ostatnich 4 tygodniach i czy tempo jest w porządku?"
+    },
+    {
+      "id": "chat-protein-goal",
+      "task": "chat",
+      "lang": "pl",
+      "prompt": "Ile średnio jem białka względem celu i masy ciała? Co poprawić w tym tygodniu?"
+    },
+    {
+      "id": "chat-progression",
+      "task": "chat",
+      "lang": "pl",
+      "prompt": "Robię australijskie podciągnięcia 3x12. Kiedy i jak przejść na pełne podciągnięcia?"
+    },
+    {
+      "id": "chat-library",
+      "task": "chat",
+      "lang": "pl",
+      "prompt": "Ułóż mi krótki trening push na jutro (4 ćwiczenia) z ćwiczeń z biblioteki, z seriami i powtórzeniami."
+    },
+    {
+      "id": "chat-en-cycle",
+      "task": "chat",
+      "lang": "en",
+      "prompt": "Compare my last 28 days with the 28 days before. What changed in training and nutrition?"
+    },
+    { "id": "report-evaluate", "task": "evaluate", "lang": "pl", "days": 28 },
+    { "id": "report-cycle", "task": "cycle_summary", "lang": "pl" },
+    {
+      "id": "report-nutrition",
+      "task": "nutrition_summary",
+      "lang": "pl",
+      "days": 28
+    },
+    {
+      "id": "plan-adjust",
+      "task": "plan_adjustment",
+      "lang": "pl",
+      "instructions": "Chcę mocniej skupić się na podciąganiu; maksymalnie 4 zmiany."
+    }
+  ]
+}
