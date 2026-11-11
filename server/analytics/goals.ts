@@ -3,8 +3,11 @@ import type {
   IMacroAverages,
   INutritionGoal,
   INutritionGoalInput,
+  INutritionGoalVersion,
 } from '../../shared/analytics.ts';
 import type { DB } from '../db.ts';
+
+import { todayKey } from './dates.ts';
 
 /** A day counts as on target when the value is within ±10% of the goal. */
 export const GOAL_TOLERANCE = 0.1;
@@ -38,46 +41,120 @@ export const getGoal = (db: DB, personId: string): INutritionGoal | null => {
   };
 };
 
-/** Saves the goal; an all-empty goal removes it. */
+/** All saved versions of the goal, oldest first. */
+export const goalHistory = (
+  db: DB,
+  personId: string,
+): INutritionGoalVersion[] =>
+  db
+    .prepare(
+      `SELECT valid_from AS validFrom, kcal, protein, fat, carbs
+       FROM nutrition_goal_history WHERE person_id = ? ORDER BY valid_from`,
+    )
+    .all(personId) as INutritionGoalVersion[];
+
+/** Records today's version (a second save on the same day replaces it). */
+const recordVersion = (
+  db: DB,
+  personId: string,
+  input: INutritionGoalInput,
+) => {
+  db.prepare(
+    `INSERT INTO nutrition_goal_history (person_id, valid_from, kcal, protein, fat, carbs)
+     VALUES (@personId, @validFrom, @kcal, @protein, @fat, @carbs)
+     ON CONFLICT (person_id, valid_from) DO UPDATE SET kcal = excluded.kcal,
+       protein = excluded.protein, fat = excluded.fat, carbs = excluded.carbs`,
+  ).run({ personId, validFrom: todayKey(), ...input });
+};
+
+/** Saves the goal (and its version); an all-empty goal removes it. */
 export const saveGoal = (
   db: DB,
   personId: string,
   input: INutritionGoalInput,
-): INutritionGoal | null => {
-  if (MACROS.every((k) => input[k] === null)) {
-    db.prepare('DELETE FROM nutrition_goals WHERE person_id = ?').run(personId);
+): INutritionGoal | null =>
+  db.transaction(() => {
+    recordVersion(db, personId, input);
+    if (MACROS.every((k) => input[k] === null)) {
+      db.prepare('DELETE FROM nutrition_goals WHERE person_id = ?').run(
+        personId,
+      );
 
-    return null;
-  }
+      return null;
+    }
+    upsertGoal(db, personId, input);
+
+    return getGoal(db, personId);
+  })();
+
+const upsertGoal = (db: DB, personId: string, input: INutritionGoalInput) => {
   db.prepare(
     `INSERT INTO nutrition_goals (person_id, kcal, protein, fat, carbs, updated_at)
      VALUES (@personId, @kcal, @protein, @fat, @carbs, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
      ON CONFLICT (person_id) DO UPDATE SET kcal = excluded.kcal, protein = excluded.protein,
        fat = excluded.fat, carbs = excluded.carbs, updated_at = excluded.updated_at`,
   ).run({ personId, ...input });
-
-  return getGoal(db, personId);
 };
 
-type MacroRow = Record<(typeof MACROS)[number], number | null>;
+type MacroRow = Record<(typeof MACROS)[number], number | null> & {
+  date: string;
+};
 
-/** % of logged days (kcal > 0) within ±10% of the goal, per value. */
+/**
+ * Goal in force on a date: the last version starting on or before it; days
+ * before the first version use the first one. Without history: the current goal.
+ */
+const goalOn = (
+  history: INutritionGoalVersion[],
+  current: INutritionGoalInput | null,
+  date: string,
+): INutritionGoalInput | null => {
+  if (history.length === 0) {
+    return current;
+  }
+  const version =
+    history.filter((v) => v.validFrom <= date).at(-1) ?? history[0];
+
+  return version ?? null;
+};
+
+/**
+ * Goal changes starting inside (from, to]. The first version is not a change:
+ * it also covers the days before it.
+ */
+export const goalChangesIn = (
+  history: INutritionGoalVersion[],
+  from: string,
+  to: string,
+): number =>
+  history.slice(1).filter((v) => v.validFrom > from && v.validFrom <= to)
+    .length;
+
+/**
+ * % of logged days (kcal > 0) within ±10% of the goal in force on that day,
+ * per value; days without a target for the value are not counted.
+ */
 export const withinGoalPct = (
   logged: MacroRow[],
-  goal: INutritionGoalInput | null,
+  current: INutritionGoalInput | null,
+  history: INutritionGoalVersion[] = [],
 ): IMacroAverages => {
   const pct = (key: (typeof MACROS)[number]): number | null => {
-    const target = goal?.[key] ?? null;
-    if (!target || logged.length === 0) {
-      return null;
+    let days = 0;
+    let hits = 0;
+    for (const row of logged) {
+      const target = goalOn(history, current, row.date)?.[key] ?? null;
+      if (!target) {
+        continue;
+      }
+      days += 1;
+      const v = row[key];
+      if (v !== null && Math.abs(v - target) <= target * GOAL_TOLERANCE) {
+        hits += 1;
+      }
     }
-    const hits = logged.filter((r) => {
-      const v = r[key];
 
-      return v !== null && Math.abs(v - target) <= target * GOAL_TOLERANCE;
-    }).length;
-
-    return Math.round((hits / logged.length) * 100);
+    return days === 0 ? null : Math.round((hits / days) * 100);
   };
 
   return {

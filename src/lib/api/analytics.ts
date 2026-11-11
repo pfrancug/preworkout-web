@@ -3,6 +3,7 @@ import type {
   IAnalyticsSummary,
   INutritionGoal,
   INutritionGoalInput,
+  INutritionGoalVersion,
 } from './types';
 
 import { personPath, request } from './http';
@@ -78,3 +79,18 @@ export const saveNutritionGoal = async (
 
   return goal;
 };
+
+/** Saved goal versions, oldest first (refetched after saving the goal). */
+export const subscribeToGoalHistory = (
+  personId: string,
+  callback: (data: INutritionGoalVersion[]) => void,
+): (() => void) =>
+  subscribeResource(
+    `${goalKey(personId)}:history`,
+    () =>
+      request<INutritionGoalVersion[]>(
+        'GET',
+        `${personPath(personId)}/goals/history`,
+      ).catch(() => []),
+    callback,
+  );

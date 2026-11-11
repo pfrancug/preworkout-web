@@ -266,6 +266,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 - [x] `server/analytics/`: waga (średnia 7d, tempo kg/tydz.), kcal i makro (średnie, białko g/kg, adherence logowania), treningi (sesje/tydz. wg kategorii, przerwy), raport cyklu z porównaniem do poprzedniego.
 - [x] % dni w ±10% celu kcal (i makro) — cel dzienny osoby w `nutrition_goals` (`005_nutrition_goals.sql`), zapis z Kalkulatora, `GET/PUT /goals`, karta na dashboardzie, `get_profile` / `get_nutrition_summary`.
+- [x] Historia celu — `010_nutrition_goal_history.sql`, wersja na dzień przy każdym zapisie, % dni w celu liczony względem celu obowiązującego danego dnia, `GET /goals/history`, lista w Kalkulatorze.
 - [x] Endpointy `GET /api/people/:personId/analytics/...` — `summary`, `exercises`, `cycle` (`?days=` lub `?from&to`).
 - [x] Karty na dashboardzie (trend wagi, średnie makro, adherence, treningi/tydzień) + tabela progresu ćwiczeń; zakres 7 / 28 / 90 dni.
 

@@ -11,6 +11,7 @@ import { Skeleton } from '@components/ui/skeleton';
 import { useNutritionGoal } from '@hooks/useNutritionGoal';
 import { useTranslation } from 'react-i18next';
 
+import { GoalHistory } from './GoalHistory';
 import { NutritionGoalForm } from './NutritionGoalForm';
 
 /** Saved daily kcal / macro goal of the active person (used for adherence). */
@@ -40,6 +41,8 @@ export const NutritionGoalCard = ({
             weightKg={weightKg}
           />
         )}
+
+        <GoalHistory />
       </CardContent>
     </Card>
   );

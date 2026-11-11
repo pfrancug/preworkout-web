@@ -46,8 +46,13 @@ export interface INutritionSummary {
   completedDays: number;
   /** Saved daily goal, null when none is set */
   goal: INutritionGoal | null;
-  /** % of logged days within ±10% of the goal, per value (null: no goal for it) */
+  /**
+   * % of logged days within ±10% of the goal in force on that day, per value
+   * (null: no goal for it in the range)
+   */
   withinGoalPct: IMacroAverages;
+  /** Goal changes that start inside the range (0 = one goal for the whole range) */
+  goalChanges: number;
 }
 
 /** Daily nutrition goal of a person (kcal, macros in g); null = not set. */
@@ -117,4 +122,10 @@ export interface IAnalyticsSummary {
 export interface ICycleReport {
   current: IAnalyticsSummary;
   previous: Omit<IAnalyticsSummary, 'exercises'>;
+}
+
+/** One saved version of the goal; all values null = goal removed from that date. */
+export interface INutritionGoalVersion extends INutritionGoalInput {
+  /** YYYY-MM-DD */
+  validFrom: string;
 }

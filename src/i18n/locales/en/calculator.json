@@ -45,7 +45,7 @@
     },
     "goal": {
       "title": "Daily goal",
-      "description": "Saved goal of the active person. The dashboard and AI reports show how many logged days were within ±10% of it.",
+      "description": "Saved goal of the active person. The dashboard and AI reports show how many logged days were within ±10% of the goal in force on each day (changes are kept as history).",
       "kcal": "Calories (kcal)",
       "protein": "Protein (g)",
       "fat": "Fat (g)",
@@ -55,7 +55,10 @@
       "save": "Save goal",
       "clear": "Remove goal",
       "saved": "Goal saved",
-      "cleared": "Goal removed"
+      "cleared": "Goal removed",
+      "history": "Goal history",
+      "removed": "goal removed",
+      "version": "{{kcal}} kcal, P {{protein}} g, F {{fat}} g, C {{carbs}} g"
     }
   }
 }

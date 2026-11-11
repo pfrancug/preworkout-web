@@ -39,7 +39,9 @@
       "sessions": "Sessions: {{count}}",
       "withinGoal": "On target (±10% of {{goal}} kcal): {{pct}}% of logged days",
       "macrosWithinGoal": "Macros on target: P {{protein}}%, F {{fat}}%, C {{carbs}}%",
-      "noGoal": "No kcal goal set (Calculator)"
+      "noGoal": "No kcal goal set (Calculator)",
+      "withinGoalHistory_one": "On target (±10% of the goal in force each day, changed once in this range): {{pct}}% of logged days",
+      "withinGoalHistory_other": "On target (±10% of the goal in force each day, changed {{count}} times in this range): {{pct}}% of logged days"
     }
   },
   "today": {

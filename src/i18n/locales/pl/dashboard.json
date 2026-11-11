@@ -39,7 +39,11 @@
       "sessions": "Sesje: {{count}}",
       "withinGoal": "W celu (±10% z {{goal}} kcal): {{pct}}% zalogowanych dni",
       "macrosWithinGoal": "Makro w celu: B {{protein}}%, T {{fat}}%, W {{carbs}}%",
-      "noGoal": "Brak celu kcal (Kalkulator)"
+      "noGoal": "Brak celu kcal (Kalkulator)",
+      "withinGoalHistory_one": "W celu (±10% celu obowiązującego danego dnia, zmieniony raz w tym okresie): {{pct}}% zalogowanych dni",
+      "withinGoalHistory_few": "W celu (±10% celu obowiązującego danego dnia, zmieniony {{count}} razy w tym okresie): {{pct}}% zalogowanych dni",
+      "withinGoalHistory_many": "W celu (±10% celu obowiązującego danego dnia, zmieniony {{count}} razy w tym okresie): {{pct}}% zalogowanych dni",
+      "withinGoalHistory_other": "W celu (±10% celu obowiązującego danego dnia, zmieniony {{count}} razy w tym okresie): {{pct}}% zalogowanych dni"
     }
   },
   "today": {

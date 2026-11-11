@@ -24,6 +24,7 @@ export type {
   IMacroAverages,
   INutritionGoal,
   INutritionGoalInput,
+  INutritionGoalVersion,
   INutritionSummary,
   ITrainingSummary,
   IWeightTrend,

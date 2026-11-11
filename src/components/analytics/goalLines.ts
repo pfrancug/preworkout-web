@@ -8,6 +8,12 @@ export const nutritionGoalLine = (
   nutrition: INutritionSummary,
   t: TFunction,
 ): string | null => {
+  if (nutrition.goalChanges > 0 && nutrition.withinGoalPct.kcal !== null) {
+    return t('dashboard.analytics.withinGoalHistory', {
+      pct: nutrition.withinGoalPct.kcal,
+      count: nutrition.goalChanges,
+    });
+  }
   if (!nutrition.goal?.kcal) {
     return t('dashboard.analytics.noGoal');
   }

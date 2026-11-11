@@ -10,7 +10,7 @@ import type { Context, Hono } from 'hono';
 
 import { z } from 'zod';
 
-import { getGoal, saveGoal } from '../analytics/goals.ts';
+import { getGoal, goalHistory, saveGoal } from '../analytics/goals.ts';
 import {
   analyticsSummary,
   cycleReport,
@@ -58,6 +58,10 @@ export const registerAnalyticsRoutes = (person: PersonApp, db: DB) => {
   );
 
   person.get('/goals', (c) => c.json(getGoal(db, c.get('personId'))));
+
+  person.get('/goals/history', (c) =>
+    c.json(goalHistory(db, c.get('personId'))),
+  );
 
   person.put('/goals', async (c) => {
     const parsed = goalSchema.safeParse(await c.req.json().catch(() => null));

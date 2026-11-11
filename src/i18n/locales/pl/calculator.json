@@ -45,7 +45,7 @@
     },
     "goal": {
       "title": "Cel dzienny",
-      "description": "Zapisany cel aktywnej osoby. Dashboard i raporty AI pokazują, ile zalogowanych dni mieściło się w ±10% celu.",
+      "description": "Zapisany cel aktywnej osoby. Dashboard i raporty AI pokazują, ile zalogowanych dni mieściło się w ±10% celu obowiązującego danego dnia (zmiany są zapisywane w historii).",
       "kcal": "Kalorie (kcal)",
       "protein": "Białko (g)",
       "fat": "Tłuszcz (g)",
@@ -55,7 +55,10 @@
       "save": "Zapisz cel",
       "clear": "Usuń cel",
       "saved": "Cel zapisany",
-      "cleared": "Cel usunięty"
+      "cleared": "Cel usunięty",
+      "history": "Historia celu",
+      "removed": "cel usunięty",
+      "version": "{{kcal}} kcal, B {{protein}} g, T {{fat}} g, W {{carbs}} g"
     }
   }
 }
