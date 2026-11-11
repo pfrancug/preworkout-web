@@ -248,7 +248,8 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ### 13.0 Przygotowanie (właściciel)
 
-- [ ] `ollama pull qwen3.5:9b` (główny) i `ollama pull qwen3.5:4b-q4_K_M` (fallback); opcjonalnie `SpeakLeash/bielik-11b-v3.0-instruct:Q4_K_M` do porównania PL.
+- [x] `ollama pull qwen3.5:9b` (główny) i `ollama pull qwen3.5:4b-q4_K_M` (fallback); opcjonalnie `SpeakLeash/bielik-11b-v3.0-instruct:Q4_K_M` do porównania PL. _(Wszystkie trzy w `ollama list`, 11.11.2026.)_
+- [x] Skrypt `scripts/setup-local.ps1` (`npm run setup:local`): npm install, `OLLAMA_CONTEXT_LENGTH` + restart Ollamy, kontrola / `-PullMissing` modeli, `.env` (modele, `-RemoveXaiKey` z kopią), kopia bazy, `-Warmup`, start `dev:all` i `-Open` /system — opis w `docs/setup.md`.
 - [ ] Ollama uruchomiona (`ollama serve` / autostart), `ollama ps` pokazuje `100% GPU` przy `num_ctx` 8192.
 
 ### 13.1 Provider + przełącznik

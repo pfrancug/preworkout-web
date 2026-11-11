@@ -1,0 +1,254 @@
+<#
+.SYNOPSIS
+  PreWorkout: one-shot local setup (PL / EN). Safe to run many times.
+
+.DESCRIPTION
+  1. npm install
+  2. User env OLLAMA_CONTEXT_LENGTH (default 8192); restarts the Ollama app only when the value changed (or with -RestartOllama)
+  3. Checks the local models (main, fallback, Bielik); pulls missing ones only with -PullMissing
+  4. .env: creates it from .env.example if missing, sets OLLAMA_MODEL / OLLAMA_FALLBACK_MODEL (values of other keys are never printed)
+  5. -RemoveXaiKey: empties XAI_API_KEY after backing up .env (the value is never printed)
+  6. Backs up data/preworkout.sqlite under a new name (never overwrites)
+  7. -Warmup: loads the main model into memory (off by default, uses the GPU)
+  8. Starts `npm run dev:all` in a new window (skip with -NoStart); -Open opens http://localhost:5173/system
+
+.EXAMPLE
+  npm run setup:local
+  npm run setup:local -- -PullMissing -Open
+  npm run setup:local -- -RemoveXaiKey -Warmup -Open
+  pwsh -ExecutionPolicy Bypass -File scripts/setup-local.ps1 -NoStart
+#>
+[CmdletBinding()]
+param(
+  [string]$Model = 'qwen3.5:9b',
+  [string]$FallbackModel = 'qwen3.5:4b-q4_K_M',
+  [string[]]$ExtraModels = @('SpeakLeash/bielik-11b-v3.0-instruct:Q4_K_M'),
+  [int]$ContextLength = 8192,
+  [switch]$PullMissing,
+  [switch]$RemoveXaiKey,
+  [switch]$RestartOllama,
+  [switch]$Warmup,
+  [switch]$SkipInstall,
+  [switch]$SkipBackup,
+  [switch]$NoStart,
+  [switch]$Open
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$Root = Split-Path -Parent $PSScriptRoot
+Set-Location $Root
+$OllamaUrl = 'http://127.0.0.1:11434'
+$Stamp = Get-Date -Format 'yyyy-MM-dd-HHmmss'
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+$script:Step = 0
+$script:Todo = New-Object System.Collections.Generic.List[string]
+
+function Step([string]$pl, [string]$en) {
+  $script:Step++
+  Write-Host ''
+  Write-Host ("[{0}/8] {1} / {2}" -f $script:Step, $pl, $en) -ForegroundColor Cyan
+}
+function Ok([string]$pl, [string]$en) { Write-Host "  OK   $pl / $en" -ForegroundColor Green }
+function Info([string]$pl, [string]$en) { Write-Host "  ..   $pl / $en" }
+function Warn([string]$pl, [string]$en) { Write-Host "  !!   $pl / $en" -ForegroundColor Yellow }
+function Later([string]$pl, [string]$en) { Warn $pl $en; $script:Todo.Add("$pl / $en") }
+
+function Test-Ollama {
+  try { Invoke-RestMethod "$OllamaUrl/api/version" -TimeoutSec 3 | Out-Null; return $true } catch { return $false }
+}
+function Get-OllamaModels {
+  try { return @((Invoke-RestMethod "$OllamaUrl/api/tags" -TimeoutSec 5).models | ForEach-Object { $_.name }) } catch { return @() }
+}
+function Get-Tagged([string]$name) { if ($name -match ':') { $name } else { "${name}:latest" } }
+function Test-Port([int]$port) {
+  try { $c = New-Object System.Net.Sockets.TcpClient; $c.Connect('127.0.0.1', $port); $c.Close(); return $true } catch { return $false }
+}
+
+# --- .env helpers (values are never printed) --------------------------------
+function Read-EnvLines { if (Test-Path .env) { return [System.IO.File]::ReadAllLines((Join-Path $Root '.env')) } else { return @() } }
+function Write-EnvLines([string[]]$lines) { [System.IO.File]::WriteAllLines((Join-Path $Root '.env'), $lines, $Utf8NoBom) }
+function Get-EnvValue([string[]]$lines, [string]$key) {
+  foreach ($l in $lines) { if ($l -match "^\s*$([regex]::Escape($key))\s*=(.*)$") { return $Matches[1].Trim() } }
+  return $null
+}
+function Set-EnvValue([string[]]$lines, [string]$key, [string]$value) {
+  $found = $false
+  $out = foreach ($l in $lines) {
+    if ($l -match "^\s*#?\s*$([regex]::Escape($key))\s*=") {
+      if (-not $found) { $found = $true; "$key=$value" }
+    } else { $l }
+  }
+  if (-not $found) { $out = @($out) + "$key=$value" }
+  return , @($out)
+}
+$script:EnvBackedUp = $false
+function Backup-Env {
+  if ($script:EnvBackedUp -or -not (Test-Path .env)) { return }
+  $dst = ".env.backup-$Stamp"
+  Copy-Item .env $dst
+  $script:EnvBackedUp = $true
+  Ok "kopia .env: $dst" ".env backup: $dst"
+}
+
+Write-Host 'PreWorkout - konfiguracja lokalna / local setup' -ForegroundColor White
+Write-Host "  $Root"
+
+# 1. npm install -------------------------------------------------------------
+Step 'Zaleznosci npm' 'npm dependencies'
+if ($SkipInstall) {
+  Info 'pominiete (-SkipInstall)' 'skipped (-SkipInstall)'
+} else {
+  npm install --no-audit --no-fund
+  if ($LASTEXITCODE -ne 0) { throw 'npm install failed' }
+  Ok 'npm install gotowe' 'npm install done'
+}
+
+# 2. OLLAMA_CONTEXT_LENGTH + restart -------------------------------------------
+Step "Kontekst Ollamy (OLLAMA_CONTEXT_LENGTH=$ContextLength)" "Ollama context (OLLAMA_CONTEXT_LENGTH=$ContextLength)"
+$current = [Environment]::GetEnvironmentVariable('OLLAMA_CONTEXT_LENGTH', 'User')
+$changed = $current -ne "$ContextLength"
+if ($changed) {
+  [Environment]::SetEnvironmentVariable('OLLAMA_CONTEXT_LENGTH', "$ContextLength", 'User')
+  Ok "ustawiono zmienna uzytkownika (bylo: $(if ($current) { $current } else { 'brak' }))" "user variable set (was: $(if ($current) { $current } else { 'none' }))"
+} else {
+  Ok 'juz ustawione' 'already set'
+}
+$env:OLLAMA_CONTEXT_LENGTH = "$ContextLength"
+if ($changed -or $RestartOllama) {
+  $procs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -in @('ollama app', 'ollama') })
+  if ($procs.Count -gt 0) {
+    Info 'restart Ollamy (zatrzymanie)' 'restarting Ollama (stopping)'
+    $procs | Stop-Process -Force
+    Start-Sleep -Seconds 2
+  }
+  $app = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama app.exe'
+  if (Test-Path $app) {
+    Start-Process -FilePath $app
+  } elseif (Get-Command ollama -ErrorAction SilentlyContinue) {
+    Start-Process -FilePath 'ollama' -ArgumentList 'serve' -WindowStyle Hidden
+  } else {
+    Later 'Ollama nie jest zainstalowana: https://ollama.com' 'Ollama is not installed: https://ollama.com'
+  }
+  for ($i = 0; $i -lt 30 -and -not (Test-Ollama); $i++) { Start-Sleep -Seconds 1 }
+  if (Test-Ollama) { Ok 'Ollama dziala z nowym kontekstem' 'Ollama running with the new context' }
+} else {
+  Info 'bez restartu Ollamy (nic sie nie zmienilo; wymus: -RestartOllama)' 'no Ollama restart (nothing changed; force: -RestartOllama)'
+}
+
+# 3. Models -------------------------------------------------------------------
+Step 'Modele lokalne' 'Local models'
+if (-not (Test-Ollama)) {
+  Later 'Ollama nie odpowiada: uruchom aplikacje Ollama i powtorz' 'Ollama is not responding: start the Ollama app and run again'
+} else {
+  $installed = Get-OllamaModels | ForEach-Object { Get-Tagged $_ }
+  $wanted = @($Model, $FallbackModel) + $ExtraModels | Where-Object { $_ } | Select-Object -Unique
+  foreach ($m in $wanted) {
+    if ($installed -contains (Get-Tagged $m)) {
+      Ok "$m jest pobrany" "$m is pulled"
+    } elseif ($PullMissing) {
+      Info "pobieranie $m" "pulling $m"
+      ollama pull $m
+      if ($LASTEXITCODE -eq 0) { Ok "$m pobrany" "$m pulled" } else { Later "nie udalo sie pobrac $m" "failed to pull $m" }
+    } else {
+      Later "brak $m - uruchom: ollama pull $m (albo -PullMissing)" "$m missing - run: ollama pull $m (or -PullMissing)"
+    }
+  }
+}
+
+# 4. .env models ---------------------------------------------------------------
+Step '.env: modele' '.env: models'
+if (-not (Test-Path .env)) {
+  Copy-Item .env.example .env
+  Ok 'utworzono .env z .env.example' 'created .env from .env.example'
+}
+$lines = Read-EnvLines
+$updates = [ordered]@{ OLLAMA_MODEL = $Model; OLLAMA_FALLBACK_MODEL = $FallbackModel }
+foreach ($key in $updates.Keys) {
+  if ((Get-EnvValue $lines $key) -eq $updates[$key]) {
+    Ok "$key bez zmian" "$key unchanged"
+  } else {
+    Backup-Env
+    $lines = Set-EnvValue $lines $key $updates[$key]
+    Ok "$key ustawiony na $($updates[$key])" "$key set to $($updates[$key])"
+  }
+}
+Write-EnvLines $lines
+
+# 5. XAI_API_KEY -----------------------------------------------------------------
+Step 'Klucz xAI' 'xAI key'
+$xai = Get-EnvValue $lines 'XAI_API_KEY'
+if ($RemoveXaiKey) {
+  if ($xai) {
+    Backup-Env
+    $lines = Set-EnvValue $lines 'XAI_API_KEY' ''
+    Write-EnvLines $lines
+    Ok 'XAI_API_KEY wyczyszczony (stara wartosc tylko w kopii .env)' 'XAI_API_KEY cleared (the old value is only in the .env backup)'
+  } else {
+    Ok 'XAI_API_KEY juz pusty' 'XAI_API_KEY already empty'
+  }
+} elseif ($xai) {
+  Info 'XAI_API_KEY ustawiony (wartosc niewyswietlana); nieaktualny usun: -RemoveXaiKey' 'XAI_API_KEY is set (value not shown); remove a stale one with -RemoveXaiKey'
+} else {
+  Ok 'XAI_API_KEY pusty: domyslnie model lokalny' 'XAI_API_KEY empty: local model by default'
+}
+
+# 6. DB backup -----------------------------------------------------------------------
+Step 'Kopia bazy danych' 'Database backup'
+$db = Join-Path $Root 'data\preworkout.sqlite'
+if ($SkipBackup) {
+  Info 'pominiete (-SkipBackup)' 'skipped (-SkipBackup)'
+} elseif (-not (Test-Path $db)) {
+  Info 'brak bazy (powstanie przy pierwszym starcie)' 'no database yet (created on first start)'
+} else {
+  $dst = Join-Path $Root "data\preworkout.backup-$Stamp.sqlite"
+  if (Test-Path $dst) { throw "Backup already exists: $dst" }
+  # SQLite online backup (consistent also while the server runs, includes the WAL)
+  $js = "const D=require('better-sqlite3');const s=new D(process.argv[1],{readonly:true,fileMustExist:true});s.backup(process.argv[2]).then(()=>{s.close();console.log('ok')}).catch(e=>{console.error(e.message);process.exit(1)})"
+  node -e $js $db $dst
+  if ($LASTEXITCODE -ne 0) { throw 'Database backup failed' }
+  Ok "kopia: data\$(Split-Path -Leaf $dst)" "backup: data\$(Split-Path -Leaf $dst)"
+}
+
+# 7. Warmup (optional) ---------------------------------------------------------------
+Step 'Ladowanie modelu (opcjonalne)' 'Model warmup (optional)'
+if (-not $Warmup) {
+  Info 'pominiete (wlacz: -Warmup); model zaladuje sie przy pierwszym pytaniu' 'skipped (enable: -Warmup); the model loads on the first request'
+} elseif (-not (Test-Ollama)) {
+  Later 'Ollama nie odpowiada, pomijam ladowanie' 'Ollama is not responding, skipping warmup'
+} else {
+  Info "ladowanie $Model do pamieci (do 3 min)" "loading $Model into memory (up to 3 min)"
+  try {
+    $body = @{ model = $Model; prompt = ''; keep_alive = '10m' } | ConvertTo-Json
+    Invoke-RestMethod -Method Post "$OllamaUrl/api/generate" -Body $body -ContentType 'application/json' -TimeoutSec 180 | Out-Null
+    Ok "$Model w pamieci" "$Model in memory"
+  } catch {
+    Later "ladowanie nie powiodlo sie: $($_.Exception.Message)" "warmup failed: $($_.Exception.Message)"
+  }
+}
+
+# 8. Start -------------------------------------------------------------------------
+Step 'Start aplikacji' 'Starting the app'
+if ($NoStart) {
+  Info 'pominiete (-NoStart); uruchom: npm run dev:all' 'skipped (-NoStart); run: npm run dev:all'
+} elseif ((Test-Port 3001) -or (Test-Port 5173)) {
+  Info 'juz dziala (porty 3001 / 5173 zajete) - zrestartuj recznie, zeby wczytac .env' 'already running (ports 3001 / 5173 busy) - restart it yourself to reload .env'
+} else {
+  $shell = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh' } else { 'powershell' }
+  Start-Process -FilePath $shell -WorkingDirectory $Root -ArgumentList @('-NoExit', '-Command', 'npm run dev:all')
+  Ok 'npm run dev:all uruchomione w nowym oknie' 'npm run dev:all started in a new window'
+}
+if ($Open) {
+  for ($i = 0; $i -lt 60 -and -not (Test-Port 5173); $i++) { Start-Sleep -Seconds 1 }
+  Start-Process 'http://localhost:5173/system'
+  Ok 'otwarto /system' 'opened /system'
+}
+
+Write-Host ''
+if ($script:Todo.Count -gt 0) {
+  Write-Host 'Do zrobienia / Still to do:' -ForegroundColor Yellow
+  $script:Todo | ForEach-Object { Write-Host "  - $_" }
+} else {
+  Write-Host 'Gotowe / Done.' -ForegroundColor Green
+}
