@@ -1,30 +1,62 @@
 import type { IPlanDay, ITrainingPlan } from '@lib/api';
 
-import { Button } from '@components/ui/button';
-import { Card, CardContent } from '@components/ui/card';
 import { MIDDLE_DOT } from '@constants/display';
 import { useActivePlan } from '@hooks/useActivePlan';
 import { useExercises } from '@hooks/useExercises';
 import { useLivePrefs } from '@hooks/useLivePrefs';
 import { useLiveSession } from '@hooks/useLiveSession';
+import { useNow } from '@hooks/useNow';
 import { usePlanDay } from '@hooks/usePlanDay';
 import { unlockAudio } from '@lib/live/alerts';
 import { createSession, elapsedMs } from '@lib/live/session';
 import { formatTarget, toDateKey } from '@lib/training';
-import { ArrowLeft, Loader2, Play, TriangleAlert, Zap } from 'lucide-react';
-import { useState } from 'react';
+import { cn } from '@lib/utils';
+import { ChevronLeft, Loader2, Play, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import { formatClock, formatElapsed } from './format';
-import { Stepper } from './Stepper';
+import { LvCta, LvIconButton, LvPill } from './ui';
+
+import './live.css';
 
 interface LiveStartProps {
   planId: string | null;
   dayId: string | null;
 }
 
-const DayPreview = ({ day }: { day: IPlanDay }) => {
+/** A new session starting now (outside render: reads the clock). */
+const freshSession = (
+  defaultRest: number,
+  plan: ITrainingPlan | null,
+  day: IPlanDay | null,
+) =>
+  createSession({
+    date: toDateKey(new Date()),
+    now: Date.now(),
+    defaultRest,
+    plan,
+    day,
+  });
+
+const REST_CHOICES = [45, 60, 90, 120, 180];
+const SHOWN = 5;
+
+const DayCard = ({
+  day,
+  plan,
+  featured,
+  replacing,
+  defaultRest,
+  onStart,
+}: {
+  day: IPlanDay;
+  plan: ITrainingPlan | null;
+  featured?: boolean;
+  replacing: boolean;
+  defaultRest: number;
+  onStart: () => void;
+}) => {
   const { t } = useTranslation();
   const { byId } = useExercises();
   const units = {
@@ -32,30 +64,99 @@ const DayPreview = ({ day }: { day: IPlanDay }) => {
     seconds: t('training.units.seconds'),
     kg: t('training.units.kg'),
   };
+  const sets = day.exercises.reduce((n, e) => n + (e.targetSets ?? 3), 0);
+  const minutes = Math.round(
+    day.exercises.reduce(
+      (n, e) => n + (e.targetSets ?? 3) * (45 + (e.restSeconds ?? defaultRest)),
+      0,
+    ) / 60,
+  );
+  const caption = [
+    day.week ? `${t('training.fields.week')} ${day.week}` : null,
+    plan?.name,
+  ]
+    .filter(Boolean)
+    .join(` ${MIDDLE_DOT} `);
 
   return (
-    <ol className={'space-y-1 text-sm'}>
-      {day.exercises.map((e, i) => {
-        const ex = byId.get(e.exerciseId);
-        const target = ex ? formatTarget(e, ex.measurement, units) : '';
+    <div
+      className={cn(
+        'lv-glass relative flex flex-col overflow-hidden rounded-[30px] p-5',
+        featured ? 'w-full' : 'w-[82%] max-w-[340px] shrink-0 snap-center',
+      )}
+    >
+      <span
+        aria-hidden
+        className={
+          'pointer-events-none absolute -top-16 -right-12 size-48 rounded-full bg-[var(--lv-ember)] opacity-25 blur-3xl'
+        }
+      />
+      <span
+        aria-hidden
+        className={
+          'pointer-events-none absolute -bottom-20 -left-10 size-40 rounded-full bg-[var(--lv-violet)] opacity-20 blur-3xl'
+        }
+      />
+      {caption && <p className={'lv-caps relative'}>{caption}</p>}
+      <h2
+        className={
+          'relative mt-1 text-[26px] leading-tight font-extrabold tracking-tight'
+        }
+      >
+        {day.name}
+      </h2>
+      <p className={'lv-num relative mt-1 text-[14px] text-[var(--lv-muted)]'}>
+        {[
+          t('training.workouts.exercisesCount', {
+            count: day.exercises.length,
+          }),
+          t('training.live.setsCount', { count: sets }),
+          `~${minutes} min`,
+        ].join(` ${MIDDLE_DOT} `)}
+      </p>
+      <ol className={'relative mt-4 flex-1 space-y-2'}>
+        {day.exercises.slice(0, SHOWN).map((e, i) => {
+          const ex = byId.get(e.exerciseId);
 
-        return (
-          <li className={'flex gap-2'} key={e.id}>
-            <span
-              className={'w-5 shrink-0 text-muted-foreground tabular-nums'}
-            >{`${i + 1}.`}</span>
-            <span className={'min-w-0 flex-1'}>
-              <span className={'font-medium'}>{ex?.name ?? e.exerciseId}</span>
-              {target && (
+          return (
+            <li className={'flex items-baseline gap-3 text-[15px]'} key={e.id}>
+              <span className={'lv-num w-4 shrink-0 text-[13px] text-white/35'}>
+                {i + 1}
+              </span>
+              <span className={'min-w-0 flex-1 truncate font-medium'}>
+                {ex?.name ?? e.exerciseId}
+              </span>
+              {ex && (
                 <span
-                  className={'text-muted-foreground tabular-nums'}
-                >{` ${MIDDLE_DOT} ${target}`}</span>
+                  className={
+                    'lv-num shrink-0 text-[13px] text-[var(--lv-muted)]'
+                  }
+                >
+                  {formatTarget(e, ex.measurement, units)}
+                </span>
               )}
-            </span>
+            </li>
+          );
+        })}
+        {day.exercises.length > SHOWN && (
+          <li className={'pl-7 text-[13px] text-[var(--lv-faint)]'}>
+            {t('training.live.andMore', {
+              count: day.exercises.length - SHOWN,
+            })}
           </li>
-        );
-      })}
-    </ol>
+        )}
+      </ol>
+      <LvCta
+        className={'relative mt-5 h-14'}
+        disabled={day.exercises.length === 0}
+        onClick={onStart}
+      >
+        <Play className={'size-5 fill-white'} />
+        {replacing
+          ? t('training.live.replaceAndStart')
+          : t('training.live.start')}
+      </LvCta>
+    </div>
   );
 };
 
@@ -70,200 +171,213 @@ export const LiveStart = ({ planId, dayId }: LiveStartProps) => {
   const { prefs, update: updatePrefs } = useLivePrefs();
   const linked = usePlanDay(dayId, planId);
   const active = useActivePlan();
-  const [now] = useState(() => Date.now());
+  const now = useNow(!!session, 1000);
 
   const start = (plan: ITrainingPlan | null, day: IPlanDay | null) => {
     unlockAudio();
-    set(
-      createSession({
-        date: toDateKey(new Date()),
-        now: Date.now(),
-        defaultRest: prefs.defaultRest,
-        plan,
-        day,
-      }),
-    );
+    set(freshSession(prefs.defaultRest, plan, day));
     navigate('/live', { replace: true });
   };
 
-  const bigButton = 'h-14 w-full rounded-xl text-base font-semibold';
-  const showLinked = !!dayId;
   const days = active.plan?.days ?? [];
+  const today = new Date().toLocaleDateString(undefined, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
 
   return (
-    <div className={'flex h-full min-h-0 flex-col'}>
+    <div className={'lv-root fixed inset-0 z-40 flex h-dvh flex-col'}>
+      <div aria-hidden className={'lv-ambient'} />
       <header
         className={
-          'flex shrink-0 items-center gap-2 border-b px-2 pt-[max(env(safe-area-inset-top),0.25rem)] pb-1'
+          'flex shrink-0 items-center justify-between px-4 pt-[max(env(safe-area-inset-top),10px)] pb-1'
         }
       >
-        <Button
+        <LvIconButton
           aria-label={t('training.live.back')}
-          className={'size-12'}
           onClick={() => navigate('/workouts')}
-          size={'icon'}
-          variant={'ghost'}
         >
-          <ArrowLeft className={'size-6'} />
-        </Button>
-        <h1 className={'text-lg font-semibold'}>{t('training.live.title')}</h1>
+          <ChevronLeft className={'size-5'} />
+        </LvIconButton>
+        <span className={'lv-caps'}>{t('training.live.title')}</span>
+        <span className={'size-11'} />
       </header>
 
-      <main className={'min-h-0 flex-1 overflow-y-auto overscroll-contain'}>
+      <main className={'lv-scroll min-h-0 flex-1'}>
         <div
           className={
-            'mx-auto flex w-full max-w-2xl flex-col gap-4 p-4 pb-[max(env(safe-area-inset-bottom),1rem)]'
+            'mx-auto flex w-full max-w-md flex-col gap-6 pt-6 pb-[max(env(safe-area-inset-bottom),24px)]'
           }
         >
+          <div className={'lv-screen-in px-5'}>
+            <p className={'lv-caps'}>{today}</p>
+            <h1
+              className={
+                'mt-1 text-[40px] leading-[1.02] font-black tracking-tight'
+              }
+            >
+              {t('training.live.heroTitle')}
+            </h1>
+            <p className={'mt-2 text-[16px] text-[var(--lv-muted)]'}>
+              {t('training.live.heroHint')}
+            </p>
+          </div>
+
           {session && (
-            <Card className={'border-primary py-4'}>
-              <CardContent className={'space-y-3 px-4'}>
-                <p className={'flex items-center gap-2 font-semibold'}>
-                  <TriangleAlert className={'size-5 text-primary'} />
-                  {t('training.live.runningTitle')}
-                </p>
-                <p className={'text-sm text-muted-foreground'}>
-                  {t('training.live.runningHint', {
-                    title: session.title || t('training.workouts.untitled'),
-                    time: formatElapsed(elapsedMs(session, now)),
-                  })}
-                </p>
-                <Button
-                  className={bigButton}
-                  onClick={() => navigate('/live', { replace: true })}
-                >
-                  <Play className={'size-5'} />
-                  {t('training.live.backToSession')}
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-
-          {showLinked && (
-            <Card className={'py-4'}>
-              <CardContent className={'space-y-3 px-4'}>
-                {linked.loading ? (
-                  <Loader2
-                    className={'size-6 animate-spin text-muted-foreground'}
-                  />
-                ) : linked.plan && linked.day ? (
-                  <>
-                    <div>
-                      <p className={'text-xs text-muted-foreground uppercase'}>
-                        {linked.plan.name}
-                      </p>
-                      <p className={'text-xl font-bold'}>{linked.day.name}</p>
-                    </div>
-                    <DayPreview day={linked.day} />
-                    <Button
-                      className={bigButton}
-                      onClick={() => start(linked.plan, linked.day)}
-                      variant={session ? 'outline' : 'default'}
-                    >
-                      <Play className={'size-5'} />
-                      {session
-                        ? t('training.live.replaceAndStart')
-                        : t('training.live.start')}
-                    </Button>
-                  </>
-                ) : (
-                  <p className={'text-sm text-muted-foreground'}>
-                    {t('training.live.dayNotFound')}
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          {!showLinked && (
-            <>
-              <Button
-                className={bigButton}
-                onClick={() => start(null, null)}
-                variant={session ? 'outline' : 'default'}
+            <div className={'lv-screen-in px-5'}>
+              <button
+                onClick={() => navigate('/live', { replace: true })}
+                type={'button'}
+                className={
+                  'lv-glass lv-press flex w-full items-center gap-4 rounded-[26px] border-[color-mix(in_srgb,var(--lv-danger)_45%,transparent)] p-4 text-left'
+                }
               >
-                <Zap className={'size-5'} />
-                {session
-                  ? t('training.live.replaceAdHoc')
-                  : t('training.live.startAdHoc')}
-              </Button>
-
-              <section className={'space-y-2'}>
-                <p
+                <span
                   className={
-                    'text-xs font-medium text-muted-foreground uppercase'
+                    'relative grid size-12 shrink-0 place-items-center rounded-full bg-[var(--lv-danger)]/20'
                   }
                 >
+                  <span
+                    className={
+                      'lv-blink size-3 rounded-full bg-[var(--lv-danger)] shadow-[0_0_12px_var(--lv-danger)]'
+                    }
+                  />
+                </span>
+                <span className={'min-w-0 flex-1'}>
+                  <span className={'lv-caps block'}>
+                    {t('training.live.runningTitle')}
+                  </span>
+                  <span className={'block truncate text-[17px] font-semibold'}>
+                    {session.title || t('training.workouts.untitled')}
+                  </span>
+                </span>
+                <span className={'lv-num text-[22px] font-bold'}>
+                  {formatElapsed(elapsedMs(session, now))}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {dayId ? (
+            <div className={'lv-screen-in px-5'}>
+              {linked.loading ? (
+                <Loader2
+                  className={'mx-auto size-7 animate-spin text-white/50'}
+                />
+              ) : linked.day ? (
+                <DayCard
+                  featured
+                  day={linked.day}
+                  defaultRest={prefs.defaultRest}
+                  onStart={() => start(linked.plan, linked.day)}
+                  plan={linked.plan}
+                  replacing={!!session}
+                />
+              ) : (
+                <p className={'text-[15px] text-[var(--lv-muted)]'}>
+                  {t('training.live.dayNotFound')}
+                </p>
+              )}
+            </div>
+          ) : (
+            <>
+              <section
+                className={'lv-screen-in space-y-3'}
+                style={{ animationDelay: '80ms' }}
+              >
+                <p className={'lv-caps px-5'}>
                   {active.plan
                     ? t('training.live.fromPlan', { plan: active.plan.name })
                     : t('training.live.fromPlanTitle')}
                 </p>
                 {active.loading ? (
                   <Loader2
-                    className={'size-6 animate-spin text-muted-foreground'}
+                    className={'mx-auto size-7 animate-spin text-white/50'}
                   />
                 ) : days.length === 0 ? (
-                  <p className={'text-sm text-muted-foreground'}>
+                  <p className={'px-5 text-[15px] text-[var(--lv-muted)]'}>
                     {t('training.workouts.fromPlanEmpty')}
                   </p>
                 ) : (
-                  days.map((day) => (
-                    <Card className={'py-3'} key={day.id}>
-                      <CardContent className={'space-y-3 px-4'}>
-                        <div
-                          className={
-                            'flex items-baseline justify-between gap-2'
-                          }
-                        >
-                          <p className={'font-semibold'}>
-                            {day.week
-                              ? `${t('training.fields.week')} ${day.week}: ${day.name}`
-                              : day.name}
-                          </p>
-                          <span
-                            className={'shrink-0 text-xs text-muted-foreground'}
-                          >
-                            {t('training.workouts.exercisesCount', {
-                              count: day.exercises.length,
-                            })}
-                          </span>
-                        </div>
-                        <DayPreview day={day} />
-                        <Button
-                          className={'h-12 w-full rounded-xl'}
-                          disabled={day.exercises.length === 0}
-                          onClick={() => start(active.plan, day)}
-                          variant={'secondary'}
-                        >
-                          <Play className={'size-4'} />
-                          {session
-                            ? t('training.live.replaceAndStart')
-                            : t('training.live.start')}
-                        </Button>
-                      </CardContent>
-                    </Card>
-                  ))
+                  <div
+                    className={
+                      'lv-scroll flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1'
+                    }
+                  >
+                    {days.map((day) => (
+                      <DayCard
+                        day={day}
+                        defaultRest={prefs.defaultRest}
+                        featured={days.length === 1}
+                        key={day.id}
+                        onStart={() => start(active.plan, day)}
+                        plan={null}
+                        replacing={!!session}
+                      />
+                    ))}
+                  </div>
                 )}
               </section>
+
+              <div
+                className={'lv-screen-in px-5'}
+                style={{ animationDelay: '160ms' }}
+              >
+                <button
+                  onClick={() => start(null, null)}
+                  type={'button'}
+                  className={
+                    'lv-glass lv-press flex w-full items-center gap-4 rounded-[26px] p-4 text-left'
+                  }
+                >
+                  <span
+                    className={
+                      'grid size-14 shrink-0 place-items-center rounded-[18px] bg-gradient-to-br from-[var(--lv-ice)] to-[var(--lv-violet)] shadow-[0_10px_30px_-8px_var(--lv-violet)]'
+                    }
+                  >
+                    <Zap className={'size-7 fill-white text-white'} />
+                  </span>
+                  <span className={'min-w-0 flex-1'}>
+                    <span
+                      className={'block text-[18px] font-bold tracking-tight'}
+                    >
+                      {session
+                        ? t('training.live.replaceAdHoc')
+                        : t('training.live.startAdHoc')}
+                    </span>
+                    <span
+                      className={'block text-[14px] text-[var(--lv-muted)]'}
+                    >
+                      {t('training.live.adHocHint')}
+                    </span>
+                  </span>
+                </button>
+              </div>
             </>
           )}
 
-          <Stepper
-            integer
-            ariaLabel={t('training.live.defaultRest')}
-            max={600}
-            onChange={(v) => updatePrefs({ defaultRest: v ?? 0 })}
-            size={'md'}
-            step={15}
-            unit={t('training.units.seconds')}
-            value={prefs.defaultRest}
-            label={t('training.live.defaultRestLabel', {
-              time: formatClock(prefs.defaultRest),
-            })}
-          />
-          <p className={'text-xs text-muted-foreground'}>
-            {t('training.live.startHint')}
-          </p>
+          <section
+            className={'lv-screen-in space-y-3 px-5'}
+            style={{ animationDelay: '220ms' }}
+          >
+            <p className={'lv-caps'}>{t('training.live.defaultRest')}</p>
+            <div className={'flex gap-2'}>
+              {REST_CHOICES.map((sec) => (
+                <LvPill
+                  className={'lv-num h-11 min-w-0 flex-1 px-0 text-[15px]'}
+                  key={sec}
+                  on={prefs.defaultRest === sec}
+                  onClick={() => updatePrefs({ defaultRest: sec })}
+                >
+                  {formatClock(sec)}
+                </LvPill>
+              ))}
+            </div>
+            <p className={'text-[12px] leading-snug text-[var(--lv-faint)]'}>
+              {t('training.live.startHint')}
+            </p>
+          </section>
         </div>
       </main>
     </div>
