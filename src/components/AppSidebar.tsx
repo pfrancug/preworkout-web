@@ -12,6 +12,7 @@ import {
   SidebarMenuItem,
 } from '@components/ui/sidebar';
 import { useSidebar } from '@components/ui/sidebar-context';
+import { AI_ENABLED } from '@constants/features';
 import { useSettings } from '@contexts/useSettings';
 import {
   BookOpen,
@@ -59,13 +60,15 @@ const menuItems = [
     titleKey: 'nav.chat',
     icon: MessageSquare,
     path: '/chat',
+    ai: true,
   },
   {
     titleKey: 'nav.reports',
     icon: FileText,
     path: '/reports',
+    ai: true,
   },
-];
+].filter((item) => AI_ENABLED || !item.ai);
 
 const trainingItems = [
   {
@@ -110,8 +113,9 @@ const settingsItems = [
     titleKey: 'nav.system',
     icon: Cpu,
     path: '/system',
+    ai: true,
   },
-];
+].filter((item) => AI_ENABLED || !item.ai);
 
 export const AppSidebar = () => {
   const { t, i18n } = useTranslation();

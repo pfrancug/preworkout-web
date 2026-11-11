@@ -1,0 +1,37 @@
+/**
+ * Vercel function entry (bundled by `scripts/build-vercel.mjs` into
+ * `.vercel/output/functions/api.func`). Same Hono app as the local server,
+ * backed by Turso (`DATABASE_URL` + `DATABASE_TOKEN`) through an
+ * embedded replica in /tmp. AI is off unless `AI_ENABLED=true`.
+ */
+import type { IOpenedDatabase } from './db.ts';
+
+import { getRequestListener } from '@hono/node-server';
+import { join } from 'node:path';
+
+import { createApp } from './app.ts';
+import { openDatabase } from './db.ts';
+
+process.env.AI_ENABLED ??= 'false';
+process.env.DB_DRIVER ??= 'libsql';
+process.env.MIGRATIONS_DIR ??= join(import.meta.dirname, 'migrations');
+
+let opened: IOpenedDatabase | null = null;
+let listener: ReturnType<typeof getRequestListener> | null = null;
+
+const getListener = () => {
+  if (!listener) {
+    opened = openDatabase();
+    if (opened.applied.length > 0) {
+      console.log(`Applied migrations: ${opened.applied.join(', ')}`);
+    }
+    listener = getRequestListener(
+      createApp(opened.db, { beforeRequest: opened.sync }).fetch,
+    );
+  }
+
+  return listener;
+};
+
+export default (...args: Parameters<ReturnType<typeof getRequestListener>>) =>
+  getListener()(...args);

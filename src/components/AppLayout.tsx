@@ -15,6 +15,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from '@components/ui/sidebar';
+import { AI_ENABLED } from '@constants/features';
 import { useDataSet } from '@contexts/useDataSet';
 import { useSettings } from '@contexts/useSettings';
 import { useIsMobile } from '@hooks/useMobile';
@@ -91,7 +92,7 @@ export const AppLayout = ({ chatContent, children }: AppLayoutProps) => {
             </span>
 
             <div className={'ml-auto'}>
-              {isMobile ? (
+              {!AI_ENABLED ? null : isMobile ? (
                 <Button
                   className={'-mr-1 size-7'}
                   disabled={isChat}
@@ -118,7 +119,7 @@ export const AppLayout = ({ chatContent, children }: AppLayoutProps) => {
 
           <LiveResumeBanner />
 
-          {isChat ? (
+          {isChat && AI_ENABLED ? (
             <div className={'flex min-h-0 flex-1 flex-col overflow-hidden'}>
               {chatContent}
             </div>
@@ -127,9 +128,11 @@ export const AppLayout = ({ chatContent, children }: AppLayoutProps) => {
           )}
         </SidebarInset>
 
-        <RightPanel suppressed={isChat}>
-          <Chat dataset={dataSet} />
-        </RightPanel>
+        {AI_ENABLED && (
+          <RightPanel suppressed={isChat}>
+            <Chat dataset={dataSet} />
+          </RightPanel>
+        )}
       </SidebarProvider>
     </RightPanelProvider>
   );

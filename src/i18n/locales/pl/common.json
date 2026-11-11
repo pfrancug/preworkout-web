@@ -42,5 +42,13 @@
     "exercises": "Ćwiczenia",
     "reports": "Raporty",
     "system": "System"
+  },
+  "auth": {
+    "title": "Zaloguj się",
+    "description": "Ta instancja PreWorkout jest chroniona hasłem.",
+    "password": "Hasło",
+    "submit": "Zaloguj",
+    "invalid": "Nieprawidłowe hasło.",
+    "failed": "Nie udało się zalogować. Spróbuj ponownie."
   }
 }

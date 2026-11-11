@@ -6,6 +6,7 @@ import { WorkoutExerciseView } from '@components/training/view/WorkoutExerciseVi
 import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
 import { Card, CardContent } from '@components/ui/card';
+import { AI_ENABLED } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useActivityCategoryList } from '@hooks/useActivityCategoryList';
 import { useDraftExists } from '@hooks/useDraftExists';
@@ -107,7 +108,7 @@ const WorkoutView = ({ workoutId }: { workoutId: string }) => {
               {t('training.workouts.title')}
             </Button>
 
-            {source && (
+            {AI_ENABLED && source && (
               <Button
                 onClick={() => navigate(`/workouts/${workoutId}/reprocess`)}
                 variant={'outline'}

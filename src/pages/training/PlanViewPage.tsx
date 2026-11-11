@@ -6,6 +6,7 @@ import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
 import { Card, CardContent } from '@components/ui/card';
 import { EN_DASH } from '@constants/display';
+import { AI_ENABLED } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useDraftExists } from '@hooks/useDraftExists';
 import { useExercises } from '@hooks/useExercises';
@@ -86,13 +87,15 @@ const PlanView = ({ planId }: { planId: string }) => {
               {t('training.plans.title')}
             </Button>
 
-            <Button
-              onClick={() => navigate(`/plans/${planId}/adjust`)}
-              variant={'outline'}
-            >
-              <Sparkles className={'mr-2 h-4 w-4'} />
-              {t('training.adjust.open')}
-            </Button>
+            {AI_ENABLED && (
+              <Button
+                onClick={() => navigate(`/plans/${planId}/adjust`)}
+                variant={'outline'}
+              >
+                <Sparkles className={'mr-2 h-4 w-4'} />
+                {t('training.adjust.open')}
+              </Button>
+            )}
 
             <Button onClick={edit}>
               <Pencil className={'mr-2 h-4 w-4'} />

@@ -42,5 +42,13 @@
     "exercises": "Exercises",
     "reports": "Reports",
     "system": "System"
+  },
+  "auth": {
+    "title": "Sign in",
+    "description": "This PreWorkout instance is password protected.",
+    "password": "Password",
+    "submit": "Sign in",
+    "invalid": "Wrong password.",
+    "failed": "Could not sign in. Try again."
   }
 }

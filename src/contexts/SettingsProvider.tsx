@@ -3,6 +3,7 @@ import type { AiProvider } from '@lib/api';
 import type { ReactNode } from 'react';
 
 import { Loader } from '@components/Loader';
+import { AI_ENABLED } from '@constants/features';
 import {
   loadAiStatus,
   loadPreferences,
@@ -34,6 +35,9 @@ const fetchUserSettings = async (userId: string): Promise<IUserSettings> => {
  * otherwise xAI when its key is configured, otherwise local.
  */
 const defaultAiProvider = async (): Promise<AiProvider> => {
+  if (!AI_ENABLED) {
+    return 'local';
+  }
   try {
     const status = await loadAiStatus();
 

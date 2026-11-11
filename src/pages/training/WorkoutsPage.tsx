@@ -13,6 +13,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@components/ui/dropdown-menu';
+import { AI_ENABLED } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useExercises } from '@hooks/useExercises';
 import { usePlans } from '@hooks/usePlans';
@@ -106,13 +107,15 @@ export const WorkoutsPage = () => {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <Button
-              onClick={() => navigate('/workouts/quick')}
-              variant={'outline'}
-            >
-              <Zap className={'mr-2 h-4 w-4'} />
-              {t('training.quickLog.button')}
-            </Button>
+            {AI_ENABLED && (
+              <Button
+                onClick={() => navigate('/workouts/quick')}
+                variant={'outline'}
+              >
+                <Zap className={'mr-2 h-4 w-4'} />
+                {t('training.quickLog.button')}
+              </Button>
+            )}
 
             <Button
               onClick={() => navigate('/workouts/new')}

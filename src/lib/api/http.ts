@@ -22,6 +22,11 @@ export const request = async <T = void>(
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
+  if (res.status === 401 && !path.startsWith('/auth/')) {
+    // Session expired on a password-protected deploy: back to the sign-in screen.
+    window.location.reload();
+  }
+
   if (!res.ok) {
     const err = (await res.json().catch(() => null)) as {
       error?: string;

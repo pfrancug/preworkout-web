@@ -1,3 +1,4 @@
+import { AuthGate } from '@components/AuthGate';
 import { Toaster } from '@components/ui/sonner';
 import { ActivePersonProvider } from '@contexts/ActivePersonProvider';
 import { PersonScope } from '@contexts/PersonScope';
@@ -33,5 +34,9 @@ export const App = () => {
     }
   }, []);
 
-  return <RouterProvider router={router} />;
+  return (
+    <AuthGate>
+      <RouterProvider router={router} />
+    </AuthGate>
+  );
 };

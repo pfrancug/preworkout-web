@@ -5,32 +5,16 @@
  *   npm run dev:server   # tsx watch server/index.ts
  */
 import { serve } from '@hono/node-server';
-import { Hono } from 'hono';
 
+import { createApp } from './app.ts';
 import { openDatabase } from './db.ts';
 import { loadEnv } from './env.ts';
-import { createAiRoutes } from './routes/ai.ts';
-import { createDataRoutes } from './routes/data.ts';
-import { createSystemRoutes } from './routes/system.ts';
-import { createExerciseRoutes } from './routes/training.ts';
 
 loadEnv();
 
-const { db, path, applied } = openDatabase();
+const { db, path, applied, sync } = openDatabase();
 
-const app = new Hono().basePath('/api');
-
-app.get('/health', (c) => c.json({ ok: true }));
-app.route('/', createAiRoutes());
-app.route('/', createDataRoutes(db));
-app.route('/', createExerciseRoutes(db));
-app.route('/', createSystemRoutes(db));
-
-app.onError((err, c) => {
-  console.error(err);
-
-  return c.json({ error: err.message || 'Internal server error' }, 500);
-});
+const app = createApp(db, { beforeRequest: sync });
 
 const port = Number(process.env.API_PORT ?? 3001);
 const hostname = process.env.API_HOST ?? '127.0.0.1';

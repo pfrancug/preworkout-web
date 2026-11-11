@@ -1,4 +1,5 @@
 import { AppLayout } from '@components/AppLayout';
+import { AI_ENABLED } from '@constants/features';
 import { AdminPage } from '@pages/AdminPage';
 import { CalculatorPage } from '@pages/Calculator';
 import { CalendarPage } from '@pages/CalendarPage';
@@ -35,14 +36,17 @@ const PageRoutes = () => (
 
     <Route element={<CalculatorPage />} path={'/calculator'} />
 
-    <Route element={<ReportsPage />} path={'/reports'} />
-    <Route element={<SystemPage />} path={'/system'} />
+    {AI_ENABLED && <Route element={<ReportsPage />} path={'/reports'} />}
+
+    {AI_ENABLED && <Route element={<SystemPage />} path={'/system'} />}
 
     <Route element={<WorkoutsPage />} path={'/workouts'} />
 
     <Route element={<LiveWorkoutPage />} path={'/live'} />
 
-    <Route element={<QuickLogPage />} path={'/workouts/quick'} />
+    {AI_ENABLED && (
+      <Route element={<QuickLogPage />} path={'/workouts/quick'} />
+    )}
 
     <Route element={<WorkoutEditorPage />} path={'/workouts/new'} />
 
@@ -50,10 +54,12 @@ const PageRoutes = () => (
 
     <Route element={<WorkoutEditorPage />} path={'/workouts/:workoutId/edit'} />
 
-    <Route
-      element={<WorkoutReprocessPage />}
-      path={'/workouts/:workoutId/reprocess'}
-    />
+    {AI_ENABLED && (
+      <Route
+        element={<WorkoutReprocessPage />}
+        path={'/workouts/:workoutId/reprocess'}
+      />
+    )}
 
     <Route element={<PlansPage />} path={'/plans'} />
 
@@ -63,7 +69,9 @@ const PageRoutes = () => (
 
     <Route element={<PlanEditorPage />} path={'/plans/:planId/edit'} />
 
-    <Route element={<PlanAdjustPage />} path={'/plans/:planId/adjust'} />
+    {AI_ENABLED && (
+      <Route element={<PlanAdjustPage />} path={'/plans/:planId/adjust'} />
+    )}
 
     <Route element={<ExercisesPage />} path={'/exercises'} />
 
@@ -90,9 +98,11 @@ const PageRoutes = () => (
 export const AppRoutes = () => (
   <AppLayout
     chatContent={
-      <Routes>
-        <Route element={<ChatPage />} path={'/chat'} />
-      </Routes>
+      AI_ENABLED ? (
+        <Routes>
+          <Route element={<ChatPage />} path={'/chat'} />
+        </Routes>
+      ) : null
     }
   >
     <PageRoutes />

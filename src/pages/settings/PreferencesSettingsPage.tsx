@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from '@components/ui/select';
 import { Switch } from '@components/ui/switch';
+import { AI_ENABLED } from '@constants/features';
 import { useSettings } from '@contexts/useSettings';
 import { useTranslation } from 'react-i18next';
 
@@ -123,7 +124,7 @@ export const PreferencesSettingsPage = () => {
         </CardContent>
       </Card>
 
-      <AiSettingsCard />
+      {AI_ENABLED && <AiSettingsCard />}
 
       <Card>
         <CardHeader>
