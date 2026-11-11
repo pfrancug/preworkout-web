@@ -55,7 +55,6 @@ export const ollamaConfig = () => ({
     .replace(/\/+$/, '')
     .replace(/\/v1$/, ''),
   model: env('OLLAMA_MODEL') ?? DEFAULT_OLLAMA_MODEL,
-  fallbackModel: env('OLLAMA_FALLBACK_MODEL'),
 });
 
 const xaiModelId = () => env('XAI_MODEL') ?? DEFAULT_XAI_MODEL;
@@ -72,11 +71,10 @@ export const xaiStatus = (): IAiProviderStatus =>
 
 /** Asks Ollama which models are pulled (`GET /api/tags`). */
 export const localStatus = async (): Promise<ILocalAiStatus> => {
-  const { baseUrl, model, fallbackModel } = ollamaConfig();
+  const { baseUrl, model } = ollamaConfig();
   const base = {
     baseUrl,
     model,
-    fallbackModel,
     version: null as string | null,
     loaded: [] as ILocalAiStatus['loaded'],
   };
@@ -113,11 +111,7 @@ export const localStatus = async (): Promise<ILocalAiStatus> => {
 
   const has = (name: string | null) =>
     !!name && installed.some((n) => withTag(n) === withTag(name));
-  const activeModel = has(model)
-    ? model
-    : has(fallbackModel)
-      ? fallbackModel
-      : null;
+  const activeModel = has(model) ? model : null;
 
   return activeModel
     ? { ...base, available: true, reachable: true, activeModel, installed }

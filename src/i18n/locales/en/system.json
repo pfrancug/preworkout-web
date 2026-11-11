@@ -57,7 +57,6 @@
       "keySet": "key set",
       "roles": {
         "main": "main",
-        "fallback": "fallback",
         "active": "in use",
         "installed": "installed"
       }

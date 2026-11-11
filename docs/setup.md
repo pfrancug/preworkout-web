@@ -32,8 +32,8 @@ pwsh -ExecutionPolicy Bypass -File scripts/setup-local.ps1 -NoStart   # without 
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1    | `npm install` (skip: `-SkipInstall`)                                                                                                                                                                                                                                                                     |
 | 2    | Sets the user environment variables `OLLAMA_CONTEXT_LENGTH` (`-ContextLength`, default 8192), `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE` (`-KvCacheType`, default `q8_0`, keeps `qwen3.5:9b` at 100% GPU on 8 GB); restarts the Ollama app only when a value changed or with `-RestartOllama` |
-| 3    | Checks `qwen3.5:9b`, `qwen3.5:4b-q4_K_M` and Bielik (`-Model`, `-FallbackModel`, `-ExtraModels`) via `/api/tags`; pulls missing ones only with `-PullMissing`                                                                                                                                            |
-| 4    | Creates `.env` from `.env.example` if missing and sets `OLLAMA_MODEL` / `OLLAMA_FALLBACK_MODEL` (backs up `.env` to `.env.backup-<time>` before a change; other values are never printed)                                                                                                                |
+| 3    | Checks the local model `qwen3.5:9b` (`-Model`) via `/api/tags`; pulls it only with `-PullMissing`                                                                                                                                                                                                        |
+| 4    | Creates `.env` from `.env.example` if missing and sets `OLLAMA_MODEL` and removes a leftover `OLLAMA_FALLBACK_MODEL` line (backs up `.env` to `.env.backup-<time>` before a change; other values are never printed)                                                                                      |
 | 5    | `-RemoveXaiKey`: empties `XAI_API_KEY` after the `.env` backup (then the local model is the default)                                                                                                                                                                                                     |
 | 6    | Backs up `data/preworkout.sqlite` with the SQLite online backup to `data/preworkout.backup-<time>.sqlite` (new name every run; skip: `-SkipBackup`)                                                                                                                                                      |
 | 7    | `-Warmup`: loads the main model into GPU memory now (off by default)                                                                                                                                                                                                                                     |
@@ -49,7 +49,6 @@ Copy `.env.example` to `.env` in the project root (git-ignored; `.env.local` als
 XAI_API_KEY=            # xAI Grok key (only for the xAI provider)
 # OLLAMA_BASE_URL=http://127.0.0.1:11434   # local AI (Ollama)
 # OLLAMA_MODEL=qwen3.5:9b
-# OLLAMA_FALLBACK_MODEL=qwen3.5:4b-q4_K_M  # used only if OLLAMA_MODEL is not pulled
 # OLLAMA_LOAD_TIMEOUT_MS=90000   # max model load time before the chat gives up
 # OLLAMA_IDLE_TIMEOUT_MS=120000  # max silence while generating
 # SQLITE_PATH=./data/preworkout.sqlite   # optional
@@ -61,12 +60,12 @@ XAI_API_KEY=            # xAI Grok key (only for the xAI provider)
 The chat can use a local model instead of xAI (switch in the chat toolbar or **Settings → Preferences → AI assistant**):
 
 1. Install [Ollama](https://ollama.com) and keep it running (`ollama serve` or the tray app).
-2. Pull the model: `ollama pull qwen3.5:9b` (optionally `ollama pull qwen3.5:4b-q4_K_M` as `OLLAMA_FALLBACK_MODEL`).
+2. Pull the model: `ollama pull qwen3.5:9b`. It is the only local model (no fallback model): if it is not pulled, the local provider is unavailable.
 3. Context size is set on the Ollama side (the OpenAI-compatible API cannot change it): e.g. set the environment variable `OLLAMA_CONTEXT_LENGTH=8192` before starting Ollama. On an 8 GB GPU also set `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0`, otherwise `qwen3.5:9b` spills ~12% to the CPU at 8192 (the setup script does this).
 4. The first request loads the model into memory (the chat shows "Loading model…"). A load that fails (e.g. not enough GPU memory) or takes longer than `OLLAMA_LOAD_TIMEOUT_MS` (90 s) stops with a clear message; so does a model that stays silent for `OLLAMA_IDLE_TIMEOUT_MS` (120 s).
    Reasoning models (qwen3.5) think before answering; `OLLAMA_REASONING_EFFORT` (default `none`) turns that off for speed (measured: qwen3.5:9b ~80-115 s of thinking before a report vs ~2 s for a short answer without it). Set `low` / `medium` / `high` or `default` to let the model think.
 5. `GET /api/ai/status` (or the Preferences card, or the **System** page `/system`) shows whether Ollama is reachable and the model is pulled. There is no automatic fallback to xAI.
-6. Compare models later on your own data: `npm run compare:models '--' --models qwen3.5:9b,qwen3.5:4b-q4_K_M,SpeakLeash/bielik-11b-v3.0-instruct:Q4_K_M [--xai] [--only chat-weight,report-evaluate]` (scenarios in `scripts/model-scenarios.json`; writes `data/model-comparison-<time>.md` for manual rating; loads each model on the GPU in turn).
+6. Compare models later on your own data: `npm run compare:models '--' [--models qwen3.5:9b,other:tag] [--xai] [--only chat-weight,report-evaluate]` (scenarios in `scripts/model-scenarios.json`; writes `data/model-comparison-<time>.md` for manual rating; loads each model on the GPU in turn).
 
 ## Running
 

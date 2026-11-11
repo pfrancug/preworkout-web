@@ -57,11 +57,6 @@ export const modelRows = (s: ISystemStatus, t: TFunction): ModelRow[] => {
   };
 
   rows.push(localRow(s.config.ollamaModel, t('system.models.roles.main')));
-  if (s.config.ollamaFallbackModel) {
-    rows.push(
-      localRow(s.config.ollamaFallbackModel, t('system.models.roles.fallback')),
-    );
-  }
   rows.push({
     name: xai.model,
     roles: [

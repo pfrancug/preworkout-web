@@ -5,8 +5,8 @@
 .DESCRIPTION
   1. npm install
   2. User env OLLAMA_CONTEXT_LENGTH (default 8192), OLLAMA_FLASH_ATTENTION=1, OLLAMA_KV_CACHE_TYPE (default q8_0); restarts the Ollama app only when the value changed (or with -RestartOllama)
-  3. Checks the local models (main, fallback, Bielik); pulls missing ones only with -PullMissing
-  4. .env: creates it from .env.example if missing, sets OLLAMA_MODEL / OLLAMA_FALLBACK_MODEL (values of other keys are never printed)
+  3. Checks the local model (-Model, default qwen3.5:9b); pulls it only with -PullMissing
+  4. .env: creates it from .env.example if missing, sets OLLAMA_MODEL, drops the old OLLAMA_FALLBACK_MODEL (values of other keys are never printed)
   5. -RemoveXaiKey: empties XAI_API_KEY after backing up .env (the value is never printed)
   6. Backs up data/preworkout.sqlite under a new name (never overwrites)
   7. -Warmup: loads the main model into memory (off by default, uses the GPU)
@@ -21,8 +21,6 @@
 [CmdletBinding()]
 param(
   [string]$Model = 'qwen3.5:9b',
-  [string]$FallbackModel = 'qwen3.5:4b-q4_K_M',
-  [string[]]$ExtraModels = @('SpeakLeash/bielik-11b-v3.0-instruct:Q4_K_M'),
   [int]$ContextLength = 8192,
   [ValidateSet('f16', 'q8_0', 'q4_0')][string]$KvCacheType = 'q8_0',
   [switch]$PullMissing,
@@ -155,8 +153,7 @@ if (-not (Test-Ollama)) {
   Later 'Ollama nie odpowiada: uruchom aplikacje Ollama i powtorz' 'Ollama is not responding: start the Ollama app and run again'
 } else {
   $installed = Get-OllamaModels | ForEach-Object { Get-Tagged $_ }
-  $wanted = @($Model, $FallbackModel) + $ExtraModels | Where-Object { $_ } | Select-Object -Unique
-  foreach ($m in $wanted) {
+  foreach ($m in @($Model)) {
     if ($installed -contains (Get-Tagged $m)) {
       Ok "$m jest pobrany" "$m is pulled"
     } elseif ($PullMissing) {
@@ -176,7 +173,7 @@ if (-not (Test-Path .env)) {
   Ok 'utworzono .env z .env.example' 'created .env from .env.example'
 }
 $lines = Read-EnvLines
-$updates = [ordered]@{ OLLAMA_MODEL = $Model; OLLAMA_FALLBACK_MODEL = $FallbackModel }
+$updates = [ordered]@{ OLLAMA_MODEL = $Model }
 foreach ($key in $updates.Keys) {
   if ((Get-EnvValue $lines $key) -eq $updates[$key]) {
     Ok "$key bez zmian" "$key unchanged"
@@ -185,6 +182,13 @@ foreach ($key in $updates.Keys) {
     $lines = Set-EnvValue $lines $key $updates[$key]
     Ok "$key ustawiony na $($updates[$key])" "$key set to $($updates[$key])"
   }
+}
+# Only one local model (11.11.2026): the fallback model is gone
+$stale = @($lines | Where-Object { $_ -match '^\s*#?\s*OLLAMA_FALLBACK_MODEL\s*=' })
+if ($stale.Count -gt 0) {
+  Backup-Env
+  $lines = @($lines | Where-Object { $_ -notmatch '^\s*#?\s*OLLAMA_FALLBACK_MODEL\s*=' })
+  Ok 'usunieto OLLAMA_FALLBACK_MODEL (nieuzywany)' 'removed OLLAMA_FALLBACK_MODEL (no longer used)'
 }
 Write-EnvLines $lines
 

@@ -26,9 +26,8 @@ export interface IAiProviderStatus {
 export interface ILocalAiStatus extends IAiProviderStatus {
   baseUrl: string;
   reachable: boolean;
-  /** Model actually used (the fallback when only it is pulled) */
+  /** Model actually used (OLLAMA_MODEL when it is pulled, else null) */
   activeModel: string | null;
-  fallbackModel: string | null;
   /** Names reported by Ollama /api/tags */
   installed: string[];
   /** Ollama server version (/api/version) */

@@ -148,7 +148,7 @@ export const createSystemRoutes = (db: DB) => {
       },
     ];
 
-    const { baseUrl, model, fallbackModel } = ollamaConfig();
+    const { baseUrl, model } = ollamaConfig();
     const result: ISystemStatus = {
       checkedAt: new Date().toISOString(),
       provider,
@@ -157,7 +157,6 @@ export const createSystemRoutes = (db: DB) => {
       config: {
         ollamaBaseUrl: baseUrl,
         ollamaModel: model,
-        ollamaFallbackModel: fallbackModel,
         xaiModel: xai.model,
         loadTimeoutMs: loadTimeoutMs(),
         idleTimeoutMs: idleTimeoutMs(),

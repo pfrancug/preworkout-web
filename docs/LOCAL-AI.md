@@ -84,14 +84,14 @@ Tagi i rozmiary z ollama.com, 2026-11-10. Wszystkie wymienione: licencja Apache-
 | Rola                | Model (tag Ollama)                           | Rozmiar    | Kontekst                           | Dlaczego                                                                                                                                                                                                   |
 | ------------------- | -------------------------------------------- | ---------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Główny**          | `qwen3.5:9b-q4_K_M` (= `qwen3.5:9b`)         | 6,6 GB     | 256K (używać `num_ctx` 8192–16384) | Najlepszy model w klasie 8 GB: tools + thinking, rozumowanie na danych liczbowych, dobry JSON / structured output, wielojęzyczny (PL OK). Mieści się w 8 GB VRAM, gdy GPU jest wolne.                      |
-| **Lekki fallback**  | `qwen3.5:4b-q4_K_M`                          | 3,3 GB     | 256K                               | Ta sama rodzina i ten sam format tool calling; mieści się na GPU nawet przy grze w tle; szybki do krótkich komentarzy.                                                                                     |
+| ~~Lekki fallback~~  | `qwen3.5:4b-q4_K_M`                          | 3,3 GB     | 256K                               | Ta sama rodzina i ten sam format tool calling; mieści się na GPU nawet przy grze w tle; szybki do krótkich komentarzy.                                                                                     |
 | Opcja PL (narracja) | `SpeakLeash/bielik-11b-v3.0-instruct:Q4_K_M` | 6,7 GB     | 32K                                | Najlepsza polszczyzna (polski model SpeakLeash), tag `tools`. Do sprawdzenia A/B dla podsumowań po polsku; tool calling słabiej sprawdzony niż w Qwen. Zainstalowany v2.3 jest starszy i bez tagu `tools`. |
 | Już zainstalowany   | `gemma4:e4b`                                 | 6,6–9,5 GB | 128K                               | Działa jako alternatywa (tools, thinking), ale zajmuje więcej VRAM niż Qwen 9B przy słabszym rozumowaniu.                                                                                                  |
 | Opcjonalnie (RAG)   | `qwen3-embedding:0.6b`                       | <1 GB      | —                                  | Tylko jeśli FTS5 nie wystarczy (przy ~270 ćwiczeniach raczej wystarczy).                                                                                                                                   |
 
 Za duże na tę kartę: `qwen3.8:27b` (18 GB), `gemma4:26b`/`31b` (16–20 GB); `gemma4:12b` (7,7–8 GB) — za ciasno z kontekstem. `qwen2.5vl:7b` (zainstalowany) jest modelem vision — niepotrzebny.
 
-Do pobrania przez właściciela (nie robione automatycznie): `ollama pull qwen3.5:9b` i `ollama pull qwen3.5:4b-q4_K_M` (opcjonalnie `ollama pull SpeakLeash/bielik-11b-v3.0-instruct:Q4_K_M`).
+**Decyzja (11.11.2026, po 13.8):** zostaje tylko `qwen3.5:9b` (`ollama pull qwen3.5:9b`). Bez modelu zapasowego: `qwen3.5:4b-q4_K_M` mylił liczby w raportach, Bielik 11B pisał raporty po angielsku i nie mieści się w 8 GB — oba odinstalowane (wyniki: `data/model-comparison-2026-11-11-01-38.md`).
 
 ---
 
@@ -166,7 +166,7 @@ Te same narzędzia działają dla xAI i Ollamy (AI SDK, jeden kod). Dla modeli 4
 
 - Ustawienie globalne `app_preferences.aiProvider = 'xai' | 'local'` (domyślnie `xai`), UI: przełącznik w nagłówku czatu + w Preferencjach.
 - Serwer: `server/ai/provider.ts` → `createXai({ apiKey })` albo `createOpenAICompatible({ baseURL: OLLAMA_BASE_URL + '/v1' })` z `@ai-sdk/openai-compatible` i modelem `OLLAMA_MODEL`.
-- Env: `OLLAMA_BASE_URL` (domyślnie `http://127.0.0.1:11434`), `OLLAMA_MODEL` (domyślnie `qwen3.5:9b`), opcjonalnie `OLLAMA_FALLBACK_MODEL` (`qwen3.5:4b-q4_K_M`), `OLLAMA_NUM_CTX` (8192).
+- Env: `OLLAMA_BASE_URL` (domyślnie `http://127.0.0.1:11434`), `OLLAMA_MODEL` (domyślnie `qwen3.5:9b`). Bez modelu zapasowego (`OLLAMA_FALLBACK_MODEL` usunięty 11.11.2026); kontekst ustawia Ollama (`OLLAMA_CONTEXT_LENGTH=8192`).
 - `GET /api/ai/status` → dostępność xAI (jest klucz) i Ollamy (`/api/tags`, czy model pobrany); UI wyłącza opcję z podpowiedzią, gdy niedostępna. Brak automatycznego przełączania na xAI (dane mają zostać lokalnie, jeśli tak wybrano).
 - W odpowiedzi/raporcie zapisywać provider + model.
 - **Zrobione (2026-11-11):** `num_ctx` nie da się ustawić przez API zgodne z OpenAI — kontekst ustawia się po stronie Ollamy (`OLLAMA_CONTEXT_LENGTH=8192`), więc `OLLAMA_NUM_CTX` w aplikacji odpada.

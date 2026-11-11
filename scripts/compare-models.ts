@@ -2,7 +2,7 @@
  * 13.8: run the same real scenarios (scripts/model-scenarios.json) against
  * several models and write a markdown report for manual rating.
  *
- *   npm run compare:models -- --models qwen3.5:9b,qwen3.5:4b-q4_K_M [options]
+ *   npm run compare:models -- [--models qwen3.5:9b,other:tag] [options]
  *
  * Options:
  *   --models a,b        Ollama model names (default: OLLAMA_MODEL)

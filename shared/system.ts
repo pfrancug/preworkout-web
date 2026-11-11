@@ -51,7 +51,6 @@ export interface ISystemStatus {
   config: {
     ollamaBaseUrl: string;
     ollamaModel: string;
-    ollamaFallbackModel: string | null;
     xaiModel: string;
     loadTimeoutMs: number;
     idleTimeoutMs: number;
