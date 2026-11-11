@@ -1,0 +1,13 @@
+# Biblioteka ćwiczeń: seed, wyszukiwanie, aliasy
+
+> Zrobione — punkty przeniesione z [`todo.md`](../../todo.md) 11.11.2026 bez zmian treści (numeracja sekcji jak w dawnym `todo.md`). Aktualny opis działania: [`docs/FEATURES.md`](../FEATURES.md).
+
+### 13.7 Baza wiedzy
+
+- [x] Import [Martjn/calisthenics_exercises](https://huggingface.co/datasets/Martjn/calisthenics_exercises) (Apache-2.0) i [RafaelJaime/calisthenics_exercises](https://huggingface.co/datasets/RafaelJaime/calisthenics_exercises) (CC0) do tabeli `exercises` (źródło + licencja) — `003_seed_exercises.sql`, 254 ćwiczenia, generator w `db/seeds/`.
+- [x] Wyszukiwanie FTS5 po bibliotece ćwiczeń + narzędzie AI `search_exercises` — `006_exercises_fts.sql` (triggery), `server/ai/knowledge.ts` (bm25, prefiks, dokładna nazwa najpierw, fallback OR / LIKE), `GET /api/exercises/search`.
+- [x] Seed siłowni (`modality = 'gym'`) z [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain) — patrz `docs/LOCAL-AI.md`. _(`009_seed_gym_exercises.sql`: 858 ćwiczeń (siłownia / mobilność / cardio), generator `db/seeds/build_gym_exercises.py`, duplikaty i istniejące nazwy pomijane.)_
+- [x] Strona ćwiczeń korzysta z wyszukiwania FTS5 (`GET /api/exercises/search`, ranking z serwera, debounce, filtr po rodzaju; filtr po stronie klienta jako fallback).
+- [x] Aliasy ćwiczeń (11.11.2026): `012_exercise_aliases.sql` dopisuje 65 popularnych nazw alternatywnych (tylko prawdziwe synonimy, np. Australian Pull-Up / Bodyweight Row → Inverted Row, Press-Up → Push-Up, Hollow Hold → Hollow Body Hold, OHP → Standing Military Press; Chin-Up i Muscle-Up zostają osobnymi ćwiczeniami) do istniejącej kolumny `exercises.aliases` (już w indeksie FTS5, aktualizowanym triggerem). Każdy sprawdzony z bazą: ćwiczenie docelowe istnieje, alias nie jest nazwą ani aliasem innego ćwiczenia.
+- [x] Edycja aliasów na stronie ćwiczeń (dodaj / usuń, EN + PL): walidacja w UI i w API (`PUT /api/exercises/:id/aliases`) — bez duplikatów, nie nazwa tego ćwiczenia, bez kolizji z nazwą / aliasem innego ćwiczenia (porównanie bez wielkości liter, interpunkcji, spacji i liczby mnogiej); nowe / zmienione ćwiczenie nie może dostać nazwy będącej aliasem innego. Tooltip ćwiczenia w raportach / czacie pokazuje aliasy (tylko odczyt).
+- [x] Aliasy rozwiązywane do kanonicznej angielskiej nazwy z bazy: `search_exercises` (dokładny alias na górze, zwraca `name` + `aliases`), `[[Nazwa]]` w raportach / czacie (alias → chip z nazwą z biblioteki), dopasowanie w korekcie planu (`resolveExerciseName`: nazwa → alias → FTS5); prompt każe pisać nazwę z biblioteki zamiast aliasu.

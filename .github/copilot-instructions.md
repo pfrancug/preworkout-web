@@ -1,6 +1,6 @@
 # Project Guidelines
 
-Local-only, single-user diet/fitness tracker: diary, calendar, calorie calculator, AI chat (xAI Grok or a local Ollama model), people management, i18n (en/pl).
+Local-only, single-user diet/fitness tracker: diary, calendar, calorie calculator, training (exercise library, plans, workout log, quick log), AI chat / reports / plan adjustment (local Ollama `qwen3.5:9b` by default, xAI Grok optional), people management, i18n (en/pl). Docs: [readme.md](../readme.md), [docs/FEATURES.md](../docs/FEATURES.md), [docs/setup.md](../docs/setup.md), [docs/LOCAL-AI.md](../docs/LOCAL-AI.md).
 
 ## Build and Check
 
@@ -14,6 +14,8 @@ npm run lint         # eslint --fix
 npm run format       # prettier --write
 npm run validate     # typecheck + lint
 npm run import:owner # one-off import of the old Firebase export (dry run unless --confirm)
+npm run setup:local  # one-step local setup (Ollama settings, model check, .env, DB backup, start)
+npm run compare:models # manual model comparison on real data (read-only DB)
 ```
 
 The app runs **only locally** (no Firebase, no Vercel, no deploy). Data lives in a SQLite file (`SQLITE_PATH`, default `data/preworkout.sqlite`).
@@ -30,24 +32,29 @@ src/
     charts/       # Recharts wrappers
   contexts/       # React Context — split: *Context.tsx (def), *Provider.tsx (impl), use*() hooks (useActivePerson, useSettings, useDataSet)
   hooks/          # Custom hooks (useCalendarData, useCalendarHandlers, useMobile, etc.)
-  pages/          # Route pages, nested folders for settings/, admin/ (people dialogs), Calculator/
-  i18n/           # i18next — en.ts + pl.ts in locales/
+  pages/          # Route pages, nested folders for settings/, admin/ (people dialogs), Calculator/, training/
+  i18n/           # i18next — locales/{en,pl}/<namespace>.json + index.ts
   types/          # Shared types in types.ts
   constants/      # App constants (SCREAMING_SNAKE_CASE)
   lib/            # Utilities (cn(), date helpers, validation)
-    api/          # Fetch client for the local API (settings, diary, calendar, categories, messages, people), barrel index.ts
+    api/          # Fetch client for the local API (settings, diary, calendar, people, training, reports, proposals, drafts…), barrel index.ts
   data/           # TanStack Table column definitions
   styles/         # globals.css (Tailwind), fullcalendar theme
 server/           # Local Node API (Hono via @hono/node-server, run by tsx)
   index.ts        # Entry: env, DB open + migrations, routes
   db.ts           # better-sqlite3 connection + SQL migration runner
   repository.ts   # SQL queries per domain
-  routes/         # data.ts (REST CRUD /api/people/:personId/...), ai.ts (AI status + chat), analytics.ts
+  training/       # SQL for exercises, plans, workouts, proposals
+  analytics/      # deterministic stats (no AI)
+  ai/             # providers, tasks, prompts, tools, fact pack, reports, plan adjust, quick log
+  routes/         # data, training, analytics, ai, reports, proposals, quickLog, drafts, system
 shared/           # Pure types shared by src/ and server/
 db/migrations/    # NNN_name.sql, applied on server start (schema_migrations table)
+db/seeds/         # exercise seed generators + dataset attribution
+docs/coach/       # coach method notes read by the AI
 ```
 
-**Provider hierarchy** (top → bottom in `App.tsx`): BrowserRouter → ActivePersonProvider → PersonScope (keyed by the active person; remounts) → SettingsProvider → DataProvider. Layout providers (`RightPanelProvider` → `SidebarProvider`) live in `AppLayout.tsx`.
+**Provider hierarchy** (top → bottom in `App.tsx`): data router (`createBrowserRouter` + `RouterProvider`, needed for `useBlocker`) → ActivePersonProvider → PersonScope (keyed by the active person; remounts) → SettingsProvider → DataProvider. Layout providers (`RightPanelProvider` → `SidebarProvider`) live in `AppLayout.tsx`.
 
 **Data flow**: SQLite ↔ local API ↔ `@lib/api` (request/response; `subscribe*` helpers refetch after each mutation) ↔ Context providers with debounced saves (500ms). Client types use `Date` objects (`IRow`); stored types use `YYYY-MM-DD` strings (`IRowData`). All per-person data is keyed by the **active person id** from `useActivePerson()` (switcher in the sidebar header, persisted in `localStorage`); the owner is the fixed `OWNER_ID` (`people.id = 'owner'`). UI preferences are global.
 

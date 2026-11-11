@@ -51,6 +51,8 @@ XAI_API_KEY=            # xAI Grok key (only for the xAI provider)
 # OLLAMA_MODEL=qwen3.5:9b
 # OLLAMA_LOAD_TIMEOUT_MS=90000   # max model load time before the chat gives up
 # OLLAMA_IDLE_TIMEOUT_MS=120000  # max silence while generating
+# OLLAMA_REASONING_EFFORT=none   # thinking of qwen3.5: none (default) | low | medium | high | default
+# XAI_MODEL=grok-4-1-fast-reasoning      # optional xAI model
 # SQLITE_PATH=./data/preworkout.sqlite   # optional
 # API_PORT=3001                          # optional
 ```
@@ -65,7 +67,7 @@ The chat can use a local model instead of xAI (switch in the chat toolbar or **S
 4. The first request loads the model into memory (the chat shows "Loading model…"). A load that fails (e.g. not enough GPU memory) or takes longer than `OLLAMA_LOAD_TIMEOUT_MS` (90 s) stops with a clear message; so does a model that stays silent for `OLLAMA_IDLE_TIMEOUT_MS` (120 s).
    Reasoning models (qwen3.5) think before answering; `OLLAMA_REASONING_EFFORT` (default `none`) turns that off for speed (measured: qwen3.5:9b ~80-115 s of thinking before a report vs ~2 s for a short answer without it). Set `low` / `medium` / `high` or `default` to let the model think.
 5. `GET /api/ai/status` (or the Preferences card, or the **System** page `/system`) shows whether Ollama is reachable and the model is pulled. There is no automatic fallback to xAI.
-6. Compare models later on your own data: `npm run compare:models '--' [--models qwen3.5:9b,other:tag] [--xai] [--only chat-weight,report-evaluate]` (scenarios in `scripts/model-scenarios.json`; writes `data/model-comparison-<time>.md` for manual rating; loads each model on the GPU in turn).
+6. Compare models later on your own data: `npm run compare:models '--' [--models qwen3.5:9b,other:tag] [--xai] [--only chat-weight,report-evaluate]` (scenarios in `scripts/model-scenarios.json`; writes `data/model-comparison-<time>.md` for manual rating; loads each model on the GPU in turn). Results so far: [research/model-comparison.md](./research/model-comparison.md). What the local AI uses and the licenses: [LOCAL-AI.md](./LOCAL-AI.md).
 
 ## Running
 
@@ -86,26 +88,26 @@ Vite proxies `/api` to the API server (`API_PORT`, default `3001`). The server b
 
 - File: `SQLITE_PATH`, default `data/preworkout.sqlite` (the `data/` directory is git-ignored and created on first start).
 - Schema: SQL migrations in `db/migrations/`, applied automatically on server start (tracked in the `schema_migrations` table).
-- Backup: stop the server and copy the `.sqlite` file (plus `-wal` / `-shm` if present).
+- Backup: stop the server and copy the `.sqlite` file (plus `-wal` / `-shm` if present), or run `npm run setup:local` (online backup to a new `data/preworkout.backup-<time>.sqlite` every run). Back up before pulling changes that add a migration: `npm run dev:server` applies new migrations as soon as it restarts.
 - The owner is the fixed row `people.id = 'owner'`; all owner data is keyed by it.
 
 ## NPM Scripts
 
-| Script                   | Command                              | Description                                                    |
-| ------------------------ | ------------------------------------ | -------------------------------------------------------------- |
-| `npm run dev`            | `vite`                               | Frontend dev server (`:5173`)                                  |
-| `npm run dev:server`     | `tsx watch server/index.ts`          | API + SQLite server (`:3001`)                                  |
-| `npm run dev:all`        | `concurrently … dev dev:server`      | Both in parallel                                               |
-| `npm run start:server`   | `tsx server/index.ts`                | API server without watch                                       |
-| `npm run build`          | `tsc -b && vite build`               | Production frontend build                                      |
-| `npm run preview`        | `vite preview`                       | Preview build (proxies `/api` too)                             |
-| `npm run setup:local`    | `pwsh … scripts/setup-local.ps1`     | One-step local setup (see above)                               |
-| `npm run import:owner`   | `tsx scripts/import-owner-export.ts` | Import the old Firebase export (see below)                     |
-| `npm run compare:models` | `tsx scripts/compare-models.ts`      | Compare models on real data (13.8, loads models; read-only DB) |
-| `npm run typecheck`      | `tsc --noEmit` (app, node, server)   | Type checking (no emit)                                        |
-| `npm run lint`           | `eslint . --fix`                     | Lint and auto-fix                                              |
-| `npm run format`         | `prettier --write .`                 | Format all files                                               |
-| `npm run validate`       | `typecheck && lint`                  | Full static check                                              |
+| Script                   | Command                              | Description                                              |
+| ------------------------ | ------------------------------------ | -------------------------------------------------------- |
+| `npm run dev`            | `vite`                               | Frontend dev server (`:5173`)                            |
+| `npm run dev:server`     | `tsx watch server/index.ts`          | API + SQLite server (`:3001`)                            |
+| `npm run dev:all`        | `concurrently … dev dev:server`      | Both in parallel                                         |
+| `npm run start:server`   | `tsx server/index.ts`                | API server without watch                                 |
+| `npm run build`          | `tsc -b && vite build`               | Production frontend build                                |
+| `npm run preview`        | `vite preview`                       | Preview build (proxies `/api` too)                       |
+| `npm run setup:local`    | `pwsh … scripts/setup-local.ps1`     | One-step local setup (see above)                         |
+| `npm run import:owner`   | `tsx scripts/import-owner-export.ts` | Import the old Firebase export (see below)               |
+| `npm run compare:models` | `tsx scripts/compare-models.ts`      | Compare models on real data (loads models; read-only DB) |
+| `npm run typecheck`      | `tsc --noEmit` (app, node, server)   | Type checking (no emit)                                  |
+| `npm run lint`           | `eslint . --fix`                     | Lint and auto-fix                                        |
+| `npm run format`         | `prettier --write .`                 | Format all files                                         |
+| `npm run validate`       | `typecheck && lint`                  | Full static check                                        |
 
 There are no automated tests (owner decision). The Husky `pre-commit` hook runs lint-staged (ESLint + Prettier on staged files) and `npm run typecheck`.
 

@@ -16,84 +16,28 @@ A local, single-user fitness & nutrition tracker with an AI assistant. Runs enti
 
 ---
 
-## About
+Track daily weight, calories and macros, log activities on a calendar, log workouts and training plans against a library of ~1,100 calisthenics and gym exercises, and get AI reports, plan adjustments, a quick log from shorthand notes and a chat assistant — by default from a **local model** (`qwen3.5:9b` via Ollama), optionally from xAI Grok. Numbers are computed by code; the model only interprets them. Local-only: a Vite frontend and a small Node API on `127.0.0.1`, data in one SQLite file, no login, no cloud backend. The owner can keep profiles for other people (e.g. clients) and switch between them. English and Polish.
 
-PreWorkout helps you stay on top of nutrition and training: track daily calories, macros and weight, log activities on a calendar, calculate calorie needs, and ask an AI assistant (xAI Grok or a local Ollama model) for advice based on your data.
+## Tech stack
 
-It is a **local-only** tool: a Vite frontend plus a small Node API server on `127.0.0.1`, with all data in a SQLite file on disk. There is no login, no cloud backend and no deployment. The owner can also keep separate profiles for other people (e.g. clients) and switch between them.
+| Layer    | Technology                                                                         |
+| -------- | ---------------------------------------------------------------------------------- |
+| Frontend | React 19, TypeScript 5, Vite 7, Tailwind CSS 4, shadcn/ui, Recharts, FullCalendar  |
+| Backend  | Node API (Hono, tsx), bound to `127.0.0.1`, no auth                                |
+| Database | **SQLite** file on disk (better-sqlite3, FTS5), SQL migrations in `db/migrations/` |
+| AI       | AI SDK; Ollama + `qwen3.5:9b` (local, default) or xAI Grok (optional)              |
+| i18n     | i18next (English, Polish)                                                          |
+| Quality  | TypeScript strict, ESLint, Prettier, Husky + lint-staged (no automated tests)      |
 
-> Available in **English** and **Polish**.
+## Docs
 
----
-
-## Features
-
-|     | Feature                | Description                                                                                   |
-| --- | ---------------------- | --------------------------------------------------------------------------------------------- |
-| 📊  | **Dashboard**          | Charts for weight, calories and protein trends, plus a today overview                         |
-| 📓  | **Diary**              | Daily weight and macros with inline editing, sorting and multi-day management                 |
-| 📅  | **Calendar**           | Activities with time ranges, notes and custom activity categories                             |
-| 🧮  | **Calorie Calculator** | TDEE calculator based on the profile and activity level, with deficit targets                 |
-| 🤖  | **AI Assistant**       | Streaming chat with Grok or a local model, code-computed facts + tools, history in SQLite     |
-| 👥  | **People**             | `/admin` manages people (create, edit, delete); a sidebar switcher selects whose data you see |
-| ⚙️  | **Settings**           | Profile of the active person, activity categories, preferences and language                   |
-
-Code-oriented map: [docs/FEATURES.md](docs/FEATURES.md). Detailed setup: [docs/setup.md](docs/setup.md).
-
----
-
-## Getting started
-
-Requires **Node.js 24+**.
-
-```bash
-npm install
-cp .env.example .env     # then set XAI_API_KEY
-npm run dev:all          # Vite on http://localhost:5173 + API on 127.0.0.1:3001
-```
-
-`.env`:
-
-```env
-XAI_API_KEY=your-xai-key                  # needed only for the AI chat
-# SQLITE_PATH=./data/preworkout.sqlite    # optional, default shown
-# API_PORT=3001                           # optional
-```
-
-### Database
-
-- SQLite file at `SQLITE_PATH`, default `data/preworkout.sqlite` (`data/` is git-ignored, created on first start).
-- Schema migrations in `db/migrations/` are applied automatically when the server starts.
-- Backup: stop the server and copy the `.sqlite` file (plus `-wal` / `-shm` if present).
-
-### Importing the old Firebase export
-
-A one-off CLI imports chosen parts of the owner's old export (`private-export/<date>/owner/users.json`) into SQLite. It is a dry run unless `--confirm` is passed and replaces only the selected parts:
-
-```bash
-npm run import:owner -- --all                      # dry run: show what would be imported
-npm run import:owner -- --profile --diary --confirm
-npm run import:owner -- --calendar --notes --dir private-export/<folder> --person owner --confirm
-```
-
-Parts: `--profile`, `--diary`, `--calendar` (entries + activity categories), `--notes`, or `--all`.
-
----
-
-## Tech Stack
-
-| Layer         | Technology                                                           |
-| ------------- | -------------------------------------------------------------------- |
-| Frontend      | React 19, TypeScript 5, Vite 7, Tailwind CSS 4                       |
-| UI            | Radix UI, shadcn/ui (New York), Lucide icons, Recharts, FullCalendar |
-| State & Forms | React Context, react-hook-form, Zod                                  |
-| Backend       | Local Node server (Hono, tsx), bound to `127.0.0.1`                  |
-| Database      | SQLite file on disk (better-sqlite3), SQL migrations in `db/`        |
-| AI            | xAI Grok or Ollama (via AI SDK)                                      |
-| i18n          | i18next (English, Polish)                                            |
-| Code Quality  | ESLint, Prettier, Husky, lint-staged                                 |
-
----
+- [docs/setup.md](docs/setup.md) — install, `.env`, one-step setup script, running, database and backups, npm scripts, old Firebase export import
+- [docs/FEATURES.md](docs/FEATURES.md) — pages, data model, API, training, statistics, AI tasks (code map)
+- [docs/LOCAL-AI.md](docs/LOCAL-AI.md) — the local model, its settings, the AI pipeline, licenses of models and datasets
+- [docs/coach/](docs/coach/README.md) — coach method notes the AI uses, with sources
+- [db/seeds/README.md](db/seeds/README.md) — exercise library seed and dataset attribution
+- [docs/research/](docs/research/) — local AI research and model comparison results
+- [todo.md](todo.md) — open items; done items in [docs/done/](docs/done/README.md)
 
 ## License
 
