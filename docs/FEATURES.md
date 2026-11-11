@@ -79,7 +79,7 @@ Schema: `db/migrations/*.sql` (applied on server start, tracked in `schema_migra
 
 ## Local API (`server/`)
 
-Hono on `@hono/node-server`, run with `tsx`; binds to `127.0.0.1:${API_PORT:-3001}`. Vite (dev and preview) proxies `/api`. No auth, no rate limits.
+Hono on `@hono/node-server`, run with `tsx`; binds to `127.0.0.1:${API_PORT:-3001}`. Vite (dev and preview) proxies `/api`; the Vite dev server listens on all interfaces (phone in the same Wi-Fi: `http://<PC-IP>:5173`). No auth, no rate limits.
 
 | Endpoint                                                                                                                                           | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

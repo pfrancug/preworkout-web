@@ -40,12 +40,13 @@ const lanUrls = (port: number): string[] =>
   );
 
 /**
- * `npm run dev:lan` (`vite --host`): print the URL to open on a phone in the same Wi-Fi.
- * Plain `npm run dev` / `dev:all` stay on localhost and print nothing extra.
+ * Print the URL to open on a phone in the same Wi-Fi (`npm run dev` / `dev:all` listen on all interfaces).
+ * Skipped when started with `--host localhost` (or another non-LAN host).
  */
 const lanInfo = (): Plugin => ({
   configureServer: (server) => {
-    if (!server.config.server.host) {
+    const { host } = server.config.server;
+    if (host !== true && host !== '0.0.0.0') {
       return;
     }
     server.httpServer?.once('listening', () => {
@@ -133,9 +134,12 @@ export default defineConfig({
   },
   plugins: [react(), tailwindcss(), lanInfo()],
   resolve: { alias: aliases },
-  // `vite --host` (npm run dev:lan) listens on all interfaces; the API stays on 127.0.0.1 behind this proxy,
+  // Like SwipeStats: Vite listens on all interfaces (phone: http://<PC-LAN-IP>:5173); the API stays on 127.0.0.1
+  // behind this proxy,
   // so a phone only ever talks to Vite (same origin, relative `/api` URLs). IP hosts pass Vite's host check.
   server: {
+    host: true,
+    port: 5173,
     proxy: {
       '/api': {
         changeOrigin: true,

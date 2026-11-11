@@ -9,8 +9,6 @@
     "compare:models": "tsx scripts/compare-models.ts",
     "dev": "vite",
     "dev:all": "concurrently -k -n web,api -c cyan,magenta \"npm:dev\" \"npm:dev:server\"",
-    "dev:lan": "concurrently -k -n web,api -c cyan,magenta \"npm:dev:lan:web\" \"npm:dev:server\"",
-    "dev:lan:web": "vite --host",
     "dev:server": "tsx watch server/index.ts",
     "format": "prettier --write .",
     "import:owner": "tsx scripts/import-owner-export.ts",

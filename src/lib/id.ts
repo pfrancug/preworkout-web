@@ -1,6 +1,6 @@
 /**
  * Random UUID v4. `crypto.randomUUID` exists only in a secure context (HTTPS or localhost), so on a phone
- * opening `http://192.168.x.x:5173` (npm run dev:lan) it is undefined; `getRandomValues` works everywhere.
+ * opening `http://192.168.x.x:5173` (Vite listens on the LAN) it is undefined; `getRandomValues` works everywhere.
  */
 export const randomId = (): string => {
   if (typeof crypto.randomUUID === 'function') {

@@ -77,26 +77,21 @@ npm run dev:all
 
 Starts both processes:
 
-| Process    | Script               | URL                         |
-| ---------- | -------------------- | --------------------------- |
-| Frontend   | `npm run dev`        | `http://localhost:5173`     |
-| API server | `npm run dev:server` | `http://127.0.0.1:3001/api` |
+| Process    | Script               | URL                                                  |
+| ---------- | -------------------- | ---------------------------------------------------- |
+| Frontend   | `npm run dev`        | `http://localhost:5173` (LAN: `http://<PC-IP>:5173`) |
+| API server | `npm run dev:server` | `http://127.0.0.1:3001/api`                          |
 
 Vite proxies `/api` to the API server (`API_PORT`, default `3001`). The server binds to `127.0.0.1` only and has no authentication.
 
-## Phone on the local network (`dev:lan`)
+## Phone on the local network
 
-`npm run dev:all` stays on localhost. To open PreWorkout on a phone in the same Wi-Fi, stop `dev:all` (Ctrl+C) and run:
+`npm run dev` / `npm run dev:all` work like SwipeStats: Vite listens on all interfaces (`server.host: true`, port `5173`), so a phone in the same Wi-Fi can open the app. On start Vite prints `Phone (same Wi-Fi …): http://192.168.x.x:5173` — open that on the phone. Virtual adapters (Hyper-V `vEthernet`, WSL, Docker) are skipped in that line; Vite's own `Network:` list still shows them. Localhost only: `npx vite --host localhost` (plus `npm run dev:server`).
 
-```bash
-npm run dev:lan
-```
-
-- Vite listens on all interfaces (`vite --host`, port `5173`) and prints `Phone (same Wi-Fi …): http://192.168.x.x:5173` — open that on the phone. Virtual adapters (Hyper-V `vEthernet`, WSL, Docker) are skipped in that line; Vite's own `Network:` list still shows them.
 - The API stays on `127.0.0.1:3001`; the phone reaches it only through Vite's `/api` proxy (the frontend uses relative `/api` URLs). Ollama / xAI calls stay on the PC (server side).
 - Host check: Vite accepts IP addresses; a hostname (e.g. `my-pc.local`) is rejected unless added to `server.allowedHosts` — use the IP.
 - Windows Firewall: on the first start Windows may ask whether Node.js can accept connections — allow **Private networks** only. The Wi-Fi itself must be set to Private (Settings → Network & internet → Wi-Fi → network properties → Private network); on a Public profile the phone is blocked unless Node.js is allowed on Public networks too (not recommended: that also opens it in cafés / hotels).
-- **No authentication**: anyone on the same network can read and change all data (and use the AI provider) while `dev:lan` runs. Use it at home only and stop it afterwards.
+- **No authentication**: anyone on the same network can read and change all data (and use the AI provider) while the dev server runs. Use it on a home network only and stop it when you leave (or start Vite with `--host localhost`).
 - Plain HTTP on a LAN IP is not a secure context: `crypto.randomUUID`, clipboard, service workers, push / notifications and installing as a PWA are unavailable there. The app does not use service workers, a PWA manifest or the clipboard; new ids fall back to `crypto.getRandomValues` (`src/lib/id.ts`). "Add to home screen" works only as a plain bookmark.
 - Hot reload works on the phone too (WebSocket to the same host).
 
@@ -109,23 +104,21 @@ npm run dev:lan
 
 ## NPM Scripts
 
-| Script                   | Command                                 | Description                                              |
-| ------------------------ | --------------------------------------- | -------------------------------------------------------- |
-| `npm run dev`            | `vite`                                  | Frontend dev server (`:5173`)                            |
-| `npm run dev:server`     | `tsx watch server/index.ts`             | API + SQLite server (`:3001`)                            |
-| `npm run dev:all`        | `concurrently … dev dev:server`         | Both in parallel                                         |
-| `npm run dev:lan`        | `concurrently … dev:lan:web dev:server` | Like `dev:all`, but Vite also listens on the LAN (phone) |
-| `npm run dev:lan:web`    | `vite --host`                           | Frontend only, on all interfaces                         |
-| `npm run start:server`   | `tsx server/index.ts`                   | API server without watch                                 |
-| `npm run build`          | `tsc -b && vite build`                  | Production frontend build                                |
-| `npm run preview`        | `vite preview`                          | Preview build (proxies `/api` too)                       |
-| `npm run setup:local`    | `pwsh … scripts/setup-local.ps1`        | One-step local setup (see above)                         |
-| `npm run import:owner`   | `tsx scripts/import-owner-export.ts`    | Import the old Firebase export (see below)               |
-| `npm run compare:models` | `tsx scripts/compare-models.ts`         | Compare models on real data (loads models; read-only DB) |
-| `npm run typecheck`      | `tsc --noEmit` (app, node, server)      | Type checking (no emit)                                  |
-| `npm run lint`           | `eslint . --fix`                        | Lint and auto-fix                                        |
-| `npm run format`         | `prettier --write .`                    | Format all files                                         |
-| `npm run validate`       | `typecheck && lint`                     | Full static check                                        |
+| Script                   | Command                              | Description                                              |
+| ------------------------ | ------------------------------------ | -------------------------------------------------------- |
+| `npm run dev`            | `vite`                               | Frontend dev server (`:5173`)                            |
+| `npm run dev:server`     | `tsx watch server/index.ts`          | API + SQLite server (`:3001`)                            |
+| `npm run dev:all`        | `concurrently … dev dev:server`      | Both in parallel                                         |
+| `npm run start:server`   | `tsx server/index.ts`                | API server without watch                                 |
+| `npm run build`          | `tsc -b && vite build`               | Production frontend build                                |
+| `npm run preview`        | `vite preview`                       | Preview build (proxies `/api` too)                       |
+| `npm run setup:local`    | `pwsh … scripts/setup-local.ps1`     | One-step local setup (see above)                         |
+| `npm run import:owner`   | `tsx scripts/import-owner-export.ts` | Import the old Firebase export (see below)               |
+| `npm run compare:models` | `tsx scripts/compare-models.ts`      | Compare models on real data (loads models; read-only DB) |
+| `npm run typecheck`      | `tsc --noEmit` (app, node, server)   | Type checking (no emit)                                  |
+| `npm run lint`           | `eslint . --fix`                     | Lint and auto-fix                                        |
+| `npm run format`         | `prettier --write .`                 | Format all files                                         |
+| `npm run validate`       | `typecheck && lint`                  | Full static check                                        |
 
 There are no automated tests (owner decision). The Husky `pre-commit` hook runs lint-staged (ESLint + Prettier on staged files) and `npm run typecheck`.
 
