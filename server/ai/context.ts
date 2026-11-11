@@ -75,7 +75,7 @@ export const buildSystemPrompt = (
     PERSONA,
     `Always answer in ${language}. Be concise and practical; use short lists and tables where helpful.`,
     FACTS_RULE,
-    'For other date ranges, a cycle report, exercise progress, notes or exercise progressions, call the tools.',
+    'For other date ranges, a cycle report, exercise progress, notes or exercise progressions, call the tools. For programming advice (progressions, deloads, volume, protein, rate of weight change), read the coach notes with get_coach_notes and follow them.',
     SAFETY_RULE,
     `FACTS: ${facts}`,
     conversationSummary?.trim() ? conversationSummary.trim() : '',

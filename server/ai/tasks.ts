@@ -4,6 +4,7 @@
  * and limits. Also shown on the System page.
  */
 import type { AiProvider, AiTask } from '../../shared/ai.ts';
+import type { CoachTopic } from './coach.ts';
 
 export interface AiTaskConfig {
   /** Model may call the read-only tools (chat only; reports get pre-fetched data) */
@@ -15,6 +16,8 @@ export interface AiTaskConfig {
   output: 'stream' | 'object';
   /** What code computes and hands to the model before it is called */
   prefetch: string[];
+  /** Coach method notes (docs/coach) added to the prompt */
+  coach: CoachTopic[];
   /** Where the result is saved */
   savedTo: string;
 }
@@ -32,6 +35,7 @@ export const AI_TASK_CONFIG: Record<AiTask, AiTaskConfig> = {
       'active plan',
       'last 5 workouts',
     ],
+    coach: [],
     savedTo: 'chat_messages',
   },
   evaluate: {
@@ -45,6 +49,7 @@ export const AI_TASK_CONFIG: Record<AiTask, AiTaskConfig> = {
       'workouts + plan adherence',
       'notes',
     ],
+    coach: ['progressions', 'nutrition'],
     savedTo: 'ai_reports',
   },
   cycle_summary: {
@@ -58,6 +63,7 @@ export const AI_TASK_CONFIG: Record<AiTask, AiTaskConfig> = {
       'plan adherence',
       'notes',
     ],
+    coach: ['progressions', 'periodization'],
     savedTo: 'ai_reports',
   },
   nutrition_summary: {
@@ -71,6 +77,7 @@ export const AI_TASK_CONFIG: Record<AiTask, AiTaskConfig> = {
       'weekly averages',
       'previous period',
     ],
+    coach: ['nutrition'],
     savedTo: 'ai_reports',
   },
   plan_adjustment: {
@@ -84,6 +91,7 @@ export const AI_TASK_CONFIG: Record<AiTask, AiTaskConfig> = {
       'plan adherence',
       'library candidates (FTS)',
     ],
+    coach: ['progressions', 'periodization'],
     savedTo: 'plan_proposals (owner accepts / rejects)',
   },
 };

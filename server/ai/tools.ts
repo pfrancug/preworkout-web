@@ -19,6 +19,7 @@ import {
 import { trainingSummary } from '../analytics/training.ts';
 import { getSettings } from '../repository.ts';
 import { calculateCaloriesTool } from '../tools.ts';
+import { COACH_TOPICS, coachNote } from './coach.ts';
 import { searchExercises } from './knowledge.ts';
 
 const rangeInput = z.object({
@@ -159,6 +160,12 @@ export const createPersonTools = (db: DB, personId: string) => ({
       'Full report for a training cycle (weight, nutrition, training, exercise progress) plus the same-length previous period.',
     inputSchema: rangeInput,
     execute: async (input) => cycleReport(db, personId, resolveRange(input)),
+  }),
+  get_coach_notes: tool({
+    description:
+      "The coach's method notes: 'progressions' (variant choice, when to progress or step back), 'periodization' (cycles, deload, weekly volume, frequency), 'nutrition' (protein, rate of weight change, kcal adjustments).",
+    inputSchema: z.object({ topic: z.enum(COACH_TOPICS) }),
+    execute: async ({ topic }) => ({ topic, notes: coachNote(topic) }),
   }),
   search_exercises: tool({
     description:

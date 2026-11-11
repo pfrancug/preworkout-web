@@ -82,7 +82,7 @@ export const createSystemRoutes = (db: DB) => {
         key: 'facts',
         status: 'ok',
         values: {},
-        tags: ['context.ts', 'prefetch.ts', 'planAdjust.ts'],
+        tags: ['context.ts', 'prefetch.ts', 'planAdjust.ts', 'docs/coach'],
       },
       {
         key: 'provider',
@@ -172,7 +172,10 @@ export const createSystemRoutes = (db: DB) => {
           maxSteps: cfg.maxSteps[provider],
           temperature: cfg.temperature[provider],
           output: cfg.output,
-          prefetch: cfg.prefetch,
+          prefetch: [
+            ...cfg.prefetch,
+            ...cfg.coach.map((topic) => `docs/coach/${topic}.md`),
+          ],
           savedTo: cfg.savedTo,
         };
       }),

@@ -1,6 +1,9 @@
 /** System prompts per AI task (English instructions, answer in the UI language). */
 import type { AiTask } from '../../shared/ai.ts';
 
+import { coachBlock } from './coach.ts';
+import { AI_TASK_CONFIG } from './tasks.ts';
+
 const LANGUAGES: Record<string, string> = { pl: 'Polish', en: 'English' };
 
 export const languageName = (lang: string) =>
@@ -51,6 +54,7 @@ export const taskSystemPrompt = (
     FACTS_RULE,
     SAFETY_RULE,
     TASK_INSTRUCTIONS[task],
+    coachBlock(AI_TASK_CONFIG[task].coach),
     focus?.trim() ? `The trainer's focus for this report: ${focus.trim()}` : '',
     `FACTS: ${JSON.stringify(facts)}`,
   ]
