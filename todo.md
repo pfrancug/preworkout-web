@@ -269,7 +269,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ### 13.3 Narzędzia i kontekst
 
-- [x] Narzędzia read-only przypięte do `personId` po stronie serwera: `get_profile`, `get_nutrition_summary`, `get_weight_trend`, `get_training_summary`, `get_notes`, `get_cycle_report` (+ istniejące `calculate_daily_calories`) — oraz `get_exercise_progress` i `search_exercises` (LIKE, bez FTS5).
+- [x] Narzędzia read-only przypięte do `personId` po stronie serwera: `get_profile`, `get_nutrition_summary`, `get_weight_trend`, `get_training_summary`, `get_notes`, `get_cycle_report` (+ istniejące `calculate_daily_calories`) — oraz `get_exercise_progress` i `search_exercises` (FTS5 od 13.7).
 - [x] Blok faktów (profil + analityka 7/28 dni + surowe ~14 dni) zamiast wysyłania całego datasetu z klienta — `server/ai/context.ts` (+ aktywny plan, ostatnie treningi).
 - [x] Prompt `chat`, odpowiedź w języku UI, `stopWhen` maks. 4 kroki (lokalnie; xAI 5).
 - [ ] Prompty `evaluate`, `adjust_plan`, `cycle_summary` + pre-fetch raportu dla zadań raportowych (razem z 13.5 / 13.6).
@@ -293,7 +293,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 ### 13.7 Baza wiedzy
 
 - [x] Import [Martjn/calisthenics_exercises](https://huggingface.co/datasets/Martjn/calisthenics_exercises) (Apache-2.0) i [RafaelJaime/calisthenics_exercises](https://huggingface.co/datasets/RafaelJaime/calisthenics_exercises) (CC0) do tabeli `exercises` (źródło + licencja) — `003_seed_exercises.sql`, 254 ćwiczenia, generator w `db/seeds/`.
-- [ ] Wyszukiwanie FTS5 po bibliotece ćwiczeń + narzędzie AI `search_exercises`.
+- [x] Wyszukiwanie FTS5 po bibliotece ćwiczeń + narzędzie AI `search_exercises` — `006_exercises_fts.sql` (triggery), `server/ai/knowledge.ts` (bm25, prefiks, dokładna nazwa najpierw, fallback OR / LIKE), `GET /api/exercises/search`.
 - [ ] Seed siłowni (`modality = 'gym'`) z [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain) — patrz `docs/LOCAL-AI.md`.
 - [ ] `docs/coach/*.md` — metodyka trenera (progresje, deload, kryteria przejścia), wczytywana do promptów wg zadania.
 

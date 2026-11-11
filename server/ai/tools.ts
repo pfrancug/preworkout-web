@@ -162,7 +162,7 @@ export const createPersonTools = (db: DB, personId: string) => ({
   }),
   search_exercises: tool({
     description:
-      'Search the calisthenics exercise library (progressions, difficulty, muscles).',
+      'Full-text search (ranked) in the calisthenics exercise library: name, aliases, family, muscles, equipment, description. Returns progressions (easier / harder), difficulty, muscles.',
     inputSchema: z.object({
       query: z.string().describe('Exercise name, muscle or skill, in English'),
       difficulty: z

@@ -15,6 +15,7 @@ import {
   planInputSchema,
   workoutInputSchema,
 } from '../../shared/training.ts';
+import { searchExerciseRows } from '../ai/knowledge.ts';
 import * as exercisesRepo from '../training/exercises.ts';
 import * as plansRepo from '../training/plans.ts';
 import * as workoutsRepo from '../training/workouts.ts';
@@ -49,6 +50,19 @@ export const createExerciseRoutes = (db: DB) => {
   const app = new HonoApp();
 
   app.get('/exercises', (c) => c.json(exercisesRepo.listExercises(db)));
+
+  /** Full-text search (FTS5): `?q=&limit=` -> ranked `{ id, name }[]`. */
+  app.get('/exercises/search', (c) => {
+    const limit = Math.min(50, Math.max(1, Number(c.req.query('limit')) || 20));
+    const rows = searchExerciseRows(
+      db,
+      c.req.query('q') ?? '',
+      undefined,
+      limit,
+    );
+
+    return c.json(rows.map((r) => ({ id: r.id, name: r.name })));
+  });
 
   app.get('/exercises/:id', (c) => {
     const exercise = exercisesRepo.getExercise(db, c.req.param('id'));
