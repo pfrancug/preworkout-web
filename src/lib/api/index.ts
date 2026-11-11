@@ -4,6 +4,7 @@ export * from './activity-categories';
 export * from './analytics';
 export * from './calendar';
 export * from './diary';
+export * from './drafts';
 export * from './http';
 export * from './messages';
 export * from './people';

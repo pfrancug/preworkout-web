@@ -2,9 +2,24 @@ import { Toaster } from '@components/ui/sonner';
 import { ActivePersonProvider } from '@contexts/ActivePersonProvider';
 import { PersonScope } from '@contexts/PersonScope';
 import { useEffect } from 'react';
-import { BrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 
 import { AppRoutes } from './AppRoutes';
+
+/** Providers + routes; a data router so editors can block navigation (useBlocker). */
+const Root = () => (
+  <>
+    <ActivePersonProvider>
+      <PersonScope>
+        <AppRoutes />
+      </PersonScope>
+    </ActivePersonProvider>
+
+    <Toaster />
+  </>
+);
+
+const router = createBrowserRouter([{ path: '*', element: <Root /> }]);
 
 export const App = () => {
   useEffect(() => {
@@ -18,15 +33,5 @@ export const App = () => {
     }
   }, []);
 
-  return (
-    <BrowserRouter>
-      <ActivePersonProvider>
-        <PersonScope>
-          <AppRoutes />
-        </PersonScope>
-      </ActivePersonProvider>
-
-      <Toaster />
-    </BrowserRouter>
-  );
+  return <RouterProvider router={router} />;
 };

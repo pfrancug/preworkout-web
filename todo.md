@@ -285,6 +285,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 - [x] API + UI do logowania wyników i edycji planu (per aktywna osoba), i18n PL+EN. — `/workouts`, `/plans`, `/exercises`, logowanie z dnia planu, treningi w widoku dnia kalendarza.
 - [x] Analityka progresu ćwiczeń (max powtórzenia / czas / obciążenie, objętość) w raporcie cyklu — `server/analytics/exercises.ts`, porównanie z poprzednim okresem.
 - [x] Podpowiedzi RPE / RIR (shadcn `Tooltip`, najechanie i fokus z klawiatury, EN + PL): pola serii w dzienniku treningu, RPE sesji, docelowe RPE w edytorze planu, lista treningów, propozycje zmian planu — `src/components/training/TermTooltip.tsx`, klucze `training.terms.*`.
+- [x] Wersje robocze planu i treningu (nowe i edytowane): każda zmiana od razu w localStorage i z opóźnieniem ~400 ms w tabeli `drafts` (`011_drafts.sql`, `GET/PUT/DELETE …/drafts/:kind/:key`); przy otwarciu automatyczne przywrócenie nowszej kopii („Przywrócono wersję roboczą · zapisano HH:MM”), „Wyczyść wersję roboczą” z potwierdzeniem (powrót do ostatnio zapisanej wersji / pustego formularza), czyszczenie po zapisie i usunięciu; ostrzeżenie przy zamykaniu karty i przy przejściu w aplikacji (`useBlocker`, router danych `createBrowserRouter`).
 
 ### 13.5 Raporty (ocena wyników, podsumowanie cyklu)
 

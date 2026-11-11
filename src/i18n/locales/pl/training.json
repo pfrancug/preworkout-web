@@ -1,5 +1,17 @@
 {
   "training": {
+    "drafts": {
+      "restored": "Przywrócono wersję roboczą · zapisano {{time}}",
+      "saved": "Wersja robocza zapisana {{time}}",
+      "clear": "Wyczyść wersję roboczą",
+      "clearTitle": "Wyczyścić wersję roboczą?",
+      "clearExisting": "Niezapisane zmiany zostaną odrzucone, a edytor wróci do ostatnio zapisanej wersji.",
+      "clearNew": "Niezapisane zmiany zostaną odrzucone, a formularz zacznie się od nowa.",
+      "leaveTitle": "Niezapisane zmiany",
+      "leaveDescription": "Zmiany są zachowane jako wersja robocza i wrócą, gdy znowu to otworzysz. Wyjść mimo to?",
+      "stay": "Zostań",
+      "leave": "Wyjdź"
+    },
     "terms": {
       "rpe": "RPE (Rate of Perceived Exertion) – subiektywna ocena wysiłku w skali 1–10; 10 = maksimum, nic więcej nie dałoby się zrobić.",
       "rir": "RIR (Reps in Reserve) – ile powtórzeń zostało „w zapasie” do upadku; RIR 2 ≈ RPE 8."

@@ -9,6 +9,7 @@ import type {
   IWorkoutSet,
 } from '@lib/api';
 import type { ReactNode } from 'react';
+import type { Blocker } from 'react-router-dom';
 
 export interface ExerciseBadgesProps {
   exercise: IExercise;
@@ -103,6 +104,8 @@ export interface ConfirmDeleteDialogProps {
   open: boolean;
   title: string;
   description: string;
+  /** Confirm button text (default: Delete) */
+  confirmLabel?: string;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => Promise<void>;
 }
@@ -162,4 +165,15 @@ export interface ExerciseDetailsProps {
   onNavigate: (exercise: IExercise) => void;
   onEdit: () => void;
   onDelete: () => void;
+}
+
+export interface DraftStatusProps {
+  savedAt: string | null;
+  restored: boolean;
+  isNew: boolean;
+  onClear: () => void;
+}
+
+export interface UnsavedChangesDialogProps {
+  blocker: Blocker;
 }

@@ -1,14 +1,18 @@
 import type { ITrainingPlanInput } from '@lib/api';
 
 import { ConfirmDeleteDialog } from '@components/training/ConfirmDeleteDialog';
+import { DraftStatus } from '@components/training/DraftStatus';
 import { PageHeader } from '@components/training/PageHeader';
 import { PlanDayCard } from '@components/training/PlanDayCard';
 import { PlanFields } from '@components/training/PlanFields';
+import { UnsavedChangesDialog } from '@components/training/UnsavedChangesDialog';
 import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
 import { Card, CardContent } from '@components/ui/card';
 import { useActivePerson } from '@contexts/useActivePerson';
+import { sameJson, useEditorDraft } from '@hooks/useEditorDraft';
 import { useExercises } from '@hooks/useExercises';
+import { useUnsavedChangesGuard } from '@hooks/useUnsavedChangesGuard';
 import { deletePlan, loadPlan, savePlan, setPlanActive } from '@lib/api';
 import { emptyPlan, emptyPlanDay, moveItem } from '@lib/training';
 import {
@@ -34,25 +38,36 @@ const PlanEditor = () => {
   const { byId } = useExercises();
 
   const isNew = !planId;
-  const [draft, setDraft] = useState<ITrainingPlanInput | null>(
-    isNew ? emptyPlan() : null,
+  /** Editor state; `base` = last saved version (or the empty new plan). */
+  const [draft, setDraft] = useState<ITrainingPlanInput | null>(null);
+  const [base, setBase] = useState<ITrainingPlanInput | null>(null);
+  const drafts = useEditorDraft<ITrainingPlanInput>(
+    activePersonId,
+    'plan',
+    planId ?? 'new',
   );
+  const { restore } = drafts;
+  const dirty = !!draft && !!base && !sameJson(draft, base);
+  const guard = useUnsavedChangesGuard(dirty);
   /** Day ids persisted on the server ("Log this day" needs a saved day). */
   const [savedDayIds, setSavedDayIds] = useState<Set<string>>(new Set());
   const [notFound, setNotFound] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  // Load the saved plan (or start empty), then restore a draft over it
   useEffect(() => {
-    if (!planId) {
-      return;
-    }
     let cancelled = false;
-    loadPlan(activePersonId, planId)
-      .then((plan) => {
+    const load = planId ? loadPlan(activePersonId, planId) : null;
+    (load ?? Promise.resolve(emptyPlan()))
+      .then(async (plan) => {
+        const value = await restore(plan);
         if (!cancelled) {
-          setDraft(plan);
-          setSavedDayIds(new Set(plan.days.map((d) => d.id)));
+          setBase(plan);
+          setDraft(value);
+          if (load) {
+            setSavedDayIds(new Set(plan.days.map((d) => d.id)));
+          }
         }
       })
       .catch(() => !cancelled && setNotFound(true));
@@ -60,7 +75,7 @@ const PlanEditor = () => {
     return () => {
       cancelled = true;
     };
-  }, [activePersonId, planId]);
+  }, [activePersonId, planId, restore]);
 
   if (notFound) {
     return (
@@ -77,8 +92,18 @@ const PlanEditor = () => {
     );
   }
 
+  /** Every change: editor state + draft (localStorage now, DB debounced). */
+  const update = (next: ITrainingPlanInput) => {
+    setDraft(next);
+    drafts.save(next, base);
+  };
   const setDays = (days: ITrainingPlanInput['days']) =>
-    setDraft({ ...draft, days });
+    update({ ...draft, days });
+
+  const clearDraft = () => {
+    drafts.clear();
+    setDraft(base);
+  };
 
   const handleSave = async () => {
     if (!draft.name.trim()) {
@@ -89,10 +114,13 @@ const PlanEditor = () => {
     setSaving(true);
     try {
       const saved = await savePlan(activePersonId, planId ?? null, draft);
+      drafts.clear();
       toast.success(t('training.plans.saved'));
       if (isNew) {
+        guard.allowNext();
         navigate(`/plans/${saved.id}`, { replace: true });
       } else {
+        setBase(saved);
         setDraft(saved);
         setSavedDayIds(new Set(saved.days.map((d) => d.id)));
       }
@@ -105,13 +133,17 @@ const PlanEditor = () => {
 
   const toggleActive = async () => {
     if (!planId) {
-      setDraft({ ...draft, isActive: !draft.isActive });
+      update({ ...draft, isActive: !draft.isActive });
 
       return;
     }
     try {
       await setPlanActive(activePersonId, planId, !draft.isActive);
-      setDraft({ ...draft, isActive: !draft.isActive });
+      const next = { ...draft, isActive: !draft.isActive };
+      const nextBase = base && { ...base, isActive: next.isActive };
+      setBase(nextBase);
+      setDraft(next);
+      drafts.save(next, nextBase);
       toast.success(
         draft.isActive
           ? t('training.plans.deactivated')
@@ -127,7 +159,9 @@ const PlanEditor = () => {
       return;
     }
     await deletePlan(activePersonId, planId);
+    drafts.clear();
     toast.success(t('training.plans.deleted'));
+    guard.allowNext();
     navigate('/plans');
   };
 
@@ -192,10 +226,17 @@ const PlanEditor = () => {
         }
       />
 
+      <DraftStatus
+        isNew={isNew}
+        onClear={clearDraft}
+        restored={drafts.restored}
+        savedAt={drafts.savedAt}
+      />
+
       <Card className={'py-4'}>
         <CardContent className={'space-y-3 px-4'}>
           {draft.isActive && <Badge>{t('training.plans.activeLabel')}</Badge>}
-          <PlanFields onChange={setDraft} value={draft} />
+          <PlanFields onChange={update} value={draft} />
         </CardContent>
       </Card>
 
@@ -252,6 +293,8 @@ const PlanEditor = () => {
         open={confirmDelete}
         title={t('training.plans.deleteTitle')}
       />
+
+      <UnsavedChangesDialog blocker={guard.blocker} />
     </div>
   );
 };

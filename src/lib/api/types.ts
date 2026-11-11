@@ -29,6 +29,7 @@ export type {
   ITrainingSummary,
   IWeightTrend,
 } from '../../../shared/analytics';
+export type { DraftKind, IDraft } from '../../../shared/drafts';
 export type {
   IModelUsage,
   IPipelineStep,

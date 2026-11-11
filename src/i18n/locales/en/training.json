@@ -1,5 +1,17 @@
 {
   "training": {
+    "drafts": {
+      "restored": "Draft restored · saved {{time}}",
+      "saved": "Draft saved {{time}}",
+      "clear": "Clear draft",
+      "clearTitle": "Clear the draft?",
+      "clearExisting": "Unsaved changes are discarded and the editor goes back to the last saved version.",
+      "clearNew": "Unsaved changes are discarded and the form starts from scratch.",
+      "leaveTitle": "Unsaved changes",
+      "leaveDescription": "Your changes are kept as a draft and come back when you open this again. Leave anyway?",
+      "stay": "Stay",
+      "leave": "Leave"
+    },
     "terms": {
       "rpe": "RPE (Rate of Perceived Exertion) – how hard the set felt on a 1–10 scale; 10 = maximum effort, not a single rep more was possible.",
       "rir": "RIR (Reps in Reserve) – how many reps you had left before failure; RIR 2 ≈ RPE 8."

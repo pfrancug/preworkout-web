@@ -17,6 +17,7 @@ export const ConfirmDeleteDialog = ({
   open,
   title,
   description,
+  confirmLabel,
   onOpenChange,
   onConfirm,
 }: ConfirmDeleteDialogProps) => {
@@ -55,7 +56,7 @@ export const ConfirmDeleteDialog = ({
             ) : (
               <Trash2 className={'mr-2 h-4 w-4'} />
             )}
-            {t('common.delete')}
+            {confirmLabel ?? t('common.delete')}
           </Button>
         </DialogFooter>
       </DialogContent>

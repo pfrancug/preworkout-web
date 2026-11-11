@@ -1,16 +1,20 @@
 import type { IWorkoutInput } from '@lib/api';
 
 import { ConfirmDeleteDialog } from '@components/training/ConfirmDeleteDialog';
+import { DraftStatus } from '@components/training/DraftStatus';
 import { ExercisePicker } from '@components/training/ExercisePicker';
 import { PageHeader } from '@components/training/PageHeader';
+import { UnsavedChangesDialog } from '@components/training/UnsavedChangesDialog';
 import { WorkoutExerciseCard } from '@components/training/WorkoutExerciseCard';
 import { WorkoutSessionFields } from '@components/training/WorkoutSessionFields';
 import { Button } from '@components/ui/button';
 import { Card, CardContent } from '@components/ui/card';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useActivityCategoryList } from '@hooks/useActivityCategoryList';
+import { sameJson, useEditorDraft } from '@hooks/useEditorDraft';
 import { useExercises } from '@hooks/useExercises';
 import { usePlanDay } from '@hooks/usePlanDay';
+import { useUnsavedChangesGuard } from '@hooks/useUnsavedChangesGuard';
 import { deleteWorkout, loadWorkout, saveWorkout } from '@lib/api';
 import {
   emptyWorkout,
@@ -20,7 +24,7 @@ import {
   workoutFromPlanDay,
 } from '@lib/training';
 import { ArrowLeft, Dumbbell, Loader2, Plus, Save, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   useLocation,
@@ -41,7 +45,19 @@ const WorkoutEditor = () => {
 
   const isNew = !workoutId;
   const queryDay = isNew ? params.get('day') : null;
+  const newDate = params.get('date') ?? toDateKey(new Date());
+  /** Editor state; `base` = last saved version (or the fresh new workout). */
   const [draft, setDraft] = useState<IWorkoutInput | null>(null);
+  const [base, setBase] = useState<IWorkoutInput | null>(null);
+  const drafts = useEditorDraft<IWorkoutInput>(
+    activePersonId,
+    'workout',
+    workoutId ?? `new-${queryDay ?? 'free'}-${newDate}`,
+  );
+  const { restore } = drafts;
+  const started = useRef(false);
+  const dirty = !!draft && !!base && !sameJson(draft, base);
+  const guard = useUnsavedChangesGuard(dirty);
   const [notFound, setNotFound] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -62,24 +78,35 @@ const WorkoutEditor = () => {
     }
     let cancelled = false;
     loadWorkout(activePersonId, workoutId)
-      .then((w) => !cancelled && setDraft(w))
+      .then(async (w) => {
+        const value = await restore(w);
+        if (!cancelled) {
+          setBase(w);
+          setDraft(value);
+        }
+      })
       .catch(() => !cancelled && setNotFound(true));
 
     return () => {
       cancelled = true;
     };
-  }, [activePersonId, workoutId]);
+  }, [activePersonId, workoutId, restore]);
 
-  // New workout: wait for the plan day (if any), then build the draft once
+  // New workout: wait for the plan day (if any), build it once, restore a draft
   useEffect(() => {
-    if (!isNew || draft || (queryDay && planLoading)) {
+    if (!isNew || started.current || (queryDay && planLoading)) {
       return;
     }
-    const date = params.get('date') ?? toDateKey(new Date());
-    setDraft(
-      plan && day ? workoutFromPlanDay(plan, day, date) : emptyWorkout(date),
-    );
-  }, [isNew, draft, queryDay, planLoading, plan, day, params]);
+    started.current = true;
+    const fresh =
+      plan && day
+        ? workoutFromPlanDay(plan, day, newDate)
+        : emptyWorkout(newDate);
+    void restore(fresh).then((value) => {
+      setBase(fresh);
+      setDraft(value);
+    });
+  }, [isNew, queryDay, planLoading, plan, day, newDate, restore]);
 
   if (notFound) {
     return (
@@ -96,17 +123,30 @@ const WorkoutEditor = () => {
     );
   }
 
+  /** Every change: editor state + draft (localStorage now, DB debounced). */
+  const update = (next: IWorkoutInput) => {
+    setDraft(next);
+    drafts.save(next, base);
+  };
   const setExercises = (exercises: IWorkoutInput['exercises']) =>
-    setDraft({ ...draft, exercises });
+    update({ ...draft, exercises });
+
+  const clearDraft = () => {
+    drafts.clear();
+    setDraft(base);
+  };
 
   const handleSave = async () => {
     setSaving(true);
     try {
       const saved = await saveWorkout(activePersonId, workoutId ?? null, draft);
+      drafts.clear();
       toast.success(t('training.workouts.saved'));
       if (isNew) {
+        guard.allowNext();
         navigate(`/workouts/${saved.id}`, { replace: true });
       } else {
+        setBase(saved);
         setDraft(saved);
       }
     } catch (error) {
@@ -121,7 +161,9 @@ const WorkoutEditor = () => {
       return;
     }
     await deleteWorkout(activePersonId, workoutId);
+    drafts.clear();
     toast.success(t('training.workouts.deleted'));
+    guard.allowNext();
     navigate('/workouts');
   };
 
@@ -168,11 +210,18 @@ const WorkoutEditor = () => {
         }
       />
 
+      <DraftStatus
+        isNew={isNew}
+        onClear={clearDraft}
+        restored={drafts.restored}
+        savedAt={drafts.savedAt}
+      />
+
       <Card className={'py-4'}>
         <CardContent className={'px-4'}>
           <WorkoutSessionFields
             categories={categories}
-            onChange={setDraft}
+            onChange={update}
             planLabel={plan && day ? `${plan.name}: ${day.name}` : null}
             value={draft}
           />
@@ -236,6 +285,8 @@ const WorkoutEditor = () => {
         open={confirmDelete}
         title={t('training.workouts.deleteTitle')}
       />
+
+      <UnsavedChangesDialog blocker={guard.blocker} />
     </div>
   );
 };
