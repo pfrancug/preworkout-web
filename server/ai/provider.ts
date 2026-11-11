@@ -15,7 +15,7 @@ import { createXai } from '@ai-sdk/xai';
 import { AiUnavailableError } from './errors.ts';
 import { loadedModels, ollamaVersion, withTag } from './ollama.ts';
 
-const DEFAULT_XAI_MODEL = 'grok-4.3';
+const DEFAULT_XAI_MODEL = 'grok-4.7';
 
 /**
  * Thinking of local reasoning models (qwen3.5): `OLLAMA_REASONING_EFFORT`

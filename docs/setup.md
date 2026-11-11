@@ -52,7 +52,7 @@ XAI_API_KEY=            # xAI Grok key (only for the xAI provider)
 # OLLAMA_LOAD_TIMEOUT_MS=90000   # max model load time before the chat gives up
 # OLLAMA_IDLE_TIMEOUT_MS=120000  # max silence while generating
 # OLLAMA_REASONING_EFFORT=none   # thinking of qwen3.5: none (default) | low | medium | high | default
-# XAI_MODEL=grok-4-1-fast-reasoning      # optional xAI model
+# XAI_MODEL=grok-4.7                    # optional xAI model (default grok-4.7)
 # SQLITE_PATH=./data/preworkout.sqlite   # optional
 # API_PORT=3001                          # optional
 ```

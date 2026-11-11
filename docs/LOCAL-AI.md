@@ -15,7 +15,7 @@ Instalacja i uruchomienie: [`setup.md`](./setup.md) (`npm run setup:local`). Res
 | KV cache          | `OLLAMA_KV_CACHE_TYPE=q8_0` — z flash attention trzyma model w 100% na GPU (5,6 GB na 8 GB VRAM)                   |
 | Thinking          | wyłączone: `OLLAMA_REASONING_EFFORT=none` (domyślnie; `low` / `medium` / `high` / `default` włącza)                |
 | Limity czasu      | `OLLAMA_LOAD_TIMEOUT_MS` 90 s na załadowanie, `OLLAMA_IDLE_TIMEOUT_MS` 120 s ciszy w trakcie generowania           |
-| xAI (opcjonalnie) | `XAI_API_KEY`, `XAI_MODEL` (domyślnie `grok-4-1-fast-reasoning`) przez `@ai-sdk/xai`                               |
+| xAI (opcjonalnie) | `XAI_API_KEY`, `XAI_MODEL` (domyślnie `grok-4.7`) przez `@ai-sdk/xai`                                              |
 
 Wybór providera: przełącznik w czacie albo **Ustawienia → Preferencje → Asystent AI** (`app_preferences.aiProvider`). Gdy wybrany provider nie działa (brak klucza, Ollama nie działa, model niepobrany), aplikacja pokazuje powód — nie przełącza się sama. Stan modeli: strona **System** (`/system`) i `GET /api/ai/status`.
 
@@ -58,7 +58,7 @@ Ustawienia zadań są w jednym rejestrze `server/ai/tasks.ts` (pokazywanym też 
 | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------- |
 | [Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) (`qwen3.5:9b` w Ollamie)                            | model lokalny                                         | [Apache-2.0](https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE) |
 | [Ollama](https://github.com/ollama/ollama)                                                               | runtime modelu                                        | MIT                                                                    |
-| xAI Grok (`grok-4-1-fast-reasoning`)                                                                     | opcjonalny provider w chmurze                         | usługa płatna, warunki xAI (nie jest pobierana ani dystrybuowana)      |
+| xAI Grok (`grok-4.7`)                                                                                    | opcjonalny provider w chmurze                         | usługa płatna, warunki xAI (nie jest pobierana ani dystrybuowana)      |
 | [Martjn/calisthenics_exercises](https://huggingface.co/datasets/Martjn/calisthenics_exercises)           | seed biblioteki ćwiczeń (kalistenika)                 | Apache-2.0                                                             |
 | [RafaelJaime/calisthenics_exercises](https://huggingface.co/datasets/RafaelJaime/calisthenics_exercises) | seed biblioteki ćwiczeń (kalistenika)                 | CC0-1.0                                                                |
 | [yuhonas/free-exercise-db](https://github.com/yuhonas/free-exercise-db)                                  | seed biblioteki ćwiczeń (siłownia, mobilność, cardio) | Unlicense (public domain)                                              |

@@ -10,7 +10,7 @@ Gałąź `deploy/vercel-noai`. Lokalnie aplikacja działa jak dotychczas: better
 - Baza: Turso (libSQL) przez pakiet `libsql` (API jak better-sqlite3, synchronicznie) jako embedded replica w `/tmp`; odczyty lokalnie, zapisy na primary, `sync()` przed każdym requestem i po zapisie. Migracje stosują się same przy starcie funkcji.
 - Lokalnie nadal better-sqlite3 i `data/preworkout.sqlite`, nawet gdy `.env` ma `DATABASE_URL`. libsql tylko przy `DB_DRIVER=libsql` albo na Vercel (`VERCEL=1`, chyba że `DB_DRIVER=sqlite`).
 - Ochrona: `APP_PASSWORD` -> ekran logowania, podpisane ciasteczko httpOnly (180 dni). Bez `APP_PASSWORD` brak ochrony. Dodatkowo można włączyć Vercel Deployment Protection.
-- AI na serwerze: `AI_ENABLED=true` włącza `/api/**/ai/**` i `/api/system`. W chmurze (Vercel albo `DB_DRIVER=libsql`) provider jest zawsze xAI (`@ai-sdk/xai`) — Ollama nie jest wywoływana. Domyślny model: `grok-4.3` (szybki Grok z tool calling i structured output), do nadpisania przez `XAI_MODEL`. Lokalnie zostaje Ollama, chyba że ustawisz `AI_PROVIDER=xai` (albo `XAI_PROVIDER=xai`) przy obecnym `XAI_API_KEY`.
+- AI na serwerze: `AI_ENABLED=true` włącza `/api/**/ai/**` i `/api/system`. W chmurze (Vercel albo `DB_DRIVER=libsql`) provider jest zawsze xAI (`@ai-sdk/xai`) — Ollama nie jest wywoływana. Domyślny model: `grok-4.7` (aktualny Grok z tool calling i structured output), do nadpisania przez `XAI_MODEL`. Lokalnie zostaje Ollama, chyba że ustawisz `AI_PROVIDER=xai` (albo `XAI_PROVIDER=xai`) przy obecnym `XAI_API_KEY`.
 - Notatki metody trenera (`docs/coach/*.md`) są kopiowane do funkcji Vercel (`includeFiles` + kopia w buildzie), bo AI czyta je w runtime.
 
 ## Ustawienia projektu Vercel
@@ -33,7 +33,7 @@ Zmienne środowiskowe (Production i Preview):
 - `XAI_API_KEY` — klucz API xAI (typ sensitive)
 - `AI_ENABLED=true` — włącza endpointy AI w funkcji (bez tego domyślnie `false`)
 - `VITE_AI_ENABLED=true` — musi być ustawione na etapie **buildu**, żeby frontend pokazał funkcje AI
-- opcjonalnie: `XAI_MODEL` (domyślnie `grok-4.3`)
+- opcjonalnie: `XAI_MODEL` (domyślnie `grok-4.7`)
 - opcjonalnie: `SESSION_SECRET` (inaczej wyprowadzany z hasła)
 - opcjonalnie: `AI_PROVIDER=xai` (w chmurze i tak wymuszone)
 

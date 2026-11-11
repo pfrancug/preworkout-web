@@ -110,7 +110,7 @@ const candidates: Candidate[] = (
 ).map((name) => ({ provider: 'local', name, model: ollama.chatModel(name) }));
 if (process.argv.includes('--xai')) {
   const key = process.env.XAI_API_KEY;
-  const name = process.env.XAI_MODEL ?? 'grok-4-1-fast-reasoning';
+  const name = process.env.XAI_MODEL ?? 'grok-4.7';
   if (key) {
     candidates.push({
       provider: 'xai',
