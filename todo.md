@@ -19,6 +19,7 @@ Zrobione i sprawdzone na API / tymczasowej kopii bazy, ale nie przeklikane w UI:
 - [ ] Podgląd zapisanego treningu (`/workouts/:id`) i planu (`/plans/:id`) tylko do odczytu: chipy serii, superserie, sesje na czas, sekcja „Źródło”, baner wersji roboczej, przycisk „Edytuj” → `/edit`, po zapisie powrót do podglądu; telefon, EN + PL.
 - [ ] Sekcja „Źródło / Source” w edytorze treningu: oryginalny tekst, tabela dopasowań i wyróżnienia zmian (przed i po zapisie).
 - [ ] Szybki zapis (`/workouts/quick`): przegląd, wybór ćwiczenia, „Pomiń”, „Dodaj jako alias”, przejście do edytora z wersją roboczą i zapis; superseria / kombinacja w edytorze.
+- [ ] Telefon: `npm run dev:lan`, otworzyć wypisany adres `http://192.168.x.x:5173` w tej samej Wi-Fi — lista, dodanie treningu (nowe id bez `randomUUID`), czat / szybki zapis (strumień przez proxy).
 
 ## Mapa mięśni / model 3D
 

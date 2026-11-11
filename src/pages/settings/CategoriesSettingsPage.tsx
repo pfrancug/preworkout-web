@@ -24,6 +24,7 @@ import {
   saveActivityCategories,
   subscribeToActivityCategories,
 } from '@lib/api';
+import { randomId } from '@lib/id';
 import {
   Archive,
   ArchiveRestore,
@@ -85,7 +86,7 @@ export const CategoriesSettingsPage = () => {
       return;
     }
 
-    const id = crypto.randomUUID();
+    const id = randomId();
 
     const updated = [
       ...categories,

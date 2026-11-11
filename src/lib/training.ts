@@ -11,12 +11,13 @@ import type {
 } from '@lib/api';
 
 import { EN_DASH, TIMES } from '@constants/display';
+import { randomId } from '@lib/id';
 
 /** Local `YYYY-MM-DD` (avoids UTC shifts of `toISOString`). */
 export const toDateKey = (date: Date): string =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
-export const newId = (): string => crypto.randomUUID();
+export const newId = (): string => randomId();
 
 /** Parse a number input; empty / invalid -> null. */
 export const parseNumber = (value: string, integer = false): number | null => {

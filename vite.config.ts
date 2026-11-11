@@ -1,8 +1,9 @@
+import os from 'os';
 import path from 'path';
 
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 const aliases = {
   '@app-types': path.resolve(__dirname, 'src/types'),
@@ -16,6 +17,63 @@ const aliases = {
   '@pages': path.resolve(__dirname, 'src/pages'),
   '@styles': path.resolve(__dirname, 'src/styles'),
 };
+
+const apiPort = process.env.API_PORT ?? '3001';
+
+/** Virtual adapters (Hyper-V / WSL / Docker / VMs) are not reachable from a phone. */
+const VIRTUAL_ADAPTER =
+  /vethernet|wsl|docker|virtualbox|vmware|hyper-v|loopback/i;
+
+/** `http://<IPv4>:<port>` of the real network adapters (Wi-Fi / Ethernet). */
+const lanUrls = (port: number): string[] =>
+  Object.entries(os.networkInterfaces()).flatMap(([name, addresses]) =>
+    VIRTUAL_ADAPTER.test(name)
+      ? []
+      : (addresses ?? [])
+          .filter(
+            (a) =>
+              a.family === 'IPv4' &&
+              !a.internal &&
+              !a.address.startsWith('169.254.'),
+          )
+          .map((a) => `http://${a.address}:${port}`),
+  );
+
+/**
+ * `npm run dev:lan` (`vite --host`): print the URL to open on a phone in the same Wi-Fi.
+ * Plain `npm run dev` / `dev:all` stay on localhost and print nothing extra.
+ */
+const lanInfo = (): Plugin => ({
+  configureServer: (server) => {
+    if (!server.config.server.host) {
+      return;
+    }
+    server.httpServer?.once('listening', () => {
+      const address = server.httpServer?.address();
+      const port =
+        typeof address === 'object' && address
+          ? address.port
+          : (server.config.server.port ?? 5173);
+      const urls = lanUrls(port);
+      const { logger } = server.config;
+      setTimeout(() => {
+        if (urls.length === 0) {
+          logger.warn('  LAN: no Wi-Fi / Ethernet IPv4 address found');
+
+          return;
+        }
+        logger.info('');
+        urls.forEach((url) =>
+          logger.info(
+            `  Phone (same Wi-Fi, no login - home network only): ${url}`,
+          ),
+        );
+        logger.info('');
+      }, 200);
+    });
+  },
+  name: 'preworkout-lan-info',
+});
 
 export default defineConfig({
   build: {
@@ -73,13 +131,15 @@ export default defineConfig({
       },
     },
   },
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), lanInfo()],
   resolve: { alias: aliases },
+  // `vite --host` (npm run dev:lan) listens on all interfaces; the API stays on 127.0.0.1 behind this proxy,
+  // so a phone only ever talks to Vite (same origin, relative `/api` URLs). IP hosts pass Vite's host check.
   server: {
     proxy: {
       '/api': {
-        target: `http://localhost:${process.env.API_PORT ?? '3001'}`,
         changeOrigin: true,
+        target: `http://127.0.0.1:${apiPort}`,
       },
     },
   },

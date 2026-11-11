@@ -14,6 +14,7 @@ import { Textarea } from '@components/ui/textarea';
 import { ACTIVITY_COLOR_MAP } from '@constants/activities';
 import { EN_DASH } from '@constants/display';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { randomId } from '@lib/id';
 import { cn } from '@lib/utils';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -126,7 +127,7 @@ export const AddView = ({
       });
     } else if (data.saveToActivities) {
       const newCategory: IActivityCategory = {
-        id: `custom-${crypto.randomUUID()}`,
+        id: `custom-${randomId()}`,
         name: data.name!.trim(),
         icon: data.icon,
         color: data.color,
