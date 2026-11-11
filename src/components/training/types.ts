@@ -66,8 +66,10 @@ export interface WorkoutExerciseCardProps {
   onChange: (item: IWorkoutExercise) => void;
   onRemove: () => void;
   onMove: (direction: -1 | 1) => void;
-  /** Names of a combo / flow done as one set (A -> B -> C) */
-  sequenceNames?: string[];
+  /** Exercise ids of a combo / flow done as one set (A -> B -> C) */
+  sequenceIds?: string[];
+  /** Library map, for the exercise cards */
+  byId: Map<string, IExercise>;
   /** Superset label ("A", "B"...) shared by exercises done together */
   groupLabel?: string | null;
 }
@@ -77,6 +79,7 @@ export interface PlanExerciseRowProps {
   count: number;
   item: IPlanExercise;
   exercise: IExercise | undefined;
+  byId: Map<string, IExercise>;
   onChange: (item: IPlanExercise) => void;
   onRemove: () => void;
   onMove: (direction: -1 | 1) => void;
@@ -196,6 +199,27 @@ export interface ExerciseAliasesEditorProps {
 export interface ExerciseRefChipProps {
   exercise: IExercise;
   byId: Map<string, IExercise>;
+  className?: string;
+}
+
+export interface ExerciseSummaryProps {
+  exercise: IExercise;
+  byId: Map<string, IExercise>;
+}
+
+export interface ExerciseChipListProps {
+  ids: string[];
+  /** Fallback names (same order) for ids not in the library */
+  names: string[];
+  byId: Map<string, IExercise>;
+  className?: string;
+}
+
+export interface ExerciseLinksProps {
+  exercise: IExercise;
+  /** Show at most this many links ("+N more" below) */
+  limit?: number;
+  className?: string;
 }
 
 export interface ExerciseMarkdownProps {

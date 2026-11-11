@@ -1,5 +1,6 @@
 import type { ITrainingPlan } from '@lib/api';
 
+import { ExerciseChipList } from '@components/training/ExerciseChipList';
 import { PageHeader } from '@components/training/PageHeader';
 import { TermTooltip } from '@components/training/TermTooltip';
 import { Badge } from '@components/ui/badge';
@@ -13,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '@components/ui/dropdown-menu';
 import { useActivePerson } from '@contexts/useActivePerson';
+import { useExercises } from '@hooks/useExercises';
 import { usePlans } from '@hooks/usePlans';
 import { useWorkouts } from '@hooks/useWorkouts';
 import { loadPlan } from '@lib/api';
@@ -27,6 +29,7 @@ export const WorkoutsPage = () => {
   const navigate = useNavigate();
   const { activePersonId } = useActivePerson();
   const { workouts, loading } = useWorkouts();
+  const { byId } = useExercises();
   const { plans } = usePlans();
   const [loadedPlan, setLoadedPlan] = useState<ITrainingPlan | null>(null);
 
@@ -151,9 +154,11 @@ export const WorkoutsPage = () => {
                   )}
                 </div>
 
-                <span className={'truncate text-xs text-muted-foreground'}>
-                  {w.exerciseNames.join(', ')}
-                </span>
+                <ExerciseChipList
+                  byId={byId}
+                  ids={w.exerciseIds}
+                  names={w.exerciseNames}
+                />
 
                 {w.setNotes.length > 0 && (
                   <span

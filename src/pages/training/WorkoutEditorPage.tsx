@@ -265,12 +265,14 @@ const WorkoutEditor = () => {
       <div className={'space-y-3'}>
         {draft.exercises.map((item, index) => (
           <WorkoutExerciseCard
+            byId={byId}
             count={draft.exercises.length}
             exercise={byId.get(item.exerciseId)}
             groupLabel={item.groupId ? groupLabels.get(item.groupId) : null}
             index={index}
             item={item}
             key={item.id}
+            sequenceIds={item.sequence ?? []}
             onChange={(updated) =>
               setExercises(
                 draft.exercises.map((e) => (e.id === updated.id ? updated : e)),
@@ -282,9 +284,6 @@ const WorkoutEditor = () => {
             onRemove={() =>
               setExercises(draft.exercises.filter((e) => e.id !== item.id))
             }
-            sequenceNames={(item.sequence ?? []).map(
-              (id) => byId.get(id)?.name ?? id,
-            )}
             target={
               item.planExerciseId ? targets.get(item.planExerciseId) : undefined
             }

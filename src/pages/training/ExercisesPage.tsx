@@ -10,15 +10,25 @@ import { Switch } from '@components/ui/switch';
 import { useExercises } from '@hooks/useExercises';
 import { deleteExercise } from '@lib/api';
 import { BookOpen, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 /** Exercise library browser: search, details, progression, custom exercises. */
 export const ExercisesPage = () => {
   const { t } = useTranslation();
   const { exercises, byId } = useExercises();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // ?id= selects an exercise (links from the exercise cards)
+  const [searchParams] = useSearchParams();
+  const linkedId = searchParams.get('id');
+  const [selectedId, setSelectedId] = useState<string | null>(linkedId);
+
+  useEffect(() => {
+    if (linkedId) {
+      setSelectedId(linkedId);
+    }
+  }, [linkedId]);
   const [showArchived, setShowArchived] = useState(false);
   /** undefined = closed, null = new, exercise = edit. */
   const [editing, setEditing] = useState<IExercise | null | undefined>();

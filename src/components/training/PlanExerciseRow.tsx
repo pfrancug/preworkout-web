@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ExerciseBadges } from './ExerciseBadges';
+import { ExerciseRefChip } from './ExerciseRefChip';
 import { Field } from './Field';
 import { NumberField } from './NumberField';
 import { TermTooltip } from './TermTooltip';
@@ -17,6 +18,7 @@ export const PlanExerciseRow = ({
   count,
   item,
   exercise,
+  byId,
   onChange,
   onRemove,
   onMove,
@@ -30,10 +32,14 @@ export const PlanExerciseRow = ({
     <div className={'space-y-2 rounded-md border bg-muted/30 p-3'}>
       <div className={'flex flex-wrap items-start justify-between gap-2'}>
         <div className={'space-y-1'}>
-          <span className={'text-sm font-medium'}>
+          <span className={'flex items-center gap-1 text-sm font-medium'}>
             {index + 1}
-            {'. '}
-            {exercise?.name ?? item.exerciseId}
+            {'.'}
+            {exercise ? (
+              <ExerciseRefChip byId={byId} exercise={exercise} />
+            ) : (
+              item.exerciseId
+            )}
           </span>
 
           {exercise && <ExerciseBadges showMeasurement exercise={exercise} />}

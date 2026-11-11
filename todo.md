@@ -13,6 +13,7 @@ Zrobione i sprawdzone na API / tymczasowej kopii bazy, ale nie przeklikane w UI:
 - [ ] Czy czat faktycznie woła `search_exercises` przed zaproponowaniem ćwiczeń.
 - [ ] Edycja aliasów na stronie ćwiczeń (dodaj / usuń, komunikaty kolizji EN + PL).
 - [ ] Notatki do serii na liście treningów / w dniu kalendarza i w podsumowaniach serii (przegląd szybkiego zapisu, tabela „Źródło”).
+- [ ] Karta ćwiczenia (najechanie / fokus / dotknięcie): podgląd i edytor treningu (także kroki kombinacji), lista treningów, dzień w kalendarzu, plan (podgląd i edytor), przegląd szybkiego zapisu, raporty / czat, biblioteka; Escape, dotknięcie poza kartą, klawiatura (Enter → linki), telefon, karta w oknie wyboru ćwiczenia; link „Szukaj przykładów” gdy brak linków; EN + PL.
 - [ ] Treningi jako wydarzenia w kalendarzu (miesiąc i tydzień): akcent Ember, ikona, czas trwania, klik → podgląd; odświeżenie po zapisie / usunięciu; trening połączony z aktywnością kalendarza jako jedno wydarzenie.
 - [ ] Podgląd zapisanego treningu (`/workouts/:id`) i planu (`/plans/:id`) tylko do odczytu: chipy serii, superserie, sesje na czas, sekcja „Źródło”, baner wersji roboczej, przycisk „Edytuj” → `/edit`, po zapisie powrót do podglądu; telefon, EN + PL.
 - [ ] Sekcja „Źródło / Source” w edytorze treningu: oryginalny tekst, tabela dopasowań i wyróżnienia zmian (przed i po zapisie).

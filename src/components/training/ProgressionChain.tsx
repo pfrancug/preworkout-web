@@ -2,6 +2,8 @@ import type { ProgressionChainProps } from './types';
 
 import { ArrowRight } from 'lucide-react';
 
+import { ExerciseRefChip } from './ExerciseRefChip';
+
 /** "easier -> this -> harder" from the prev/next links. */
 export const ProgressionChain = ({
   exercise,
@@ -32,7 +34,11 @@ export const ProgressionChain = ({
         {target.name}
       </button>
     ) : (
-      <span>{target.name}</span>
+      <ExerciseRefChip
+        byId={byId}
+        className={'bg-transparent px-0 font-normal text-muted-foreground'}
+        exercise={target}
+      />
     ));
 
   return (

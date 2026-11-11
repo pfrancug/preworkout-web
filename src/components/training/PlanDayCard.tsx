@@ -114,6 +114,7 @@ export const PlanDayCard = ({
         <div className={'space-y-2'}>
           {day.exercises.map((item, i) => (
             <PlanExerciseRow
+              byId={byId}
               count={day.exercises.length}
               exercise={byId.get(item.exerciseId)}
               index={i}

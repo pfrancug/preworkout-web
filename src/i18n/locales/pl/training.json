@@ -339,6 +339,23 @@
       "weeks_many": "{{count}} tygodni",
       "weeks_other": "{{count}} tygodnia",
       "noDays": "Ten plan nie ma jeszcze dni."
+    },
+    "exerciseCard": {
+      "open": "{{name}}: pokaż szczegóły ćwiczenia",
+      "easier": "Łatwiejsze",
+      "harder": "Trudniejsze",
+      "examples": "Przykłady",
+      "searchExamples": "Szukaj przykładów (YouTube)",
+      "openInLibrary": "Otwórz w bibliotece ćwiczeń",
+      "moreLinks_one": "+{{count}} więcej na stronie ćwiczenia",
+      "moreLinks_few": "+{{count}} więcej na stronie ćwiczenia",
+      "moreLinks_many": "+{{count}} więcej na stronie ćwiczenia",
+      "moreLinks_other": "+{{count}} więcej na stronie ćwiczenia",
+      "linkType": {
+        "page": "strona",
+        "image": "zdjęcie",
+        "gif": "animacja"
+      }
     }
   }
 }

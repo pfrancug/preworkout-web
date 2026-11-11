@@ -333,6 +333,21 @@
       "weeks_one": "{{count}} week",
       "weeks_other": "{{count}} weeks",
       "noDays": "This plan has no days yet."
+    },
+    "exerciseCard": {
+      "open": "{{name}}: show exercise details",
+      "easier": "Easier",
+      "harder": "Harder",
+      "examples": "Examples",
+      "searchExamples": "Search examples (YouTube)",
+      "openInLibrary": "Open in the exercise library",
+      "moreLinks_one": "+{{count}} more on the exercise page",
+      "moreLinks_other": "+{{count}} more on the exercise page",
+      "linkType": {
+        "page": "page",
+        "image": "image",
+        "gif": "animation"
+      }
     }
   }
 }

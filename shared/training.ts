@@ -217,6 +217,8 @@ export interface IWorkoutSummary {
   setCount: number;
   /** Exercise names in order (for list display). */
   exerciseNames: string[];
+  /** Exercise ids in the same order (for the exercise cards). */
+  exerciseIds: string[];
   /** Non-empty set notes, distinct, in order ("Exercise set N: note"). */
   setNotes: string[];
 }

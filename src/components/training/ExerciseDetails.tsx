@@ -3,11 +3,12 @@ import type { ExerciseDetailsProps } from './types';
 import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card';
-import { ExternalLink, Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ExerciseAliasesEditor } from './ExerciseAliasesEditor';
 import { ExerciseBadges } from './ExerciseBadges';
+import { ExerciseLinks } from './ExerciseLinks';
 import { ProgressionChain } from './ProgressionChain';
 
 /** Read-only details of one exercise with edit / delete actions. */
@@ -110,25 +111,10 @@ export const ExerciseDetails = ({
           key={exercise.id}
         />
 
-        {exercise.links.length > 0 && (
-          <div className={'space-y-1'}>
-            <p className={'font-medium'}>{t('training.exercises.links')}</p>
-            {exercise.links.map((link) => (
-              <a
-                href={link.url}
-                key={link.url}
-                rel={'noreferrer'}
-                target={'_blank'}
-                className={
-                  'flex items-center gap-1 text-primary hover:underline'
-                }
-              >
-                <ExternalLink className={'h-3.5 w-3.5'} />
-                {`${link.source}: ${link.type}`}
-              </a>
-            ))}
-          </div>
-        )}
+        <div className={'space-y-1'}>
+          <p className={'font-medium'}>{t('training.exercises.links')}</p>
+          <ExerciseLinks exercise={exercise} />
+        </div>
 
         <p className={'text-xs text-muted-foreground'}>
           {`${t('training.exercises.source')}: ${exercise.source}`}

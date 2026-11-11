@@ -5,10 +5,19 @@ import { Button } from '@components/ui/button';
 import { Card, CardContent } from '@components/ui/card';
 import { Input } from '@components/ui/input';
 import { emptySet, formatTarget, setFromTarget } from '@lib/training';
-import { ArrowDown, ArrowUp, Plus, Target, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  Plus,
+  Target,
+  Trash2,
+} from 'lucide-react';
+import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ExerciseBadges } from './ExerciseBadges';
+import { ExerciseRefChip } from './ExerciseRefChip';
 import { SetRow } from './SetRow';
 import { TermText } from './TermText';
 import { VariantSelect } from './VariantSelect';
@@ -23,8 +32,9 @@ export const WorkoutExerciseCard = ({
   onChange,
   onRemove,
   onMove,
-  sequenceNames,
+  sequenceIds,
   groupLabel,
+  byId,
 }: WorkoutExerciseCardProps) => {
   const { t } = useTranslation();
   const units = {
@@ -54,10 +64,28 @@ export const WorkoutExerciseCard = ({
                 {'.'}
               </span>
 
-              <span className={'font-medium'}>
-                {sequenceNames && sequenceNames.length > 1
-                  ? sequenceNames.join(' → ')
-                  : (exercise?.name ?? item.exerciseId)}
+              <span className={'flex flex-wrap items-center gap-1'}>
+                {(sequenceIds && sequenceIds.length > 1
+                  ? sequenceIds
+                  : [item.exerciseId]
+                ).map((id, i) => {
+                  const ex = byId.get(id);
+
+                  return (
+                    <Fragment key={`${id}-${i}`}>
+                      {i > 0 && (
+                        <ArrowRight
+                          className={'h-3.5 w-3.5 text-muted-foreground'}
+                        />
+                      )}
+                      {ex ? (
+                        <ExerciseRefChip byId={byId} exercise={ex} />
+                      ) : (
+                        <span className={'font-medium'}>{id}</span>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </span>
 
               {groupLabel && (
@@ -66,7 +94,7 @@ export const WorkoutExerciseCard = ({
                 </Badge>
               )}
 
-              {sequenceNames && sequenceNames.length > 1 && (
+              {sequenceIds && sequenceIds.length > 1 && (
                 <Badge variant={'secondary'}>
                   {t('training.workouts.sequence')}
                 </Badge>

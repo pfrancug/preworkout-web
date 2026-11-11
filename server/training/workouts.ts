@@ -69,6 +69,8 @@ export const listWorkouts = (
          (SELECT json_group_array(name) FROM (SELECT e.name FROM workout_exercises we
             JOIN exercises e ON e.id = we.exercise_id
             WHERE we.session_id = w.id ORDER BY we.sort_index)) AS exercise_names,
+         (SELECT json_group_array(exercise_id) FROM (SELECT we.exercise_id FROM workout_exercises we
+            WHERE we.session_id = w.id ORDER BY we.sort_index)) AS exercise_ids,
          (SELECT json_group_array(line) FROM (SELECT e.name || ' set ' || (s.sort_index + 1) || ': ' || substr(trim(s.notes), 1, 80) AS line
             FROM workout_sets s JOIN workout_exercises we ON we.id = s.workout_exercise_id
             JOIN exercises e ON e.id = we.exercise_id
@@ -87,6 +89,7 @@ export const listWorkouts = (
     exercise_count: number;
     set_count: number;
     exercise_names: string;
+    exercise_ids: string;
     set_notes: string;
   })[];
 
@@ -104,6 +107,7 @@ export const listWorkouts = (
     exerciseCount: r.exercise_count,
     setCount: r.set_count,
     exerciseNames: parseList(r.exercise_names),
+    exerciseIds: parseList(r.exercise_ids),
     setNotes: parseList(r.set_notes),
   }));
 };
