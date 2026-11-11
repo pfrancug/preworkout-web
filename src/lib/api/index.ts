@@ -10,5 +10,6 @@ export * from './people';
 export * from './proposals';
 export * from './reports';
 export * from './settings';
+export * from './system';
 export * from './training';
 export * from './types';

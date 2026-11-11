@@ -1,0 +1,122 @@
+{
+  "system": {
+    "title": "System",
+    "description": "Modele AI, droga od Twoich danych do odpowiedzi i który model obsługuje które zadanie.",
+    "live": "na żywo · odświeżanie co 5 s",
+    "problem": "wymaga uwagi",
+    "stepLabel": "Krok {{n}}: {{name}}",
+    "pipeline": "Pipeline AI",
+    "pipelineSummary": "{{ok}} z {{total}} kroków gotowe",
+    "steps": {
+      "data": {
+        "title": "Dane (SQLite)",
+        "detail": "{{diary}} dni dziennika, {{workouts}} treningów, {{exercises}} ćwiczeń ({{indexed}} w indeksie wyszukiwania)"
+      },
+      "analytics": {
+        "title": "Analityka w kodzie",
+        "detail": "Średnie, trendy, trzymanie celu i progres liczy kod, nie model"
+      },
+      "facts": {
+        "title": "Pakiet faktów / pre-fetch",
+        "detail": "Czat dostaje pakiet faktów i narzędzia tylko do odczytu; raporty i korekta planu dostają dane pobrane z góry"
+      },
+      "provider": {
+        "title": "Dostawca i model",
+        "detail": "{{provider}}: {{model}}"
+      },
+      "memory": {
+        "title": "Model w pamięci",
+        "cloud": "Model w chmurze, nic do ładowania lokalnie",
+        "loaded": "Załadowany: GPU {{gpu}}%, {{vram}} MB VRAM, kontekst {{context}}",
+        "willLoad": "Jeszcze niezaładowany, załaduje się przy pierwszym zapytaniu (przerwanie po {{seconds}} s)",
+        "unavailable": "Lokalny model niedostępny"
+      },
+      "generate": {
+        "title": "Generowanie",
+        "detail": "Odpowiedź strumieniowa, przerywana po {{idleTimeoutS}} s ciszy"
+      },
+      "validate": {
+        "title": "Walidacja",
+        "detail": "Propozycje planu są sprawdzane schematem zod i mapowane na prawdziwe ćwiczenia"
+      },
+      "save": {
+        "title": "Zapis",
+        "detail": "{{messages}} wiadomości czatu, {{reports}} raportów, {{proposals}} propozycji planu"
+      },
+      "approve": {
+        "title": "Akceptacja właściciela",
+        "detail": "{{pending}} propozycji planu czeka na Twoją decyzję (model nigdy sam nie zmienia planu)"
+      }
+    },
+    "models": {
+      "title": "Modele",
+      "inMemory": "w pamięci · GPU {{gpu}}%, {{vram}} MB",
+      "loadsOnUse": "wybrany · załaduje się przy użyciu",
+      "pulled": "pobrany · w gotowości",
+      "notUsed": "pobrany · nieużywany przez aplikację",
+      "keySet": "klucz ustawiony",
+      "roles": {
+        "main": "główny",
+        "fallback": "zapasowy",
+        "active": "w użyciu",
+        "installed": "zainstalowany"
+      }
+    },
+    "tasks": {
+      "title": "Zadania i modele",
+      "description": "Wszystkie zadania używają {{provider}}: {{model}} (zmiana w Preferencjach lub w czacie).",
+      "task": "Zadanie",
+      "model": "Model",
+      "mode": "Tryb",
+      "data": "Dane przekazywane modelowi",
+      "savedTo": "Zapis do",
+      "modeValue": "{{output}} · {{tools}} · temp. {{temperature}}",
+      "toolsSteps": "narzędzia, do {{steps}} kroków",
+      "noTools": "bez narzędzi",
+      "output": {
+        "stream": "tekst",
+        "object": "JSON"
+      },
+      "names": {
+        "chat": "Czat",
+        "evaluate": "Ocena wyników",
+        "cycle_summary": "Podsumowanie cyklu",
+        "nutrition_summary": "Podsumowanie wagi i żywienia",
+        "plan_adjustment": "Korekta planu"
+      }
+    },
+    "resources": {
+      "ollama": "Ollama",
+      "running": "działa",
+      "down": "nie działa",
+      "url": "Adres",
+      "version": "Wersja",
+      "installed": "Pobrane modele",
+      "loadTimeout": "Limit ładowania",
+      "idleTimeout": "Limit ciszy",
+      "seconds": "{{n}} s",
+      "memory": "Modele w pamięci",
+      "noneLoaded": "Żaden model nie jest teraz załadowany.",
+      "vram": "VRAM",
+      "context": "Kontekst",
+      "expires": "Zwolnienie o",
+      "noKey": "brak klucza",
+      "model": "Model"
+    },
+    "usage": {
+      "title": "Historia użycia",
+      "empty": "Brak zapisanych odpowiedzi AI.",
+      "line": "{{source}}: {{count}} · ostatnio {{date}}",
+      "sources": {
+        "chat_messages": "czat",
+        "ai_reports": "raporty",
+        "plan_proposals": "propozycje planu"
+      }
+    },
+    "warmup": {
+      "button": "Załaduj model teraz",
+      "loaded": "{{model}} załadowany w {{seconds}} s",
+      "already": "{{model}} jest już w pamięci"
+    }
+  }
+}

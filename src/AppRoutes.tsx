@@ -9,6 +9,7 @@ import { ReportsPage } from '@pages/ReportsPage';
 import { CategoriesSettingsPage } from '@pages/settings/CategoriesSettingsPage';
 import { PreferencesSettingsPage } from '@pages/settings/PreferencesSettingsPage';
 import { ProfileSettingsPage } from '@pages/settings/ProfileSettingsPage';
+import { SystemPage } from '@pages/SystemPage';
 import { ExercisesPage } from '@pages/training/ExercisesPage';
 import { PlanAdjustPage } from '@pages/training/PlanAdjustPage';
 import { PlanEditorPage } from '@pages/training/PlanEditorPage';
@@ -30,6 +31,7 @@ const PageRoutes = () => (
     <Route element={<CalculatorPage />} path={'/calculator'} />
 
     <Route element={<ReportsPage />} path={'/reports'} />
+    <Route element={<SystemPage />} path={'/system'} />
 
     <Route element={<WorkoutsPage />} path={'/workouts'} />
 

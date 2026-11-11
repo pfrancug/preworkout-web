@@ -11,6 +11,7 @@ import { openDatabase } from './db.ts';
 import { loadEnv } from './env.ts';
 import { createAiRoutes } from './routes/ai.ts';
 import { createDataRoutes } from './routes/data.ts';
+import { createSystemRoutes } from './routes/system.ts';
 import { createExerciseRoutes } from './routes/training.ts';
 
 loadEnv();
@@ -23,6 +24,7 @@ app.get('/health', (c) => c.json({ ok: true }));
 app.route('/', createAiRoutes());
 app.route('/', createDataRoutes(db));
 app.route('/', createExerciseRoutes(db));
+app.route('/', createSystemRoutes(db));
 
 app.onError((err, c) => {
   console.error(err);

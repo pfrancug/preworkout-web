@@ -301,6 +301,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 
 ### 13.8 Strojenie
 
+- [x] Strona **System** (`/system`, wzorem SwipeStats): pipeline AI krok po kroku, modele (główny / zapasowy / xAI / pobrane, stan w pamięci), które zadanie używa którego modelu, zasoby Ollamy, historia użycia, przycisk „Załaduj model teraz” — `GET /api/system`, EN + PL.
 - [ ] Ręczne porównanie xAI vs `qwen3.5:9b` vs Bielik na kilku realnych scenariuszach (bez testów automatycznych); wybór domyślnego modelu, `num_ctx`, liczby kroków.
 
 ---

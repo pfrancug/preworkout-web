@@ -7,6 +7,7 @@ import dashboard from './dashboard.json';
 import diary from './diary.json';
 import reports from './reports.json';
 import settings from './settings.json';
+import system from './system.json';
 import training from './training.json';
 
 export const en = {
@@ -20,4 +21,5 @@ export const en = {
   ...settings,
   ...training,
   ...reports,
+  ...system,
 };

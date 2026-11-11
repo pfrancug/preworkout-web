@@ -29,6 +29,13 @@ export type {
   IWeightTrend,
 } from '../../../shared/analytics';
 export type {
+  IModelUsage,
+  IPipelineStep,
+  ISystemStatus,
+  ISystemTask,
+  PipelineStepStatus,
+} from '../../../shared/system';
+export type {
   AssistanceType,
   ExerciseCategory,
   ExerciseDifficulty,

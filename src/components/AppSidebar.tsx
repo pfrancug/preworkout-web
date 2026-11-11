@@ -18,6 +18,7 @@ import {
   Calculator,
   CalendarDays,
   ClipboardList,
+  Cpu,
   Dumbbell,
   FileText,
   Globe,
@@ -98,6 +99,11 @@ const settingsItems = [
     titleKey: 'nav.settingsPreferences',
     icon: SlidersHorizontal,
     path: '/settings/preferences',
+  },
+  {
+    titleKey: 'nav.system',
+    icon: Cpu,
+    path: '/system',
   },
 ];
 

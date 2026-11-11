@@ -1,0 +1,122 @@
+{
+  "system": {
+    "title": "System",
+    "description": "AI models, the pipeline from your data to an answer, and which model handles which task.",
+    "live": "live · refresh every 5 s",
+    "problem": "needs attention",
+    "stepLabel": "Step {{n}}: {{name}}",
+    "pipeline": "AI pipeline",
+    "pipelineSummary": "{{ok}} of {{total}} steps ready",
+    "steps": {
+      "data": {
+        "title": "Data (SQLite)",
+        "detail": "{{diary}} diary days, {{workouts}} workouts, {{exercises}} exercises ({{indexed}} in the search index)"
+      },
+      "analytics": {
+        "title": "Code analytics",
+        "detail": "Averages, trends, adherence and progress are computed in code, not by the model"
+      },
+      "facts": {
+        "title": "Fact pack / pre-fetch",
+        "detail": "Chat gets a fact pack and read-only tools; reports and plan adjustment get data fetched in advance"
+      },
+      "provider": {
+        "title": "Provider and model",
+        "detail": "{{provider}}: {{model}}"
+      },
+      "memory": {
+        "title": "Model in memory",
+        "cloud": "Cloud model, nothing to load locally",
+        "loaded": "Loaded: GPU {{gpu}}%, {{vram}} MB VRAM, context {{context}}",
+        "willLoad": "Not loaded yet, loads on the first request (stopped after {{seconds}} s)",
+        "unavailable": "Local model unavailable"
+      },
+      "generate": {
+        "title": "Generation",
+        "detail": "Streaming answer, cancelled after {{idleTimeoutS}} s of silence"
+      },
+      "validate": {
+        "title": "Validation",
+        "detail": "Plan proposals are checked against a zod schema and resolved to real exercises"
+      },
+      "save": {
+        "title": "Save",
+        "detail": "{{messages}} chat messages, {{reports}} reports, {{proposals}} plan proposals"
+      },
+      "approve": {
+        "title": "Owner approval",
+        "detail": "{{pending}} plan proposals waiting for your decision (the model never changes the plan itself)"
+      }
+    },
+    "models": {
+      "title": "Models",
+      "inMemory": "in memory · GPU {{gpu}}%, {{vram}} MB",
+      "loadsOnUse": "selected · loads on first use",
+      "pulled": "downloaded · standby",
+      "notUsed": "downloaded · not used by the app",
+      "keySet": "key set",
+      "roles": {
+        "main": "main",
+        "fallback": "fallback",
+        "active": "in use",
+        "installed": "installed"
+      }
+    },
+    "tasks": {
+      "title": "Tasks and models",
+      "description": "All tasks use {{provider}}: {{model}} (change it in Preferences or the chat).",
+      "task": "Task",
+      "model": "Model",
+      "mode": "Mode",
+      "data": "Data given to the model",
+      "savedTo": "Saved to",
+      "modeValue": "{{output}} · {{tools}} · temp. {{temperature}}",
+      "toolsSteps": "tools, up to {{steps}} steps",
+      "noTools": "no tools",
+      "output": {
+        "stream": "text",
+        "object": "JSON"
+      },
+      "names": {
+        "chat": "Chat",
+        "evaluate": "Results evaluation",
+        "cycle_summary": "Cycle summary",
+        "nutrition_summary": "Weight & nutrition summary",
+        "plan_adjustment": "Plan adjustment"
+      }
+    },
+    "resources": {
+      "ollama": "Ollama",
+      "running": "running",
+      "down": "not running",
+      "url": "Address",
+      "version": "Version",
+      "installed": "Downloaded models",
+      "loadTimeout": "Load limit",
+      "idleTimeout": "Silence limit",
+      "seconds": "{{n}} s",
+      "memory": "Models in memory",
+      "noneLoaded": "No model is loaded right now.",
+      "vram": "VRAM",
+      "context": "Context",
+      "expires": "Unloads at",
+      "noKey": "no key",
+      "model": "Model"
+    },
+    "usage": {
+      "title": "Usage history",
+      "empty": "No AI answers saved yet.",
+      "line": "{{source}}: {{count}} · last {{date}}",
+      "sources": {
+        "chat_messages": "chat",
+        "ai_reports": "reports",
+        "plan_proposals": "plan proposals"
+      }
+    },
+    "warmup": {
+      "button": "Load model now",
+      "loaded": "{{model}} loaded in {{seconds}} s",
+      "already": "{{model}} is already in memory"
+    }
+  }
+}

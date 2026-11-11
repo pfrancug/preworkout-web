@@ -28,6 +28,8 @@ const PAGE_TITLE_KEYS: Record<string, string> = {
   '/calendar': 'nav.calendar',
   '/calculator': 'nav.calculator',
   '/chat': 'nav.chat',
+  '/reports': 'nav.reports',
+  '/system': 'nav.system',
   '/settings/profile': 'nav.settingsProfile',
   '/settings/categories': 'nav.settingsCategories',
   '/settings/preferences': 'nav.settingsPreferences',
