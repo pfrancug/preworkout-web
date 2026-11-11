@@ -135,7 +135,7 @@ export const AppSidebar = () => {
               <Link onClick={() => isMobile && setOpenMobile(false)} to={'/'}>
                 <div
                   className={
-                    'flex aspect-square size-8 items-center justify-center rounded-lg bg-gradient-to-br from-yellow-500 to-red-500 text-white'
+                    'flex aspect-square size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary-hover via-primary to-primary-deep text-primary-foreground shadow-[inset_0_1px_0_0_rgb(255_255_255/0.25)]'
                   }
                 >
                   <Dumbbell className={'size-6'} />

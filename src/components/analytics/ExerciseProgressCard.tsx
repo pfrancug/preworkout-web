@@ -98,7 +98,7 @@ export const ExerciseProgressCard = ({
                     <TableCell
                       className={cn(
                         'text-right tabular-nums',
-                        delta !== null && delta > 0 && 'text-green-600',
+                        delta !== null && delta > 0 && 'text-success',
                         delta !== null && delta < 0 && 'text-destructive',
                       )}
                     >

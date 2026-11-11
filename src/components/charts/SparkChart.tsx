@@ -33,6 +33,15 @@ const textMap: Record<Props['value'], { titleKey: string; unit: string }> = {
   weight: { titleKey: 'dashboard.charts.weight', unit: 'kg' },
 };
 
+/** Macros keep their palette colours; kcal and weight use the chart series. */
+const colorMap: Record<Props['value'], string> = {
+  carbs: 'var(--macro-carbs)',
+  fat: 'var(--macro-fat)',
+  kcal: 'var(--chart-1)',
+  protein: 'var(--macro-protein)',
+  weight: 'var(--chart-2)',
+};
+
 export const SparkChart = memo(function SparkChart({
   data,
   days = 14,
@@ -45,7 +54,7 @@ export const SparkChart = memo(function SparkChart({
       ({
         [value]: {
           label: t(textMap[value].titleKey),
-          color: 'var(--chart)',
+          color: colorMap[value],
         },
       }) satisfies ChartConfig,
     [value, t],
@@ -173,9 +182,9 @@ export const SparkChart = memo(function SparkChart({
           {isWeight && valueDifference !== 0 && (
             <Badge className={'whitespace-nowrap text-xs'} variant={'outline'}>
               {valueDifference > 0 ? (
-                <TrendingUp className={'text-amber-400'} />
+                <TrendingUp className={'text-warning'} />
               ) : (
-                <TrendingDown className={'text-emerald-400'} />
+                <TrendingDown className={'text-success'} />
               )}
               {valueDifference > 0 ? '+' : ''}
               {valueDifference.toFixed(1).replace(/\.0$/, '')}
@@ -222,13 +231,13 @@ export const SparkChart = memo(function SparkChart({
               >
                 <stop
                   offset={'0%'}
-                  stopColor={'var(--chart)'}
+                  stopColor={colorMap[value]}
                   stopOpacity={0.4}
                 />
 
                 <stop
                   offset={'100%'}
-                  stopColor={'var(--chart)'}
+                  stopColor={colorMap[value]}
                   stopOpacity={0}
                 />
               </linearGradient>
@@ -247,7 +256,7 @@ export const SparkChart = memo(function SparkChart({
             <Area
               dataKey={value}
               fill={`url(#${gradientId})`}
-              stroke={'var(--chart)'}
+              stroke={colorMap[value]}
               strokeWidth={2}
               type={'monotone'}
             />

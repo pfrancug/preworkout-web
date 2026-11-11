@@ -5,7 +5,7 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 export const StatusLine = ({ ok, label, detail }: StatusLineProps) => (
   <div className={'flex items-start gap-2 text-sm'}>
     {ok ? (
-      <CheckCircle2 className={'mt-0.5 h-4 w-4 shrink-0 text-green-600'} />
+      <CheckCircle2 className={'mt-0.5 h-4 w-4 shrink-0 text-success'} />
     ) : (
       <XCircle className={'mt-0.5 h-4 w-4 shrink-0 text-destructive'} />
     )}

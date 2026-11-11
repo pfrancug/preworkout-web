@@ -238,6 +238,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 - [x] `docs/FEATURES.md`, `docs/setup.md` — stan docelowy.
 - [x] `.github/instructions/*`, prompts. _(+ `copilot-instructions.md`: active person, brak testów; `new-page.prompt.md`: `AppRoutes.tsx` / `PAGE_TITLE_KEYS`, bez `TrainerRoute`.)_
 - [x] Dead deps po cleanup (`firebase*`, `@vercel/node`, `jose`, …). _(firebase, firebase-admin, @vercel/node, jose, @playwright/test usuniete; w sekcji 11 vitest / @vitest/coverage-v8 / @testing-library/\* / jsdom; skan `rg` po imporcie — usunięte nieużywane `date-fns`.)_
+- [x] Restyling „Chalk & Iron” (dark-first, shadcn / Radix / Tailwind bez zmian API): tło #0A0A0B, karty #131316, podniesione #1B1B1F, Ember #FF6B35 (primary) / Steel #7DD3FC (secondary), success / warning / destructive, kolory makro, `--chart-1..5`, font Geist (`@fontsource-variable/geist`), poświata ember u góry, górny highlight kart, radius 12px, `theme-color` i gradient logo.
 
 ---
 

@@ -4,22 +4,35 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-sans:
+    'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+    sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-elevated: var(--elevated);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-deep: var(--primary-deep);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-steel: var(--steel);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-dim: var(--dim);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-macro-protein: var(--macro-protein);
+  --color-macro-carbs: var(--macro-carbs);
+  --color-macro-fat: var(--macro-fat);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -42,67 +55,110 @@
   --color-sidebar: var(--sidebar);
 }
 
+/*
+ * "Chalk & Iron": dark-first. Ember (primary) for actions and progress,
+ * Steel (secondary) for information, macros keep fixed colours.
+ * Light mode is the "chalk" variant of the same palette.
+ */
 :root {
-  --background: oklch(0.95 0 0);
-  --foreground: oklch(0.15 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.15 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.15 0 0);
-  --primary: oklch(0.25 0 0);
-  --primary-foreground: oklch(0.98 0 0);
-  --secondary: oklch(0.93 0 0);
-  --secondary-foreground: oklch(0.15 0 0);
-  --muted: oklch(0.93 0 0);
-  --muted-foreground: oklch(0.45 0 0);
-  --accent: oklch(0.93 0 0);
-  --accent-foreground: oklch(0.15 0 0);
-  --destructive: oklch(0.55 0.2 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.88 0 0);
-  --input: oklch(0.88 0 0);
-  --ring: oklch(0.25 0 0);
-  --chart: oklch(0.65 0.2 40);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.98 0 0);
-  --sidebar-foreground: oklch(0.15 0 0);
-  --sidebar-primary: oklch(0.25 0 0);
-  --sidebar-primary-foreground: oklch(0.98 0 0);
-  --sidebar-accent: oklch(0.93 0 0);
-  --sidebar-accent-foreground: oklch(0.15 0 0);
-  --sidebar-border: oklch(0.88 0 0);
-  --sidebar-ring: oklch(0.25 0 0);
+  --background: #fafaf9;
+  --foreground: #0a0a0b;
+  --card: #ffffff;
+  --card-foreground: #0a0a0b;
+  --elevated: #f4f4f3;
+  --popover: #ffffff;
+  --popover-foreground: #0a0a0b;
+  --primary: #ff6b35;
+  --primary-foreground: #0a0a0b;
+  --primary-hover: #ff8555;
+  --primary-deep: #e04e1b;
+  --steel: #0284c7;
+  --secondary: color-mix(in srgb, var(--steel) 10%, var(--card));
+  --secondary-foreground: #075985;
+  --muted: #f0f0ef;
+  --muted-foreground: #52525b;
+  --dim: #8a8a93;
+  --accent: #f0f0ef;
+  --accent-foreground: #0a0a0b;
+  --destructive: #e11d48;
+  --destructive-foreground: #ffffff;
+  --success: #16a34a;
+  --warning: #d97706;
+  --macro-protein: #ff6b35;
+  --macro-carbs: #0ea5e9;
+  --macro-fat: #f59e0b;
+  --border: rgba(10, 10, 11, 0.09);
+  --input: rgba(10, 10, 11, 0.12);
+  --ring: #ff6b35;
+  --chart: var(--chart-1);
+  --chart-1: #ff6b35;
+  --chart-2: #0ea5e9;
+  --chart-3: #f59e0b;
+  --chart-4: #16a34a;
+  --chart-5: #a1a1aa;
+  --radius: 0.75rem;
+  --glow: rgba(255, 107, 53, 0.1);
+  --card-highlight: rgba(255, 255, 255, 0.9);
+  --card-shadow:
+    0 1px 2px rgba(10, 10, 11, 0.04), 0 8px 24px -16px rgba(10, 10, 11, 0.12);
+  --sidebar: #f4f4f3;
+  --sidebar-foreground: #0a0a0b;
+  --sidebar-primary: #ff6b35;
+  --sidebar-primary-foreground: #0a0a0b;
+  --sidebar-accent: rgba(10, 10, 11, 0.05);
+  --sidebar-accent-foreground: #0a0a0b;
+  --sidebar-border: rgba(10, 10, 11, 0.08);
+  --sidebar-ring: #ff6b35;
 }
 
 .dark {
-  --background: oklch(0.16 0 0);
-  --foreground: oklch(0.9 0 0);
-  --card: oklch(0.2 0 0);
-  --card-foreground: oklch(0.9 0 0);
-  --popover: oklch(0.2 0 0);
-  --popover-foreground: oklch(0.9 0 0);
-  --primary: oklch(0.82 0 0);
-  --primary-foreground: oklch(0.1 0 0);
-  --secondary: oklch(0.24 0 0);
-  --secondary-foreground: oklch(0.9 0 0);
-  --muted: oklch(0.24 0 0);
-  --muted-foreground: oklch(0.5 0 0);
-  --accent: oklch(0.24 0 0);
-  --accent-foreground: oklch(0.9 0 0);
-  --destructive: oklch(0.6 0.2 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.28 0 0);
-  --input: oklch(0.24 0 0);
-  --ring: oklch(0.82 0 0);
-  --chart: oklch(0.7 0.2 40);
-  --sidebar: oklch(0.12 0 0);
-  --sidebar-foreground: oklch(0.9 0 0);
-  --sidebar-primary: oklch(0.82 0 0);
-  --sidebar-primary-foreground: oklch(0.1 0 0);
-  --sidebar-accent: oklch(0.2 0 0);
-  --sidebar-accent-foreground: oklch(0.9 0 0);
-  --sidebar-border: oklch(0.24 0 0);
-  --sidebar-ring: oklch(0.82 0 0);
+  --background: #0a0a0b;
+  --foreground: #f5f5f4;
+  --card: #131316;
+  --card-foreground: #f5f5f4;
+  --elevated: #1b1b1f;
+  --popover: #1b1b1f;
+  --popover-foreground: #f5f5f4;
+  --primary: #ff6b35;
+  --primary-foreground: #0a0a0b;
+  --primary-hover: #ff8555;
+  --primary-deep: #e04e1b;
+  --steel: #7dd3fc;
+  --secondary: color-mix(in srgb, var(--steel) 12%, var(--elevated));
+  --secondary-foreground: #7dd3fc;
+  --muted: #1b1b1f;
+  --muted-foreground: #a1a1aa;
+  --dim: #6b6b73;
+  --accent: #1b1b1f;
+  --accent-foreground: #f5f5f4;
+  --destructive: #f43f5e;
+  --destructive-foreground: #0a0a0b;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --macro-protein: #ff6b35;
+  --macro-carbs: #7dd3fc;
+  --macro-fat: #fbbf24;
+  --border: rgba(255, 255, 255, 0.07);
+  --input: rgba(255, 255, 255, 0.1);
+  --ring: #ff6b35;
+  --chart: var(--chart-1);
+  --chart-1: #ff6b35;
+  --chart-2: #7dd3fc;
+  --chart-3: #fbbf24;
+  --chart-4: #4ade80;
+  --chart-5: #a1a1aa;
+  --glow: rgba(255, 107, 53, 0.13);
+  --card-highlight: rgba(255, 255, 255, 0.06);
+  --card-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 30px -18px rgba(0, 0, 0, 0.7);
+  --sidebar: #0a0a0b;
+  --sidebar-foreground: #f5f5f4;
+  --sidebar-primary: #ff6b35;
+  --sidebar-primary-foreground: #0a0a0b;
+  --sidebar-accent: #1b1b1f;
+  --sidebar-accent-foreground: #f5f5f4;
+  --sidebar-border: rgba(255, 255, 255, 0.07);
+  --sidebar-ring: #ff6b35;
 }
 
 @layer base {
@@ -110,9 +166,66 @@
     @apply border-border outline-ring/50;
   }
 
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
   body {
     @apply bg-background text-foreground;
+    letter-spacing: -0.011em;
+    background-image: radial-gradient(
+      ellipse 70% 45% at 50% -12%,
+      var(--glow),
+      transparent 70%
+    );
+    background-repeat: no-repeat;
   }
+
+  /* The inset page covers the body, so it carries the ember glow too */
+  [data-slot='sidebar-inset'] {
+    background-image: radial-gradient(
+      ellipse 75% 320px at 50% -120px,
+      var(--glow),
+      transparent 70%
+    );
+    background-repeat: no-repeat;
+  }
+
+  @media (min-width: 768px) {
+    .peer[data-variant='inset'] ~ [data-slot='sidebar-inset'] {
+      border: 1px solid var(--border);
+      box-shadow: var(--card-shadow);
+    }
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 700;
+    letter-spacing: -0.022em;
+  }
+
+  /* Stats and tables line up digit by digit */
+  table,
+  input[type='number'],
+  [data-slot='card-title'],
+  [data-slot='chart'] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--primary) 35%, transparent);
+  }
+}
+
+/* Cards: thin top highlight + soft shadow, no blur */
+@utility card-surface {
+  box-shadow:
+    inset 0 1px 0 0 var(--card-highlight),
+    var(--card-shadow);
 }
 
 /* Thin scrollbar for prose tables and code blocks */

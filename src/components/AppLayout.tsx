@@ -84,7 +84,9 @@ export const AppLayout = ({ chatContent, children }: AppLayoutProps) => {
           >
             <SidebarTrigger className={'-ml-1'} />
 
-            <span className={'text-sm font-medium'}>{pageTitle}</span>
+            <span className={'text-sm font-semibold tracking-tight'}>
+              {pageTitle}
+            </span>
 
             <div className={'ml-auto'}>
               {isMobile ? (
