@@ -2,6 +2,8 @@
 @import 'tw-animate-css';
 
 @custom-variant dark (&:is(.dark *));
+/* Phone in landscape (live workout: dock moves to a side column) */
+@custom-variant short-landscape (@media (orientation: landscape) and (max-height: 520px));
 
 @theme inline {
   --font-sans:

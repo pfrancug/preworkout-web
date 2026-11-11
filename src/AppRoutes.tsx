@@ -11,6 +11,7 @@ import { PreferencesSettingsPage } from '@pages/settings/PreferencesSettingsPage
 import { ProfileSettingsPage } from '@pages/settings/ProfileSettingsPage';
 import { SystemPage } from '@pages/SystemPage';
 import { ExercisesPage } from '@pages/training/ExercisesPage';
+import { LiveWorkoutPage } from '@pages/training/LiveWorkoutPage';
 import { PlanAdjustPage } from '@pages/training/PlanAdjustPage';
 import { PlanEditorPage } from '@pages/training/PlanEditorPage';
 import { PlansPage } from '@pages/training/PlansPage';
@@ -38,6 +39,8 @@ const PageRoutes = () => (
     <Route element={<SystemPage />} path={'/system'} />
 
     <Route element={<WorkoutsPage />} path={'/workouts'} />
+
+    <Route element={<LiveWorkoutPage />} path={'/live'} />
 
     <Route element={<QuickLogPage />} path={'/workouts/quick'} />
 
