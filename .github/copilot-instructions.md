@@ -42,7 +42,7 @@ src/
   styles/         # globals.css (Tailwind), fullcalendar theme
 server/           # Local Node API (Hono via @hono/node-server, run by tsx)
   index.ts        # Entry: env, DB open + migrations, routes
-  db.ts           # better-sqlite3 connection + SQL migration runner
+  db.ts           # Turso / libSQL connection + SQL migration runner
   repository.ts   # SQL queries per domain
   training/       # SQL for exercises, plans, workouts, proposals
   analytics/      # deterministic stats (no AI)

@@ -1,5 +1,5 @@
 /**
- * Selective import of the old Firebase owner export into the local SQLite DB.
+ * Selective import of the old Firebase owner export into the Turso database.
  *
  * Reads `<export-dir>/owner/users.json` (the owner's `users/{uid}` node) and
  * replaces the chosen parts of one person's data (default: the owner) in a

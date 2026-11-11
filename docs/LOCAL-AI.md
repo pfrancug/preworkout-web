@@ -1,6 +1,6 @@
 # Lokalny model AI — co używamy
 
-Wszystkie zadania AI (czat, raporty, korekta planu, szybki zapis) działają na wybranym providerze: **lokalnie** `qwen3.5:9b` przez Ollamę albo opcjonalnie **xAI** Grok. Zasada: liczby liczy **kod** (SQL/TS, deterministycznie), model tylko interpretuje gotowe fakty, pisze tekst albo zwraca JSON, który kod waliduje. Model niczego nie zapisuje sam — zapis robi kod, a zmiany planu i szybki zapis zatwierdza właściciel.
+Lokalny `npm run dev:all` i produkcja na Vercel korzystają z **tej samej bazy Turso**. Jedyna różnica lokalnego środowiska to model AI: **lokalnie** można używać `qwen3.5:9b` przez Ollamę (`AI_PROVIDER=local` albo przełącznik w aplikacji), a opcjonalnie **xAI** Grok. Na Vercel (`VERCEL=1`) provider jest zawsze xAI — Ollama nie jest wywoływana. Zasada: liczby liczy **kod** (SQL/TS, deterministycznie), model tylko interpretuje gotowe fakty, pisze tekst albo zwraca JSON, który kod waliduje. Model niczego nie zapisuje sam — zapis robi kod, a zmiany planu i szybki zapis zatwierdza właściciel. Generowanie czatu i planu kończy się po stronie serwera nawet po zamknięciu karty (zadanie w `ai_jobs`, wiadomość / plan zapisane w bazie).
 
 Instalacja i uruchomienie: [`setup.md`](./setup.md) (`npm run setup:local`). Research (sprzęt, przegląd Hugging Face, odrzucone modele): [`research/local-ai-research.md`](./research/local-ai-research.md). Wyniki porównania modeli: [`research/model-comparison.md`](./research/model-comparison.md).
 
@@ -31,7 +31,7 @@ flowchart LR
   R --> K["Notatki trenera<br/>docs/coach/*.md"]
   O & X <-->|"narzędzia read-only<br/>(przypięte do osoby)"| T["server/ai/tools.ts"]
   O & X --> V["Walidacja<br/>(zod, refy, nazwy ćwiczeń)"]
-  V --> S["SQLite: chat_messages, ai_reports,<br/>plan_proposals, drafts"]
+  V --> S["Turso: chat_messages, ai_jobs,<br/>ai_reports, plan_proposals, drafts"]
   S --> A["Akceptacja właściciela<br/>(plan, szybki zapis)"]
 ```
 

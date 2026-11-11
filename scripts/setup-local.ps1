@@ -216,14 +216,14 @@ $db = Join-Path $Root 'data\preworkout.sqlite'
 if ($SkipBackup) {
   Info 'pominiete (-SkipBackup)' 'skipped (-SkipBackup)'
 } elseif (-not (Test-Path $db)) {
-  Info 'brak bazy (powstanie przy pierwszym starcie)' 'no database yet (created on first start)'
+  Info 'brak pliku lokalnego (runtime uzywa Turso)' 'no leftover local file (runtime uses Turso)'
 } else {
   $dst = Join-Path $Root "data\preworkout.backup-$Stamp.sqlite"
   if (Test-Path $dst) { throw "Backup already exists: $dst" }
-  # SQLite online backup (consistent also while the server runs, includes the WAL)
-  $js = "const D=require('better-sqlite3');const s=new D(process.argv[1],{readonly:true,fileMustExist:true});s.backup(process.argv[2]).then(()=>{s.close();console.log('ok')}).catch(e=>{console.error(e.message);process.exit(1)})"
-  node -e $js $db $dst
-  if ($LASTEXITCODE -ne 0) { throw 'Database backup failed' }
+  # Leftover local file only (runtime uses Turso). Copy the file plus WAL/SHM if present.
+  Copy-Item $db $dst
+  if (Test-Path "$db-wal") { Copy-Item "$db-wal" "$dst-wal" }
+  if (Test-Path "$db-shm") { Copy-Item "$db-shm" "$dst-shm" }
   Ok "kopia: data\$(Split-Path -Leaf $dst)" "backup: data\$(Split-Path -Leaf $dst)"
 }
 

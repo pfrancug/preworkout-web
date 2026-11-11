@@ -13,7 +13,7 @@ Runs on the owner's machine only (`127.0.0.1`, default port `3001`); Vite proxie
 server/
   index.ts         # Entry: loadEnv(), openDatabase(), mount routes under /api
   env.ts           # Loads .env.local / .env from the project root
-  db.ts            # better-sqlite3 connection, pragmas, SQL migration runner
+  db.ts            # Turso / libSQL connection, pragmas, SQL migration runner
   repository.ts    # SQL for people, diary, calendar, chat — one function per operation
   training/        # SQL for exercises, plans, workouts, plan proposals (exercises.ts, plans.ts, workouts.ts, proposals.ts)
   drafts/          # SQL for unsaved editor drafts

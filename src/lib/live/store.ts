@@ -111,8 +111,10 @@ export const flushLiveSession = () => {
     const session = cache.get(personId);
     const at = changedAt.get(personId) ?? new Date().toISOString();
     (session
-      ? putDraft(personId, KIND, LIVE_DRAFT_KEY, session, at)
-      : removeDraft(personId, KIND, LIVE_DRAFT_KEY)
+      ? putDraft(personId, KIND, LIVE_DRAFT_KEY, session, at, {
+          keepalive: true,
+        })
+      : removeDraft(personId, KIND, LIVE_DRAFT_KEY, { keepalive: true })
     ).catch(() => undefined);
   }
 };

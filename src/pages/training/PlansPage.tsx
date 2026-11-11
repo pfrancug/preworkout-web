@@ -1,5 +1,6 @@
 import type { ITrainingPlanSummary } from '@lib/api';
 
+import { BackgroundBanner } from '@components/ai/BackgroundBanner';
 import { ConfirmDeleteDialog } from '@components/training/ConfirmDeleteDialog';
 import { CreatePlanWithAi } from '@components/training/CreatePlanWithAi';
 import { PageHeader } from '@components/training/PageHeader';
@@ -8,10 +9,12 @@ import { Button } from '@components/ui/button';
 import { Card, CardContent } from '@components/ui/card';
 import { EN_DASH } from '@constants/display';
 import { useActivePerson } from '@contexts/useActivePerson';
+import { useAiJobs } from '@hooks/useAiJobs';
 import { usePlans } from '@hooks/usePlans';
+import { refreshPlans } from '@lib/api';
 import { deletePlan, setPlanActive } from '@lib/api';
 import { ClipboardList, Plus, Power, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -22,7 +25,15 @@ export const PlansPage = () => {
   const navigate = useNavigate();
   const { activePersonId } = useActivePerson();
   const { plans, loading } = usePlans();
+  const { active: planJobs, jobs: recentPlanJobs } = useAiJobs('create-plan');
   const [toDelete, setToDelete] = useState<ITrainingPlanSummary | null>(null);
+  const generating = planJobs.length > 0;
+
+  useEffect(() => {
+    if (recentPlanJobs.some((job) => job.status === 'done' && job.planId)) {
+      void refreshPlans(activePersonId);
+    }
+  }, [recentPlanJobs, activePersonId]);
 
   const toggleActive = async (plan: ITrainingPlanSummary) => {
     try {
@@ -67,7 +78,13 @@ export const PlansPage = () => {
         }
       />
 
-      {!loading && plans.length === 0 && (
+      {generating && (
+        <BackgroundBanner
+          message={t('training.plans.generatingInBackground')}
+        />
+      )}
+
+      {!loading && plans.length === 0 && !generating && (
         <p className={'text-sm text-muted-foreground'}>
           {t('training.plans.empty')}
         </p>

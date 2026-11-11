@@ -25,7 +25,7 @@ const root = resolve(import.meta.dirname, '..');
 const out = join(root, '.vercel', 'output');
 const func = join(out, 'functions', 'api.func');
 /** Native / runtime-resolved packages: not bundled, copied with their dependencies. */
-const EXTERNAL = ['libsql', 'better-sqlite3'];
+const EXTERNAL = ['libsql'];
 const COPIED = ['libsql'];
 
 process.env.VITE_AI_ENABLED ??= 'false';

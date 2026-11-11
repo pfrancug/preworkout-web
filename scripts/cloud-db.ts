@@ -1,7 +1,7 @@
 /**
  * The cloud (Turso / libSQL) database of the Vercel deploy.
- * Uses DATABASE_URL + DATABASE_TOKEN from .env (never printed); local dev
- * keeps using the SQLite file, only this script and Vercel talk to the cloud.
+ * Uses DATABASE_URL + DATABASE_TOKEN from .env (never printed). Local dev
+ * and Vercel now share this Turso database.
  *
  * Usage (npm run db:cloud -- <command>):
  *   status                 row counts per table in the cloud DB
@@ -16,8 +16,7 @@
 import type { DB } from '../server/db.ts';
 
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -39,17 +38,12 @@ if (!process.env.DATABASE_URL?.trim()) {
 }
 
 const openCloud = () => {
-  const saved = process.env.DB_DRIVER;
-  process.env.DB_DRIVER = 'libsql';
   process.env.DATABASE_REPLICA_PATH ??= join(
     mkdtempSync(join(tmpdir(), 'preworkout-cloud-')),
     'replica.db',
   );
-  try {
-    return openDatabase();
-  } finally {
-    process.env.DB_DRIVER = saved;
-  }
+
+  return openDatabase();
 };
 
 /** Data tables (no sqlite_*, schema_migrations, FTS tables + their shadow tables). */
@@ -200,34 +194,26 @@ const copyTable = (source: DB, target: DB, table: string) => {
   }
 };
 
-type BackupDb = DB & { backup: (dest: string) => Promise<unknown> };
-
 const copyLocal = async () => {
   const original = resolveDbPath();
   const dir = mkdtempSync(join(tmpdir(), 'preworkout-snapshot-'));
   const copy = join(dir, 'snapshot.sqlite');
   const cleanup = () => rmSync(dir, { force: true, recursive: true });
-  const BetterSqlite = createRequire(import.meta.url)('better-sqlite3') as new (
-    path: string,
-    options?: object,
-  ) => BackupDb;
 
   console.log(`Local DB (read-only): ${original}`);
-  const live = new BetterSqlite(original, {
-    fileMustExist: true,
-    readonly: true,
-  });
-  await live.backup(copy);
-  live.close();
+  copyFileSync(original, copy);
 
   // Bring the snapshot to the current schema (the original is never touched).
-  const savedPath = process.env.SQLITE_PATH;
-  const savedDriver = process.env.DB_DRIVER;
-  process.env.SQLITE_PATH = copy;
-  process.env.DB_DRIVER = 'sqlite';
+  const savedUrl = process.env.DATABASE_URL;
+  const savedToken = process.env.DATABASE_TOKEN;
+  process.env.DATABASE_URL = `file:${copy}`;
+  delete process.env.DATABASE_TOKEN;
   const source = openDatabase();
-  process.env.SQLITE_PATH = savedPath;
-  process.env.DB_DRIVER = savedDriver;
+  process.env.DATABASE_URL = savedUrl;
+  if (savedToken) {
+    process.env.DATABASE_TOKEN = savedToken;
+  }
+
   if (source.applied.length > 0) {
     console.log(`Snapshot migrated: ${source.applied.join(', ')}`);
   }

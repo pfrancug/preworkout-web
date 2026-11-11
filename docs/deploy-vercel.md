@@ -1,6 +1,6 @@
 # Deploy na Vercel (Turso + xAI)
 
-Gałąź `deploy/vercel-noai`. Lokalnie aplikacja działa jak dotychczas: better-sqlite3 i AI przez Ollama (`qwen3.5:9b`). W chmurze baza to Turso (libsql), a AI to xAI (Grok) — nigdy Ollama.
+Gałąź `deploy/vercel-noai` (ta sama do produkcji i do lokalnego `npm run dev:all`). Baza jest zawsze Turso (libsql) — lokalnie i w chmurze to ten sam primary. Jedyna różnica lokalnego środowiska: można przełączyć AI na Ollamę (`qwen3.5:9b`). W chmurze AI to zawsze xAI (Grok) — nigdy Ollama.
 
 ## Jak to działa
 
@@ -8,9 +8,10 @@ Gałąź `deploy/vercel-noai`. Lokalnie aplikacja działa jak dotychczas: better
 - API: ta sama aplikacja Hono (`server/app.ts`) jako jedna funkcja Vercel (`server/vercel.ts`), Node 24.
 - Build: `npm run build:vercel` (`scripts/build-vercel.mjs`) tworzy `.vercel/output` (Build Output API v3): `static/` + `functions/api.func` (esbuild bundle + `db/migrations` + `docs/coach` + natywny `libsql`) + `config.json` (pliki, `/api/*` -> funkcja, reszta -> `index.html`). Funkcja ma `maxDuration: 300` (maksimum Hobby Fluid Compute), bo czat z narzędziami i rozumowaniem Grok często przekracza 60 s.
 - Baza: Turso (libSQL) przez pakiet `libsql` (API jak better-sqlite3, synchronicznie) jako embedded replica w `/tmp`; odczyty lokalnie, zapisy na primary, `sync()` przed każdym requestem i po zapisie. Migracje stosują się same przy starcie funkcji.
-- Lokalnie nadal better-sqlite3 i `data/preworkout.sqlite`, nawet gdy `.env` ma `DATABASE_URL`. libsql tylko przy `DB_DRIVER=libsql` albo na Vercel (`VERCEL=1`, chyba że `DB_DRIVER=sqlite`).
+- Lokalny `npm run dev:all` wymaga `DATABASE_URL` + `DATABASE_TOKEN` w `.env` (te same co produkcja) i łączy się z Turso przez embedded replica, tak jak funkcja na Vercel. Historyczny plik `data/preworkout.sqlite` nie jest już używany przez aplikację.
+- Generowanie AI (czat, utworzenie planu, korekta) nie jest przerywane, gdy klient się rozłączy: praca idzie w tle, na Vercel funkcję trzyma `waitUntil` (`@vercel/functions`, w granicach `maxDuration` 300), wynik i status zadania są w tabeli `ai_jobs`. Klient po powrocie na kartę odpytuje status albo odświeża listę planów / konwersację.
 - Ochrona: `APP_PASSWORD` -> ekran logowania, podpisane ciasteczko httpOnly (180 dni). Bez `APP_PASSWORD` brak ochrony. Dodatkowo można włączyć Vercel Deployment Protection.
-- AI na serwerze: `AI_ENABLED=true` włącza `/api/**/ai/**` i `/api/system`. W chmurze (Vercel albo `DB_DRIVER=libsql`) provider jest zawsze xAI (`@ai-sdk/xai`) — Ollama nie jest wywoływana. Domyślny model: `grok-4.7` (aktualny Grok z tool calling i structured output), do nadpisania przez `XAI_MODEL`. Lokalnie zostaje Ollama, chyba że ustawisz `AI_PROVIDER=xai` (albo `XAI_PROVIDER=xai`) przy obecnym `XAI_API_KEY`.
+- AI na serwerze: `AI_ENABLED=true` włącza `/api/**/ai/**` i `/api/system`. Na Vercel (`VERCEL=1`) provider jest zawsze xAI (`@ai-sdk/xai`) — Ollama nie jest wywoływana. Domyślny model: `grok-4.7` (aktualny Grok z tool calling i structured output), do nadpisania przez `XAI_MODEL`. Lokalnie domyślnie Ollama (`AI_PROVIDER=local`), albo xAI gdy ustawisz `AI_PROVIDER=xai` (albo `XAI_PROVIDER=xai`) przy obecnym `XAI_API_KEY`. Przełącznik w aplikacji działa tylko poza Vercel.
 - Notatki metody trenera (`docs/coach/*.md`) są kopiowane do funkcji Vercel (`includeFiles` + kopia w buildzie), bo AI czyta je w runtime.
 
 ## Ustawienia projektu Vercel
@@ -48,7 +49,7 @@ npm run db:cloud -- copy-local --yes     # pełna kopia lokalnej bazy do Turso (
 npm run db:cloud -- status               # liczby wierszy w chmurze
 ```
 
-`copy-local` czyta lokalną bazę tylko przez kopię (backup do pliku tymczasowego), oryginału nie zmienia.
+`copy-local` czyta ewentualny historyczny plik lokalny (`SQLITE_PATH`, domyślnie `./data/preworkout.sqlite`) tylko przez kopię, oryginału nie zmienia. Nie uruchamiaj go, jeśli chmura ma nowsze dane — najpierw porównaj liczby wierszy.
 
 ## Znane ograniczenia libsql 0.5 (obejścia w `server/db.ts`)
 

@@ -58,14 +58,39 @@ export interface IAiStreamStatus {
 export interface IAiStatus {
   xai: IAiProviderStatus;
   local: ILocalAiStatus;
-  /** True when this instance always uses xAI (Vercel / libsql, or AI_PROVIDER=xai). */
+  /** True when this instance always uses xAI (Vercel). */
   cloud?: boolean;
+}
+
+export const AI_JOB_KINDS = ['chat', 'create-plan', 'plan-adjust'] as const;
+export type IAiJobKind = (typeof AI_JOB_KINDS)[number];
+export const AI_JOB_STATUSES = ['pending', 'running', 'done', 'error'] as const;
+export type IAiJobStatus = (typeof AI_JOB_STATUSES)[number];
+
+/** Persistent background AI job (survives a closed tab). */
+export interface IAiJob {
+  id: string;
+  personId: string;
+  kind: IAiJobKind;
+  status: IAiJobStatus;
+  lang: string | null;
+  provider: string | null;
+  model: string | null;
+  planId: string | null;
+  proposalId: string | null;
+  assistantMessageId: number | null;
+  error: string | null;
+  result: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /** First SSE event of a chat stream. */
 export interface IAiStreamMeta {
   provider: AiProvider;
   model: string;
+  /** Set when the server will finish and persist even if the client disconnects. */
+  jobId?: string;
 }
 
 export interface IAiChatRequest {

@@ -25,6 +25,9 @@ export const saveUserMessages = async (
   await invalidateResource(key(personId));
 };
 
+export const refreshUserMessages = (personId: string): Promise<void> =>
+  invalidateResource(key(personId));
+
 export const clearUserMessages = async (personId: string): Promise<void> => {
   await request('DELETE', `${personPath(personId)}/messages`);
   await invalidateResource(key(personId));

@@ -12,6 +12,7 @@ import { Output, streamText } from 'ai';
 import { z } from 'zod';
 
 import { AI_PROVIDERS } from '../../shared/ai.ts';
+import { createJob, finishJob, getJob, runningJob } from '../ai/jobs.ts';
 import {
   adjustmentFacts,
   proposalSchema,
@@ -19,7 +20,7 @@ import {
 } from '../ai/planAdjust.ts';
 import { taskSystemPrompt } from '../ai/prompts.ts';
 import { AiUnavailableError, resolveModel } from '../ai/provider.ts';
-import { aiSseResponse } from '../ai/stream.ts';
+import { aiSseResponse, errorMessage } from '../ai/stream.ts';
 import { AI_TASK_CONFIG } from '../ai/tasks.ts';
 import { resolveRange, todayKey } from '../analytics/index.ts';
 import { getPlan } from '../training/plans.ts';
@@ -64,6 +65,14 @@ export const registerProposalRoutes = (person: PersonApp, db: DB) => {
       return c.json({ error: 'The plan has no days yet' }, 400);
     }
 
+    const existing = runningJob(db, personId, 'plan-adjust');
+    if (existing && existing.planId === plan.id) {
+      return c.json(
+        { error: 'A plan adjustment is already running', job: existing },
+        409,
+      );
+    }
+
     let resolved;
     try {
       resolved = await resolveModel(body.provider);
@@ -73,6 +82,14 @@ export const registerProposalRoutes = (person: PersonApp, db: DB) => {
       }
       throw error;
     }
+
+    const job = createJob(db, personId, {
+      kind: 'plan-adjust',
+      lang: body.lang,
+      provider: resolved.provider,
+      model: resolved.modelId,
+      planId: plan.id,
+    });
 
     const today = todayKey();
     const range =
@@ -87,6 +104,7 @@ export const registerProposalRoutes = (person: PersonApp, db: DB) => {
 
     return aiSseResponse({
       resolved,
+      jobId: job.id,
       run: (abortSignal) =>
         streamText({
           model: resolved.model,
@@ -118,15 +136,30 @@ export const registerProposalRoutes = (person: PersonApp, db: DB) => {
         }
         const result = resolveProposal(db, plan, output.data);
 
-        return {
-          proposal: saveProposal(db, personId, plan, {
-            provider: resolved.provider,
-            model: resolved.modelId,
-            lang: body.lang.slice(0, 5),
-            instructions: body.instructions ?? '',
-            ...result,
-          }),
-        };
+        const proposal = saveProposal(db, personId, plan, {
+          provider: resolved.provider,
+          model: resolved.modelId,
+          lang: body.lang.slice(0, 5),
+          instructions: body.instructions ?? '',
+          ...result,
+        });
+        finishJob(db, personId, job.id, {
+          status: 'done',
+          planId: plan.id,
+          proposalId: String(proposal.id),
+        });
+
+        return { proposal };
+      },
+      onSettled: ({ error }) => {
+        const current = getJob(db, personId, job.id);
+        if (current && current.status === 'running') {
+          finishJob(db, personId, job.id, {
+            status: error ? 'error' : 'done',
+            error: error ? errorMessage(error) : null,
+            planId: plan.id,
+          });
+        }
       },
     });
   });

@@ -1,5 +1,5 @@
 /**
- * Local API server: AI chat (xAI or local Ollama) + SQLite-backed CRUD and analytics.
+ * Local API server: AI chat (xAI or local Ollama) + Turso-backed CRUD and analytics.
  * Runs on this machine only (binds to 127.0.0.1); Vite proxies `/api` here.
  *
  *   npm run dev:server   # tsx watch server/index.ts
@@ -20,7 +20,7 @@ const port = Number(process.env.API_PORT ?? 3001);
 const hostname = process.env.API_HOST ?? '127.0.0.1';
 
 const server = serve({ fetch: app.fetch, port, hostname }, (info) => {
-  console.log(`SQLite: ${path}`);
+  console.log(`Database: ${path}`);
   if (applied.length > 0) {
     console.log(`Applied migrations: ${applied.join(', ')}`);
   }

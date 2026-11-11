@@ -15,11 +15,13 @@ export const request = async <T = void>(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
+  options?: { keepalive?: boolean },
 ): Promise<T> => {
   const res = await fetch(`${API_BASE}${path}`, {
     method,
     headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    keepalive: options?.keepalive === true,
   });
 
   if (res.status === 401 && !path.startsWith('/auth/')) {

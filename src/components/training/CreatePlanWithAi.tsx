@@ -1,15 +1,35 @@
-import type { ITrainingPlan } from '@lib/api';
+import type { IAiJob, ITrainingPlan } from '@lib/api';
 
 import { Button } from '@components/ui/button';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useSettings } from '@contexts/useSettings';
 import { AiChatError, streamCreatePlan } from '@lib/ai';
-import { refreshPlans } from '@lib/api';
+import { loadAiJob, loadAiJobs, refreshPlans } from '@lib/api';
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+
+const waitForPlanId = async (
+  personId: string,
+  jobId?: string,
+): Promise<string> => {
+  const started = Date.now();
+  while (Date.now() - started < 270_000) {
+    const job: IAiJob | undefined = jobId
+      ? await loadAiJob(personId, jobId).catch(() => undefined)
+      : (await loadAiJobs(personId, { kind: 'create-plan' }))[0];
+    if (job?.status === 'done' && job.planId) {
+      return job.planId;
+    }
+    if (job?.status === 'error') {
+      throw new Error(job.error || 'Plan generation failed');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  throw new Error('Timed out waiting for the plan');
+};
 
 /** One tap: generate a plan from recent workouts, save it, open it. */
 export const CreatePlanWithAi = () => {
@@ -21,17 +41,27 @@ export const CreatePlanWithAi = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const openPlan = async (planId: string) => {
+    await refreshPlans(activePersonId);
+    toast.success(t('training.plans.createdWithAi'));
+    setOpen(false);
+    navigate(`/plans/${planId}`);
+  };
+
   const run = async () => {
     setOpen(true);
     setBusy(true);
     setError(null);
     let plan: ITrainingPlan | undefined;
+    let jobId: string | undefined;
     try {
       await streamCreatePlan(
         activePersonId,
         { provider: preferences.aiProvider, lang: i18n.language },
         {
-          onMeta: () => undefined,
+          onMeta: (meta) => {
+            jobId = meta.jobId;
+          },
           onChunk: () => undefined,
           onEvent: (event) => {
             if (event.plan && typeof event.plan === 'object') {
@@ -41,18 +71,27 @@ export const CreatePlanWithAi = () => {
         },
       );
       if (!plan?.id) {
-        throw new Error(t('training.plans.createWithAiError'));
+        const id = await waitForPlanId(activePersonId, jobId);
+        await openPlan(id);
+
+        return;
       }
-      await refreshPlans(activePersonId);
-      toast.success(t('training.plans.createdWithAi'));
-      setOpen(false);
-      navigate(`/plans/${plan.id}`);
+      await openPlan(plan.id);
     } catch (err) {
-      const message =
-        err instanceof AiChatError || err instanceof Error
-          ? err.message
-          : t('training.plans.createWithAiError');
-      setError(message || t('training.plans.createWithAiError'));
+      try {
+        const id = await waitForPlanId(activePersonId, jobId);
+        await openPlan(id);
+
+        return;
+      } catch (waitErr) {
+        const message =
+          err instanceof AiChatError || err instanceof Error
+            ? err.message
+            : waitErr instanceof Error
+              ? waitErr.message
+              : t('training.plans.createWithAiError');
+        setError(message || t('training.plans.createWithAiError'));
+      }
     } finally {
       setBusy(false);
     }
@@ -105,7 +144,7 @@ export const CreatePlanWithAi = () => {
                 <div className={'relative h-16 w-16'}>
                   <span
                     className={
-                      'absolute inset-0 rounded-full bg-primary/15 animate-ping'
+                      'absolute inset-0 animate-ping rounded-full bg-primary/15'
                     }
                   />
                   <span

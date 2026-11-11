@@ -16,18 +16,18 @@ A local, single-user fitness & nutrition tracker with an AI assistant. Runs enti
 
 ---
 
-Track daily weight, calories and macros, log activities on a calendar, log workouts and training plans against a library of ~1,100 calisthenics and gym exercises, and get AI reports, plan adjustments, a quick log from shorthand notes and a chat assistant — by default from a **local model** (`qwen3.5:9b` via Ollama), optionally from xAI Grok. Numbers are computed by code; the model only interprets them. Local-only: a Vite frontend and a small Node API on `127.0.0.1`, data in one SQLite file, no login, no cloud backend. The owner can keep profiles for other people (e.g. clients) and switch between them. English and Polish.
+Track daily weight, calories and macros, log activities on a calendar, log workouts and training plans against a library of ~1,100 calisthenics and gym exercises, and get AI reports, plan adjustments, a quick log from shorthand notes and a chat assistant — locally from a **local model** (`qwen3.5:9b` via Ollama) or from xAI Grok, and on Vercel always from Grok. Numbers are computed by code; the model only interprets them. Vite frontend + Node API, one Turso database shared by local dev and production. The owner can keep profiles for other people (e.g. clients) and switch between them. English and Polish.
 
 ## Tech stack
 
-| Layer    | Technology                                                                         |
-| -------- | ---------------------------------------------------------------------------------- |
-| Frontend | React 19, TypeScript 5, Vite 7, Tailwind CSS 4, shadcn/ui, Recharts, FullCalendar  |
-| Backend  | Node API (Hono, tsx), bound to `127.0.0.1`, no auth                                |
-| Database | **SQLite** file on disk (better-sqlite3, FTS5), SQL migrations in `db/migrations/` |
-| AI       | AI SDK; Ollama + `qwen3.5:9b` (local, default) or xAI Grok (optional)              |
-| i18n     | i18next (English, Polish)                                                          |
-| Quality  | TypeScript strict, ESLint, Prettier, Husky + lint-staged (no automated tests)      |
+| Layer    | Technology                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------ |
+| Frontend | React 19, TypeScript 5, Vite 7, Tailwind CSS 4, shadcn/ui, Recharts, FullCalendar                |
+| Backend  | Node API (Hono, tsx); locally on `127.0.0.1`, on Vercel as one function                          |
+| Database | **Turso** / libSQL (same database locally and in production), SQL migrations in `db/migrations/` |
+| AI       | AI SDK; local Ollama + `qwen3.5:9b` off Vercel, xAI Grok in production                           |
+| i18n     | i18next (English, Polish)                                                                        |
+| Quality  | TypeScript strict, ESLint, Prettier, Husky + lint-staged (no automated tests)                    |
 
 ## Docs
 

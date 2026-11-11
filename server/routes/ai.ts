@@ -2,12 +2,14 @@
  * AI routes:
  *   GET  /api/ai/status                  xAI key + Ollama reachability / pulled models
  *   POST /api/people/:personId/ai/chat   SSE chat with person-scoped tools + fact pack
+ *   POST /api/people/:personId/ai/create-plan
+ *   GET  /api/people/:personId/ai/jobs
  *
  *   POST /api/ai/warmup                  load the local model now (time-boxed)
  *
- * SSE format: see server/ai/stream.ts.
+ * SSE format: see server/ai/stream.ts. Jobs keep running if the client drops.
  */
-import type { IAiStatus } from '../../shared/ai.ts';
+import type { IAiJobKind, IAiJobStatus, IAiStatus } from '../../shared/ai.ts';
 import type { ProposePlanSink } from '../ai/proposePlan.ts';
 import type { DB } from '../db.ts';
 import type { Hono } from 'hono';
@@ -19,6 +21,16 @@ import { z } from 'zod';
 import { AI_PROVIDERS } from '../../shared/ai.ts';
 import { buildSystemPrompt } from '../ai/context.ts';
 import { generateAndSavePlan } from '../ai/generatePlan.ts';
+import {
+  appendChatMessage,
+  createJob,
+  deleteChatMessage,
+  finishJob,
+  getJob,
+  listJobs,
+  runningJob,
+  updateChatMessage,
+} from '../ai/jobs.ts';
 import { ensureModelLoaded } from '../ai/ollama.ts';
 import {
   AiUnavailableError,
@@ -29,7 +41,11 @@ import {
   xaiChatProviderOptions,
   xaiStatus,
 } from '../ai/provider.ts';
-import { aiSseResponse, aiSseTaskResponse } from '../ai/stream.ts';
+import {
+  aiSseResponse,
+  aiSseTaskResponse,
+  errorMessage,
+} from '../ai/stream.ts';
 import { AI_TASK_CONFIG } from '../ai/tasks.ts';
 import { createPersonTools } from '../ai/tools.ts';
 
@@ -56,6 +72,9 @@ const createPlanRequestSchema = z.object({
   provider: z.enum(AI_PROVIDERS),
   lang: z.string().max(10),
 });
+
+const JOB_KINDS = ['chat', 'create-plan', 'plan-adjust'] as const;
+const JOB_STATUSES = ['pending', 'running', 'done', 'error'] as const;
 
 export const createAiRoutes = () => {
   const app = new HonoApp();
@@ -103,6 +122,32 @@ export const createAiRoutes = () => {
 };
 
 export const registerAiRoutes = (person: PersonApp, db: DB) => {
+  person.get('/ai/jobs', (c) => {
+    const kindRaw = c.req.query('kind');
+    const kind = JOB_KINDS.includes(kindRaw as IAiJobKind)
+      ? (kindRaw as IAiJobKind)
+      : undefined;
+    const statusRaw = (c.req.query('status') ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s): s is IAiJobStatus =>
+        (JOB_STATUSES as readonly string[]).includes(s),
+      );
+
+    return c.json(
+      listJobs(db, c.get('personId'), {
+        kind,
+        status: statusRaw.length > 0 ? statusRaw : undefined,
+      }),
+    );
+  });
+
+  person.get('/ai/jobs/:jobId', (c) => {
+    const job = getJob(db, c.get('personId'), c.req.param('jobId'));
+
+    return job ? c.json(job) : c.json({ error: 'Job not found' }, 404);
+  });
+
   person.post('/ai/chat', async (c) => {
     const raw = await c.req.text();
     if (raw.length > MAX_PAYLOAD) {
@@ -131,6 +176,24 @@ export const registerAiRoutes = (person: PersonApp, db: DB) => {
       throw error;
     }
 
+    appendChatMessage(db, personId, {
+      role: 'user',
+      parts: [{ text: body.userMessage }],
+    });
+    const assistantId = appendChatMessage(db, personId, {
+      role: 'model',
+      parts: [{ text: '' }],
+      provider: resolved.provider,
+      model: resolved.modelId,
+    });
+    const job = createJob(db, personId, {
+      kind: 'chat',
+      lang: body.lang,
+      provider: resolved.provider,
+      model: resolved.modelId,
+      assistantMessageId: assistantId,
+    });
+
     const sink: ProposePlanSink = {};
     const system = buildSystemPrompt(
       db,
@@ -149,6 +212,7 @@ export const registerAiRoutes = (person: PersonApp, db: DB) => {
 
     return aiSseResponse({
       resolved,
+      jobId: job.id,
       run: (abortSignal) =>
         streamText({
           model: resolved.model,
@@ -191,6 +255,27 @@ export const registerAiRoutes = (person: PersonApp, db: DB) => {
         }),
       onComplete: () =>
         sink.proposedPlan ? { proposedPlan: sink.proposedPlan } : undefined,
+      onSettled: ({ text, error }) => {
+        if (text) {
+          updateChatMessage(db, personId, assistantId, {
+            role: 'model',
+            parts: [{ text }],
+            provider: resolved.provider,
+            model: resolved.modelId,
+            ...(sink.proposedPlan ? { proposedPlan: sink.proposedPlan } : {}),
+          });
+        } else {
+          deleteChatMessage(db, personId, assistantId);
+        }
+        finishJob(
+          db,
+          personId,
+          job.id,
+          error
+            ? { status: 'error', error: errorMessage(error) }
+            : { status: 'done' },
+        );
+      },
     });
   });
 
@@ -212,6 +297,14 @@ export const registerAiRoutes = (person: PersonApp, db: DB) => {
     const body = parsed.data;
     const personId = c.get('personId');
 
+    const existing = runningJob(db, personId, 'create-plan');
+    if (existing) {
+      return c.json(
+        { error: 'A plan is already being generated', job: existing },
+        409,
+      );
+    }
+
     let resolved;
     try {
       resolved = await resolveModel(body.provider);
@@ -222,8 +315,16 @@ export const registerAiRoutes = (person: PersonApp, db: DB) => {
       throw error;
     }
 
+    const job = createJob(db, personId, {
+      kind: 'create-plan',
+      lang: body.lang,
+      provider: resolved.provider,
+      model: resolved.modelId,
+    });
+
     return aiSseTaskResponse({
       resolved,
+      jobId: job.id,
       run: async (abortSignal) => {
         const plan = await generateAndSavePlan(
           db,
@@ -232,8 +333,22 @@ export const registerAiRoutes = (person: PersonApp, db: DB) => {
           resolved,
           abortSignal,
         );
+        finishJob(db, personId, job.id, {
+          status: 'done',
+          planId: plan.id,
+          result: { name: plan.name },
+        });
 
         return { plan };
+      },
+      onSettled: ({ error }) => {
+        const current = getJob(db, personId, job.id);
+        if (current && current.status === 'running') {
+          finishJob(db, personId, job.id, {
+            status: error ? 'error' : 'done',
+            error: error ? errorMessage(error) : null,
+          });
+        }
       },
     });
   });

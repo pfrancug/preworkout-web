@@ -7,6 +7,7 @@ import type {
 import type { ChangeEvent, KeyboardEvent } from 'react';
 
 import { AiProviderSelect } from '@components/ai/AiProviderSelect';
+import { BackgroundBanner } from '@components/ai/BackgroundBanner';
 import { ProposedPlanCard } from '@components/chat/ProposedPlanCard';
 import { ExerciseMarkdown } from '@components/training/ExerciseMarkdown';
 import { Alert, AlertDescription, AlertTitle } from '@components/ui/alert';
@@ -22,11 +23,13 @@ import {
 import { CHAT_ROLES } from '@constants/storage';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useSettings } from '@contexts/useSettings';
+import { useAiJobs } from '@hooks/useAiJobs';
 import { useAiStatus } from '@hooks/useAiStatus';
 import { AiChatError, streamChat } from '@lib/ai';
 import { proposedPlanToInput, savePlan } from '@lib/api';
 import {
   clearUserMessages,
+  refreshUserMessages,
   saveUserMessages,
   subscribeToUserMessages,
 } from '@lib/api';
@@ -62,6 +65,8 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
   const { activePersonId } = useActivePerson();
   const { settings, preferences, updatePreference } = useSettings();
   const { status: aiStatus, refresh: refreshAiStatus } = useAiStatus();
+  const { active: chatJobs } = useAiJobs('chat');
+  const chatWriting = chatJobs.length > 0;
   const navigate = useNavigate();
 
   const isPage = variant === 'page';
@@ -180,6 +185,17 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
     );
 
     return () => unsubscribe();
+  }, [activePersonId]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshUserMessages(activePersonId).catch(() => undefined);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [activePersonId]);
 
   const isAnimating = useRef(false);
@@ -307,13 +323,11 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
     } finally {
       setIsStreaming(false);
       setLoadingModel(null);
-      // Persist chat history after streaming completes
-      if (finalMessages.length > 1) {
-        try {
-          await saveUserMessages(activePersonId, finalMessages);
-        } catch {
-          toast.error(t('common.saveError'));
-        }
+      // The server persists the turn (even if this tab closed). Reload it.
+      try {
+        await refreshUserMessages(activePersonId);
+      } catch {
+        toast.error(t('common.saveError'));
       }
     }
   };
@@ -609,6 +623,10 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
                 </div>
               );
             })}
+
+          {chatWriting && !isStreaming && (
+            <BackgroundBanner message={t('chat.writing')} />
+          )}
         </div>
       </ScrollArea>
 

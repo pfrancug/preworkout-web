@@ -67,20 +67,25 @@ const envProvider = () =>
   (env('AI_PROVIDER') ?? env('XAI_PROVIDER') ?? '').toLowerCase();
 
 /**
- * Cloud / Vercel (libsql) always uses xAI — never Ollama.
- * Also when `XAI_API_KEY` is set and `AI_PROVIDER=xai` (or `XAI_PROVIDER=xai`).
+ * Vercel always uses xAI — never Ollama. Local dev uses Turso too, but can
+ * switch to the local Ollama model via the provider setting / AI_PROVIDER.
  */
-export const cloudAi = (): boolean => {
-  if (process.env.VERCEL === '1' || env('DB_DRIVER') === 'libsql') {
-    return true;
-  }
-
-  return envProvider() === 'xai' && !!env('XAI_API_KEY');
-};
+export const cloudAi = (): boolean => process.env.VERCEL === '1';
 
 /** Provider actually used: xAI in the cloud, otherwise the request (default local). */
-export const effectiveProvider = (requested?: AiProvider | null): AiProvider =>
-  cloudAi() ? 'xai' : (requested ?? 'local');
+export const effectiveProvider = (
+  requested?: AiProvider | null,
+): AiProvider => {
+  if (cloudAi()) {
+    return 'xai';
+  }
+  if (requested) {
+    return requested;
+  }
+  const fromEnv = envProvider();
+
+  return fromEnv === 'xai' || fromEnv === 'local' ? fromEnv : 'local';
+};
 
 /** Stub Ollama status for cloud deploys (no network call). */
 export const cloudLocalStatus = (): ILocalAiStatus => {

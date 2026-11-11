@@ -1,6 +1,6 @@
 # Development Environment Setup
 
-The app runs **only on this machine**: Vite frontend + a local Node API server (`server/`) with a SQLite file on disk. No Firebase, no Vercel, no login.
+Local development is Vite + a Node API server (`server/`) on this machine, talking to the **same Turso database** as the Vercel production deploy. Put `DATABASE_URL` and `DATABASE_TOKEN` in `.env` (never commit or print them). The only local-only switch is the AI provider (Ollama vs xAI). The hosted app is password-protected (`APP_PASSWORD`).
 
 ## Prerequisites
 
@@ -13,7 +13,7 @@ The app runs **only on this machine**: Vite frontend + a local Node API server (
 npm install
 ```
 
-This installs all dependencies (including the native `better-sqlite3` binary) **and** sets up Husky git hooks (via the `prepare` script).
+This installs all dependencies **and** sets up Husky git hooks (via the `prepare` script).
 
 ## One-step local setup (Windows)
 
@@ -35,7 +35,7 @@ pwsh -ExecutionPolicy Bypass -File scripts/setup-local.ps1 -NoStart   # without 
 | 3    | Checks the local model `qwen3.5:9b` (`-Model`) via `/api/tags`; pulls it only with `-PullMissing`                                                                                                                                                                                                        |
 | 4    | Creates `.env` from `.env.example` if missing and sets `OLLAMA_MODEL` and removes a leftover `OLLAMA_FALLBACK_MODEL` line (backs up `.env` to `.env.backup-<time>` before a change; other values are never printed)                                                                                      |
 | 5    | `-RemoveXaiKey`: empties `XAI_API_KEY` after the `.env` backup (then the local model is the default)                                                                                                                                                                                                     |
-| 6    | Backs up `data/preworkout.sqlite` with the SQLite online backup to `data/preworkout.backup-<time>.sqlite` (new name every run; skip: `-SkipBackup`)                                                                                                                                                      |
+| 6    | If a leftover `data/preworkout.sqlite` file exists, copies it to `data/preworkout.backup-<time>.sqlite` (new name every run; skip: `-SkipBackup`). This file is not the runtime database.                                                                                                                |
 | 7    | `-Warmup`: loads the main model into GPU memory now (off by default)                                                                                                                                                                                                                                     |
 | 8    | Starts `npm run dev:all` in a new window unless it already runs (`-NoStart` to skip); `-Open` opens `http://localhost:5173/system`                                                                                                                                                                       |
 
@@ -53,7 +53,9 @@ XAI_API_KEY=            # xAI Grok key (only for the xAI provider)
 # OLLAMA_IDLE_TIMEOUT_MS=120000  # max silence while generating
 # OLLAMA_REASONING_EFFORT=none   # thinking of qwen3.5: none (default) | low | medium | high | default
 # XAI_MODEL=grok-4.7                    # optional xAI model (default grok-4.7)
-# SQLITE_PATH=./data/preworkout.sqlite   # optional
+# DATABASE_URL=libsql://...
+# DATABASE_TOKEN=
+# AI_PROVIDER=local   # local Ollama; on Vercel the provider is always xAI
 # API_PORT=3001                          # optional
 ```
 
@@ -97,9 +99,9 @@ Vite proxies `/api` to the API server (`API_PORT`, default `3001`). The server b
 
 ## Database
 
-- File: `SQLITE_PATH`, default `data/preworkout.sqlite` (the `data/` directory is git-ignored and created on first start).
+- Database: Turso / libSQL. Required in `.env`: `DATABASE_URL` and `DATABASE_TOKEN` (same values as the Vercel project). An optional `DATABASE_REPLICA_PATH` pins the embedded replica file; otherwise a file in the OS temp directory is used.
 - Schema: SQL migrations in `db/migrations/`, applied automatically on server start (tracked in the `schema_migrations` table).
-- Backup: stop the server and copy the `.sqlite` file (plus `-wal` / `-shm` if present), or run `npm run setup:local` (online backup to a new `data/preworkout.backup-<time>.sqlite` every run). Back up before pulling changes that add a migration: `npm run dev:server` applies new migrations as soon as it restarts.
+- A leftover `data/preworkout.sqlite` is not used at runtime. `npm run setup:local` will copy it to a new `data/preworkout.backup-<time>.sqlite` if the file is still there. `npm run dev:server` applies new Turso migrations as soon as it restarts — the same schema as production.
 - The owner is the fixed row `people.id = 'owner'`; all owner data is keyed by it.
 
 ## NPM Scripts
@@ -107,7 +109,7 @@ Vite proxies `/api` to the API server (`API_PORT`, default `3001`). The server b
 | Script                   | Command                              | Description                                              |
 | ------------------------ | ------------------------------------ | -------------------------------------------------------- |
 | `npm run dev`            | `vite`                               | Frontend dev server (`:5173`)                            |
-| `npm run dev:server`     | `tsx watch server/index.ts`          | API + SQLite server (`:3001`)                            |
+| `npm run dev:server`     | `tsx watch server/index.ts`          | API server on `:3001` (Turso / libSQL)                   |
 | `npm run dev:all`        | `concurrently … dev dev:server`      | Both in parallel                                         |
 | `npm run start:server`   | `tsx server/index.ts`                | API server without watch                                 |
 | `npm run build`          | `tsc -b && vite build`               | Production frontend build                                |

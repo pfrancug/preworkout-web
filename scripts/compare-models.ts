@@ -15,12 +15,10 @@
  * are only printed into the report). Each model is loaded by Ollama in turn,
  * so expect a GPU-heavy run of several minutes per model.
  */
-import type { DB } from '../server/db.ts';
 import type { LanguageModel } from 'ai';
 
 import { createXai } from '@ai-sdk/xai';
 import { Output, stepCountIs, streamText } from 'ai';
-import Database from 'better-sqlite3';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -37,7 +35,7 @@ import {
 import { AI_TASK_CONFIG } from '../server/ai/tasks.ts';
 import { createPersonTools } from '../server/ai/tools.ts';
 import { resolveRange, todayKey } from '../server/analytics/dates.ts';
-import { resolveDbPath } from '../server/db.ts';
+import { openDatabase } from '../server/db.ts';
 import { loadEnv, projectRoot } from '../server/env.ts';
 
 type Task =
@@ -122,10 +120,7 @@ if (process.argv.includes('--xai')) {
   }
 }
 
-const db = new Database(resolveDbPath(), {
-  readonly: true,
-  fileMustExist: true,
-}) as DB;
+const { db } = openDatabase();
 const personId =
   arg('person') ??
   (

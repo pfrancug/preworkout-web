@@ -18,11 +18,14 @@ export const putDraft = (
   key: string,
   data: unknown,
   updatedAt: string,
+  options?: { keepalive?: boolean },
 ): Promise<void> =>
-  request('PUT', draftPath(personId, kind, key), { data, updatedAt });
+  request('PUT', draftPath(personId, kind, key), { data, updatedAt }, options);
 
 export const removeDraft = (
   personId: string,
   kind: DraftKind,
   key: string,
-): Promise<void> => request('DELETE', draftPath(personId, kind, key));
+  options?: { keepalive?: boolean },
+): Promise<void> =>
+  request('DELETE', draftPath(personId, kind, key), undefined, options);

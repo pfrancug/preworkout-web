@@ -8,14 +8,12 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { projectRoot } from './env.ts';
 
 /**
- * The app talks to SQLite through the synchronous better-sqlite3 API.
- * Locally that is better-sqlite3 itself (always, even when `.env` holds the
- * cloud `DATABASE_URL`). With `DB_DRIVER=libsql` - or on Vercel (`VERCEL=1`)
- * unless `DB_DRIVER=sqlite` - the same API comes from `libsql` (better-sqlite3
- * compatible) and `DATABASE_URL` (+ `DATABASE_TOKEN`): `file:` URLs open a
- * plain local libSQL file, remote URLs (`libsql://`, `https://`, `http://`)
- * open an embedded replica - reads are served from a local copy, writes go to
- * the Turso primary. The URL and token are never logged.
+ * The app talks to SQLite through a better-sqlite3-compatible API provided by
+ * `libsql`. Local dev and Vercel both use Turso (`DATABASE_URL` +
+ * `DATABASE_TOKEN`): remote URLs (`libsql://`, `https://`, `http://`) open an
+ * embedded replica — reads come from a local copy, writes go to the Turso
+ * primary. `file:` URLs open a plain local libSQL file (scripts only).
+ * The URL and token are never logged.
  */
 export type DB = Database.Database;
 
@@ -292,38 +290,16 @@ const openLibsql = (url: string): IOpenedDatabase => {
   };
 };
 
-/** `libsql` only on explicit `DB_DRIVER=libsql`, or on Vercel unless `DB_DRIVER=sqlite`. */
-export const usesLibsql = (): boolean => {
-  const driver = process.env.DB_DRIVER?.trim().toLowerCase();
-  if (driver === 'libsql') {
-    return true;
-  }
-  if (driver === 'sqlite') {
-    return false;
-  }
-
-  return process.env.VERCEL === '1';
-};
+/** Always Turso / libsql (local SQLite is no longer a runtime option). */
+export const usesLibsql = (): boolean => true;
 
 export const openDatabase = (): IOpenedDatabase => {
-  if (usesLibsql()) {
-    const url = process.env.DATABASE_URL?.trim();
-    if (!url) {
-      throw new Error('DB_DRIVER=libsql needs DATABASE_URL');
-    }
-
-    return openLibsql(url);
+  const url = process.env.DATABASE_URL?.trim();
+  if (!url) {
+    throw new Error(
+      'DATABASE_URL is required (Turso). Set DATABASE_URL and DATABASE_TOKEN in .env.',
+    );
   }
 
-  const path = resolveDbPath();
-  mkdirSync(dirname(path), { recursive: true });
-
-  const BetterSqlite = nodeRequire('better-sqlite3') as DbConstructor;
-  const db = new BetterSqlite(path);
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
-
-  const applied = migrate(db);
-
-  return { db, path, applied, sync: () => {} };
+  return openLibsql(url);
 };

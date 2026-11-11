@@ -1,17 +1,19 @@
 import type { AdjustGeneratorProps } from './types';
 
 import { AiProviderSelect } from '@components/ai/AiProviderSelect';
+import { BackgroundBanner } from '@components/ai/BackgroundBanner';
 import { Button } from '@components/ui/button';
 import { Card, CardContent } from '@components/ui/card';
 import { Label } from '@components/ui/label';
 import { Textarea } from '@components/ui/textarea';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useSettings } from '@contexts/useSettings';
+import { useAiJobs } from '@hooks/useAiJobs';
 import { useAiStatus } from '@hooks/useAiStatus';
 import { aiErrorText, streamAiSse } from '@lib/ai';
 import { adjustStreamUrl, refreshProposals } from '@lib/api';
 import { Loader2, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /** Ask the model for a structured proposal (it never changes the plan itself). */
@@ -25,6 +27,16 @@ export const AdjustGenerator = ({ planId }: AdjustGeneratorProps) => {
   const [chars, setChars] = useState(0);
   const [loadingModel, setLoadingModel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { active: adjustJobs } = useAiJobs('plan-adjust');
+  const generatingInBackground = adjustJobs.some(
+    (job) => job.planId === planId || !job.planId,
+  );
+
+  useEffect(() => {
+    if (!generatingInBackground) {
+      void refreshProposals(activePersonId);
+    }
+  }, [generatingInBackground, activePersonId]);
 
   const provider = preferences.aiProvider;
   const model =
@@ -117,6 +129,12 @@ export const AdjustGenerator = ({ planId }: AdjustGeneratorProps) => {
           <p className={'text-xs text-muted-foreground'}>
             {t('training.adjust.generating', { model, chars })}
           </p>
+        )}
+
+        {generatingInBackground && !running && (
+          <BackgroundBanner
+            message={t('training.adjust.generatingInBackground')}
+          />
         )}
 
         {error && <p className={'text-sm text-destructive'}>{error}</p>}

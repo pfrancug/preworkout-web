@@ -6,6 +6,7 @@ export * from './calendar';
 export * from './diary';
 export * from './drafts';
 export * from './http';
+export * from './jobs';
 export * from './messages';
 export * from './people';
 export * from './proposals';
