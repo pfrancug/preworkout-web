@@ -1,5 +1,6 @@
 import type { ProposalChangeRowProps } from './types';
 
+import { TermTooltip } from '@components/training/TermTooltip';
 import { Badge } from '@components/ui/badge';
 import { Checkbox } from '@components/ui/checkbox';
 import { EM_DASH } from '@constants/display';
@@ -63,7 +64,13 @@ export const ProposalChangeRow = ({
                 key={f.field}
               >
                 <span className={'text-muted-foreground'}>
-                  {t(`training.adjust.fields.${f.field}`)}
+                  {f.field === 'targetRpe' ? (
+                    <TermTooltip term={'rpe'}>
+                      {t(`training.adjust.fields.${f.field}`)}
+                    </TermTooltip>
+                  ) : (
+                    t(`training.adjust.fields.${f.field}`)
+                  )}
                 </span>
 
                 <span className={'line-through opacity-60'}>

@@ -1,5 +1,9 @@
 {
   "training": {
+    "terms": {
+      "rpe": "RPE (Rate of Perceived Exertion) – how hard the set felt on a 1–10 scale; 10 = maximum effort, not a single rep more was possible.",
+      "rir": "RIR (Reps in Reserve) – how many reps you had left before failure; RIR 2 ≈ RPE 8."
+    },
     "categories": {
       "push": "Push",
       "pull": "Pull",

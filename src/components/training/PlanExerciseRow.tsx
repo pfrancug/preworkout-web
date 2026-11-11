@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { ExerciseBadges } from './ExerciseBadges';
 import { Field } from './Field';
 import { NumberField } from './NumberField';
+import { TermTooltip } from './TermTooltip';
 import { VariantSelect } from './VariantSelect';
 
 /** One exercise of a plan day with its targets. */
@@ -146,7 +147,11 @@ export const PlanExerciseRow = ({
 
         <Field
           className={'flex w-14 flex-col gap-0.5'}
-          label={t('training.fields.targetRpe')}
+          label={
+            <TermTooltip term={'rpe'}>
+              {t('training.fields.targetRpe')}
+            </TermTooltip>
+          }
         >
           <NumberField
             ariaLabel={t('training.fields.targetRpe')}

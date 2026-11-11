@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Field } from './Field';
 import { NumberField } from './NumberField';
+import { TermTooltip } from './TermTooltip';
 
 /** One set: inputs depend on the exercise's measurement type. */
 export const SetRow = ({
@@ -137,7 +138,9 @@ export const SetRow = ({
 
       <Field
         className={'flex w-14 flex-col gap-0.5'}
-        label={t('training.fields.rpe')}
+        label={
+          <TermTooltip term={'rpe'}>{t('training.fields.rpe')}</TermTooltip>
+        }
       >
         <NumberField
           ariaLabel={t('training.fields.rpe')}
@@ -151,7 +154,9 @@ export const SetRow = ({
 
       <Field
         className={'flex w-14 flex-col gap-0.5'}
-        label={t('training.fields.rir')}
+        label={
+          <TermTooltip term={'rir'}>{t('training.fields.rir')}</TermTooltip>
+        }
       >
         <NumberField
           integer

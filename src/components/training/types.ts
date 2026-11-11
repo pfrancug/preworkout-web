@@ -87,8 +87,14 @@ export interface DayWorkoutsProps {
   date: string;
 }
 
+export interface TermTooltipProps {
+  /** Key under training.terms (i18n) */
+  term: 'rpe' | 'rir';
+  children: ReactNode;
+}
+
 export interface FieldProps {
-  label: string;
+  label: ReactNode;
   children: ReactNode;
   className?: string;
 }

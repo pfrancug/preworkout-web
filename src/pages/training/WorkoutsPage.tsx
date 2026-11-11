@@ -1,6 +1,7 @@
 import type { ITrainingPlan } from '@lib/api';
 
 import { PageHeader } from '@components/training/PageHeader';
+import { TermTooltip } from '@components/training/TermTooltip';
 import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
 import { Card, CardContent } from '@components/ui/card';
@@ -160,7 +161,11 @@ export const WorkoutsPage = () => {
                   <span>{`${w.durationMin} ${t('training.units.min')}`}</span>
                 )}
 
-                {w.rpe !== null && <span>{`RPE ${w.rpe}`}</span>}
+                {w.rpe !== null && (
+                  <span>
+                    <TermTooltip term={'rpe'}>{'RPE'}</TermTooltip> {w.rpe}
+                  </span>
+                )}
               </div>
             </CardContent>
           </Card>

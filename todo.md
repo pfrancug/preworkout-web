@@ -284,6 +284,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 - [x] Migracja: `workout_logs` (ćwiczenie, serie, powtórzenia / czas utrzymania, obciążenie, RPE, notatka; powiązanie z wpisem kalendarza), `training_plans` + pozycje + cykle (daty od–do). — `002_training.sql`: `workout_sessions` / `workout_exercises` / `workout_sets`, `training_plans` / `plan_days` / `plan_exercises`, `exercises` z `modality` pod późniejszą siłownię.
 - [x] API + UI do logowania wyników i edycji planu (per aktywna osoba), i18n PL+EN. — `/workouts`, `/plans`, `/exercises`, logowanie z dnia planu, treningi w widoku dnia kalendarza.
 - [x] Analityka progresu ćwiczeń (max powtórzenia / czas / obciążenie, objętość) w raporcie cyklu — `server/analytics/exercises.ts`, porównanie z poprzednim okresem.
+- [x] Podpowiedzi RPE / RIR (shadcn `Tooltip`, najechanie i fokus z klawiatury, EN + PL): pola serii w dzienniku treningu, RPE sesji, docelowe RPE w edytorze planu, lista treningów, propozycje zmian planu — `src/components/training/TermTooltip.tsx`, klucze `training.terms.*`.
 
 ### 13.5 Raporty (ocena wyników, podsumowanie cyklu)
 

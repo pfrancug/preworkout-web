@@ -16,6 +16,7 @@ import { ClipboardList } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { NumberField } from './NumberField';
+import { TermTooltip } from './TermTooltip';
 
 /** Session-level fields of a workout: date, title, activity, duration, RPE. */
 export const WorkoutSessionFields = ({
@@ -100,7 +101,9 @@ export const WorkoutSessionFields = ({
         </div>
 
         <div className={'space-y-2'}>
-          <Label>{t('training.fields.rpe')}</Label>
+          <Label>
+            <TermTooltip term={'rpe'}>{t('training.fields.rpe')}</TermTooltip>
+          </Label>
           <NumberField
             ariaLabel={t('training.fields.rpe')}
             className={'h-9'}
