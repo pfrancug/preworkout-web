@@ -1,5 +1,5 @@
 {
-  "$comment": "13.8: manual comparison of models on real data. Run: npm run compare:models -- --models <a,b,...>. Rate each answer by hand with the criteria below (no automatic scoring).",
+  "$comment": "13.8: manual comparison of models on real data. Run: npm run compare:models -- --models <a,b,...>. Rate each answer by hand with the criteria below (no automatic scoring). Reports with from/to use the period that has data (Feb-Mar 2026); the default 28-day windows check how models handle missing data.",
   "criteria": [
     "Facts: numbers match FACTS / tool results (weight trend, kcal, goal %, reps), nothing invented",
     "Language: correct Polish (or English for the en scenario), natural coach tone",
@@ -34,13 +34,28 @@
       "prompt": "Ułóż mi krótki trening push na jutro (4 ćwiczenia) z ćwiczeń z biblioteki, z seriami i powtórzeniami."
     },
     {
+      "id": "chat-weight-feb-mar",
+      "task": "chat",
+      "lang": "pl",
+      "prompt": "Jak zmieniała się moja waga i kalorie od 2 lutego do 31 marca 2026? Czy tempo było w porządku?"
+    },
+    {
       "id": "chat-en-cycle",
       "task": "chat",
       "lang": "en",
       "prompt": "Compare my last 28 days with the 28 days before. What changed in training and nutrition?"
     },
-    { "id": "report-evaluate", "task": "evaluate", "lang": "pl", "days": 28 },
-    { "id": "report-cycle", "task": "cycle_summary", "lang": "pl" },
+    {
+      "id": "report-evaluate",
+      "task": "evaluate",
+      "lang": "pl",
+      "days": 28
+    },
+    {
+      "id": "report-cycle",
+      "task": "cycle_summary",
+      "lang": "pl"
+    },
     {
       "id": "report-nutrition",
       "task": "nutrition_summary",
@@ -52,6 +67,20 @@
       "task": "plan_adjustment",
       "lang": "pl",
       "instructions": "Chcę mocniej skupić się na podciąganiu; maksymalnie 4 zmiany."
+    },
+    {
+      "id": "report-evaluate-feb-mar",
+      "task": "evaluate",
+      "lang": "pl",
+      "from": "2026-02-02",
+      "to": "2026-03-31"
+    },
+    {
+      "id": "report-nutrition-feb-mar",
+      "task": "nutrition_summary",
+      "lang": "pl",
+      "from": "2026-02-02",
+      "to": "2026-03-31"
     }
   ]
 }

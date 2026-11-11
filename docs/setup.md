@@ -17,12 +17,14 @@ This installs all dependencies (including the native `better-sqlite3` binary) **
 
 ## One-step local setup (Windows)
 
+In PowerShell quote the separator (`'--'`), otherwise PowerShell drops it and npm rejects the flags.
+
 `scripts/setup-local.ps1` does the manual steps below in one go and can be run again at any time (it only changes what is missing):
 
 ```powershell
 npm run setup:local                                   # install, context, model check, .env, DB backup, start
-npm run setup:local -- -PullMissing -Open             # also pull missing models and open /system
-npm run setup:local -- -RemoveXaiKey -Warmup -Open    # clear a stale xAI key, load the model now
+npm run setup:local '--' -PullMissing -Open             # also pull missing models and open /system
+npm run setup:local '--' -RemoveXaiKey -Warmup -Open    # clear a stale xAI key, load the model now
 pwsh -ExecutionPolicy Bypass -File scripts/setup-local.ps1 -NoStart   # without npm
 ```
 
@@ -62,8 +64,9 @@ The chat can use a local model instead of xAI (switch in the chat toolbar or **S
 2. Pull the model: `ollama pull qwen3.5:9b` (optionally `ollama pull qwen3.5:4b-q4_K_M` as `OLLAMA_FALLBACK_MODEL`).
 3. Context size is set on the Ollama side (the OpenAI-compatible API cannot change it): e.g. set the environment variable `OLLAMA_CONTEXT_LENGTH=8192` before starting Ollama.
 4. The first request loads the model into memory (the chat shows "Loading model…"). A load that fails (e.g. not enough GPU memory) or takes longer than `OLLAMA_LOAD_TIMEOUT_MS` (90 s) stops with a clear message; so does a model that stays silent for `OLLAMA_IDLE_TIMEOUT_MS` (120 s).
+   Reasoning models (qwen3.5) think before answering; `OLLAMA_REASONING_EFFORT` (default `none`) turns that off for speed (measured: qwen3.5:9b ~80-115 s of thinking before a report vs ~2 s for a short answer without it). Set `low` / `medium` / `high` or `default` to let the model think.
 5. `GET /api/ai/status` (or the Preferences card, or the **System** page `/system`) shows whether Ollama is reachable and the model is pulled. There is no automatic fallback to xAI.
-6. Compare models later on your own data: `npm run compare:models -- --models qwen3.5:9b,qwen3.5:4b-q4_K_M,SpeakLeash/bielik-11b-v3.0-instruct:Q4_K_M [--xai] [--only chat-weight,report-evaluate]` (scenarios in `scripts/model-scenarios.json`; writes `data/model-comparison-<time>.md` for manual rating; loads each model on the GPU in turn).
+6. Compare models later on your own data: `npm run compare:models '--' --models qwen3.5:9b,qwen3.5:4b-q4_K_M,SpeakLeash/bielik-11b-v3.0-instruct:Q4_K_M [--xai] [--only chat-weight,report-evaluate]` (scenarios in `scripts/model-scenarios.json`; writes `data/model-comparison-<time>.md` for manual rating; loads each model on the GPU in turn).
 
 ## Running
 

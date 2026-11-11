@@ -18,7 +18,6 @@
 import type { DB } from '../server/db.ts';
 import type { LanguageModel } from 'ai';
 
-import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { createXai } from '@ai-sdk/xai';
 import { Output, stepCountIs, streamText } from 'ai';
 import Database from 'better-sqlite3';
@@ -31,6 +30,10 @@ import { adjustmentFacts } from '../server/ai/planAdjust.ts';
 import { activePlan } from '../server/ai/planFacts.ts';
 import { reportFacts, reportRange } from '../server/ai/prefetch.ts';
 import { taskSystemPrompt } from '../server/ai/prompts.ts';
+import {
+  createOllamaProvider,
+  ollamaReasoningEffort,
+} from '../server/ai/provider.ts';
 import { AI_TASK_CONFIG } from '../server/ai/tasks.ts';
 import { createPersonTools } from '../server/ai/tools.ts';
 import { resolveRange, todayKey } from '../server/analytics/dates.ts';
@@ -50,6 +53,8 @@ interface Scenario {
   lang: string;
   prompt?: string;
   days?: number;
+  from?: string;
+  to?: string;
   instructions?: string;
 }
 
@@ -94,11 +99,10 @@ const scenarios = config.scenarios.filter(
   (s) => only.length === 0 || only.includes(s.id),
 );
 
-const ollama = createOpenAICompatible({
-  name: 'ollama',
-  baseURL: `${ollamaUrl}/v1`,
-  supportsStructuredOutputs: true,
-});
+const ollama = createOllamaProvider(ollamaUrl);
+console.log(
+  `OLLAMA_REASONING_EFFORT: ${ollamaReasoningEffort() ?? 'default (model decides)'}`,
+);
 const candidates: Candidate[] = (
   list(arg('models')).length > 0
     ? list(arg('models'))
@@ -170,7 +174,12 @@ const prepare = (s: Scenario, provider: 'local' | 'xai') => {
       temperature: AI_TASK_CONFIG.plan_adjustment.temperature[provider],
     };
   }
-  const range = reportRange(db, personId, { type: s.task, days: s.days });
+  const range = reportRange(db, personId, {
+    type: s.task,
+    days: s.days,
+    from: s.from,
+    to: s.to,
+  });
 
   return {
     system: taskSystemPrompt(
@@ -261,7 +270,7 @@ const out = resolve(
 const lines: string[] = [
   `# Model comparison ${new Date().toLocaleString('pl-PL')}`,
   '',
-  `Models: ${candidates.map((c) => `\`${c.name}\``).join(', ')}. Person: \`${personId}\`. Ollama: ${ollamaUrl}.`,
+  `Models: ${candidates.map((c) => `\`${c.name}\``).join(', ')}. Person: \`${personId}\`. Ollama: ${ollamaUrl}. Reasoning effort: ${ollamaReasoningEffort() ?? 'default'}.`,
   '',
   '## Criteria (rate 1-5 by hand)',
   '',

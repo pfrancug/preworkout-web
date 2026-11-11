@@ -308,6 +308,7 @@ Pliki odniesienia: `src/firebase/*`, `database.rules.json`, wzorzec Admin w `scr
 - [x] Strona **System** (`/system`, wzorem SwipeStats): pipeline AI krok po kroku, modele (główny / zapasowy / xAI / pobrane, stan w pamięci), które zadanie używa którego modelu, zasoby Ollamy, historia użycia, przycisk „Załaduj model teraz” — `GET /api/system`, EN + PL.
 - [ ] Ręczne porównanie xAI vs `qwen3.5:9b` vs Bielik na kilku realnych scenariuszach (bez testów automatycznych); wybór domyślnego modelu, `num_ctx`, liczby kroków.
 - [x] Przygotowane do 13.8: `scripts/model-scenarios.json` (9 scenariuszy na realnych danych: czat PL/EN z narzędziami, 3 raporty, korekta planu + kryteria oceny) i `npm run compare:models -- --models a,b [--xai] [--only id]` → `data/model-comparison-*.md` (baza tylko do odczytu, czasy + odpowiedzi do ręcznej oceny). Uruchamia właściciel (ładuje modele na GPU).
+- [x] Pierwszy przebieg 13.8 (11.11.2026, `data/model-comparison-2026-11-11-01-19.md`): qwen3.5 myśli przed odpowiedzią (9b: 80-115 s do 1. tokenu raportu) → `OLLAMA_REASONING_EFFORT=none` domyślnie (krótka odpowiedź ~2 s); Bielik pisze raporty po angielsku i dopowiada fakty; okno 28 dni bez danych → dodane scenariusze z danymi (luty-marzec 2026). Do powtórzenia z nowymi ustawieniami.
 
 ---
 

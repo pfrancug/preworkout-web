@@ -16,6 +16,32 @@ import { AiUnavailableError } from './errors.ts';
 import { loadedModels, ollamaVersion, withTag } from './ollama.ts';
 
 const DEFAULT_XAI_MODEL = 'grok-4-1-fast-reasoning';
+
+/**
+ * Thinking of local reasoning models (qwen3.5): `OLLAMA_REASONING_EFFORT`
+ * none (default) | low | medium | high | default (= let the model decide).
+ * Measured on an RTX 4070 Laptop: qwen3.5:9b spent 80-115 s thinking before
+ * the first report token; with `none` a short answer takes ~2 s.
+ */
+export const ollamaReasoningEffort = (): string | null => {
+  const value = (process.env.OLLAMA_REASONING_EFFORT ?? 'none').trim();
+
+  return value === '' || value === 'default' ? null : value;
+};
+
+/** OpenAI-compatible Ollama provider with the reasoning setting applied. */
+export const createOllamaProvider = (baseUrl: string) => {
+  const effort = ollamaReasoningEffort();
+
+  return createOpenAICompatible({
+    name: 'ollama',
+    baseURL: `${baseUrl}/v1`,
+    // Ollama supports response_format json_schema (plan adjustment output)
+    supportsStructuredOutputs: true,
+    transformRequestBody: (body) =>
+      effort ? { ...body, reasoning_effort: effort } : body,
+  });
+};
 const DEFAULT_OLLAMA_URL = 'http://127.0.0.1:11434';
 const DEFAULT_OLLAMA_MODEL = 'qwen3.5:9b';
 const TAGS_TIMEOUT_MS = 2500;
@@ -140,12 +166,7 @@ export const resolveModel = async (
       status.error ?? 'Local model unavailable',
     );
   }
-  const ollama = createOpenAICompatible({
-    name: 'ollama',
-    baseURL: `${status.baseUrl}/v1`,
-    // Ollama supports response_format json_schema (plan adjustment output)
-    supportsStructuredOutputs: true,
-  });
+  const ollama = createOllamaProvider(status.baseUrl);
 
   return {
     provider,
