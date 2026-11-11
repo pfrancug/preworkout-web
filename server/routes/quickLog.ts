@@ -3,9 +3,11 @@
  *   POST /api/people/:personId/ai/quick-log   SSE, ends with {quickLog}
  * Step 1: the model calls search_exercises for every name in the notes.
  * Step 2: same conversation, JSON (structured output) — validated, names
- * mapped to library ids. Nothing is saved; the client puts the result into
- * the new-workout draft for review. No model = clear error, no fallback.
+ * mapped to library ids. Only the immutable source record (pasted notes +
+ * parse, `workout_sources`) is saved; the client puts the result into the
+ * new-workout draft for review. No model = clear error, no fallback.
  */
+import type { IQuickLogResult } from '../../shared/quickLog.ts';
 import type { DB } from '../db.ts';
 import type { ModelMessage } from 'ai';
 import type { Hono } from 'hono';
@@ -26,6 +28,7 @@ import {
 import { aiSseResponse } from '../ai/stream.ts';
 import { AI_TASK_CONFIG } from '../ai/tasks.ts';
 import { todayKey } from '../analytics/index.ts';
+import { createWorkoutSource } from '../training/sources.ts';
 
 type PersonApp = Hono<{ Variables: { personId: string } }>;
 
@@ -124,7 +127,29 @@ export const registerQuickLogRoutes = (person: PersonApp, db: DB) => {
           );
         }
 
-        return { quickLog: buildQuickLog(db, output.data, today, body.text) };
+        const built = buildQuickLog(db, output.data, today);
+        // Immutable record, kept even if the workout is never saved
+        const sourceId = createWorkoutSource(db, c.get('personId'), {
+          sourceText: body.text,
+          aiOutput: {
+            modelOutput: json,
+            entries: built.entries.map((e) => ({
+              ...e,
+              matchedVia: e.match === 'search' ? 'guess' : e.match,
+            })),
+            workout: built.workout,
+            warnings: built.warnings,
+          },
+          provider: resolved.provider,
+          model: resolved.modelId,
+        });
+        const quickLog: IQuickLogResult = {
+          ...built,
+          workout: { ...built.workout, sourceId },
+          sourceId,
+        };
+
+        return { quickLog };
       },
     });
   });

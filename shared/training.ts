@@ -187,6 +187,8 @@ export const workoutInputSchema = z.object({
   rpe: z.number().min(0).max(10).nullable(),
   notes: text(4000),
   exercises: z.array(workoutExerciseSchema).max(60),
+  /** Quick log source record to link on the first save (create only) */
+  sourceId: z.string().min(1).max(64).nullable().optional(),
 });
 
 export type IWorkoutSet = z.infer<typeof workoutSetSchema>;

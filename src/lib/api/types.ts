@@ -31,10 +31,13 @@ export type {
 } from '../../../shared/analytics';
 export type { DraftKind, IDraft } from '../../../shared/drafts';
 export type {
+  IQuickLogAiOutput,
   IQuickLogEntry,
   IQuickLogRequest,
   IQuickLogResult,
+  IWorkoutSource,
   QuickLogMatch,
+  QuickLogMatchedVia,
 } from '../../../shared/quickLog';
 export type {
   IModelUsage,

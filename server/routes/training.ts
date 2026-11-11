@@ -4,6 +4,7 @@
  *   /api/exercises/:id/aliases           PUT alternative names (validated, no collisions)
  *   /api/people/:personId/plans          training plans
  *   /api/people/:personId/workouts       workout logs
+ *   …/workouts/:id/source, …/workout-sources/:id  quick log source records (GET only)
  */
 import type { DB } from '../db.ts';
 import type { Context, Hono } from 'hono';
@@ -20,6 +21,7 @@ import {
 import { searchExerciseRows } from '../ai/knowledge.ts';
 import * as exercisesRepo from '../training/exercises.ts';
 import * as plansRepo from '../training/plans.ts';
+import * as sourcesRepo from '../training/sources.ts';
 import * as workoutsRepo from '../training/workouts.ts';
 
 type PersonApp = Hono<{ Variables: { personId: string } }>;
@@ -304,6 +306,28 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     return workout
       ? c.json(workout)
       : c.json({ error: 'Workout not found' }, 404);
+  });
+
+  // Quick log source records: read only (created by the quick log, linked on
+  // the first save, deleted with the workout)
+  person.get('/workouts/:workoutId/source', (c) => {
+    const source = sourcesRepo.getSourceOfWorkout(
+      db,
+      c.get('personId'),
+      c.req.param('workoutId'),
+    );
+
+    return source ? c.json(source) : c.json({ error: 'No source' }, 404);
+  });
+
+  person.get('/workout-sources/:sourceId', (c) => {
+    const source = sourcesRepo.getWorkoutSource(
+      db,
+      c.get('personId'),
+      c.req.param('sourceId'),
+    );
+
+    return source ? c.json(source) : c.json({ error: 'No source' }, 404);
   });
 
   const validateWorkout = (

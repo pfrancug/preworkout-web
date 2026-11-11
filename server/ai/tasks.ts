@@ -101,6 +101,7 @@ export const AI_TASK_CONFIG: Record<AiTask, AiTaskConfig> = {
     output: 'object',
     prefetch: ['today', 'search_exercises calls (fuzzy FTS5 + aliases)'],
     coach: [],
-    savedTo: 'new workout draft (owner reviews, edits and saves)',
+    savedTo:
+      'workout_sources (immutable source) + new workout draft (owner reviews, edits and saves)',
   },
 };

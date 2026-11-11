@@ -8,6 +8,7 @@ import type { DB } from './util.ts';
 
 import { randomUUID } from 'node:crypto';
 
+import { linkWorkoutSource } from './sources.ts';
 import { bool, now, parseList } from './util.ts';
 
 // Workout logs
@@ -239,6 +240,11 @@ export const createWorkout = (
          @durationMin, @rpe, @notes)`,
     ).run({ id, personId, ...workoutParams(input) });
     writeWorkoutItems(db, id, input);
+    if (input.sourceId) {
+      // Quick log: link the source record and keep what was saved
+      const { sourceId, ...snapshot } = input;
+      linkWorkoutSource(db, personId, sourceId, id, snapshot);
+    }
   })();
 
   return getWorkout(db, personId, id) as IWorkout;

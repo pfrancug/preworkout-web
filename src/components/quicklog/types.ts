@@ -1,5 +1,12 @@
-import type { IExercise, IQuickLogEntry, IQuickLogResult } from '@lib/api';
+import type {
+  IExercise,
+  IQuickLogEntry,
+  IQuickLogResult,
+  IWorkoutInput,
+  IWorkoutSource,
+} from '@lib/api';
 import type { QuickLogPick } from '@lib/quickLog';
+import type { SourceMappingRow } from '@lib/workoutSource';
 
 export interface QuickLogEntryRowProps {
   entry: IQuickLogEntry;
@@ -19,4 +26,17 @@ export interface QuickLogReviewProps {
   aliases: Record<string, boolean>;
   onPick: (key: string, pick: QuickLogPick | undefined) => void;
   onAddAliasChange: (key: string, value: boolean) => void;
+}
+
+export interface WorkoutSourceCardProps {
+  source: IWorkoutSource;
+  /** Saved snapshot, or the editor state of a workout not saved yet */
+  compareTo: IWorkoutInput | null;
+  /** True when `compareTo` is the unsaved editor state */
+  unsaved: boolean;
+}
+
+export interface SourceMappingTableProps {
+  rows: SourceMappingRow[];
+  byId: Map<string, IExercise>;
 }

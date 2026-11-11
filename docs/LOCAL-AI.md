@@ -37,14 +37,14 @@ flowchart LR
 
 Ustawienia zadań są w jednym rejestrze `server/ai/tasks.ts` (pokazywanym też na stronie System); każde zadanie używa aktywnego modelu wybranego providera.
 
-| Zadanie             | Wyjście           | Narzędzia / kroki (lokalnie) | Temp. | Dane od kodu                                                                         | Zapis                              |
-| ------------------- | ----------------- | ---------------------------- | ----- | ------------------------------------------------------------------------------------ | ---------------------------------- |
-| `chat`              | strumień tekstu   | tak / 4                      | 0,6   | profil + cel, statystyki 7 / 28 dni, dziennik 14 dni, plan, 5 treningów              | `chat_messages`                    |
-| `evaluate`          | strumień (raport) | nie / 1                      | 0,4   | statystyki vs poprzedni okres, progres ćwiczeń, treningi + realizacja planu, notatki | `ai_reports`                       |
-| `cycle_summary`     | strumień (raport) | nie / 1                      | 0,4   | cele planu vs najlepsze serie, raport cyklu, realizacja, notatki                     | `ai_reports`                       |
-| `nutrition_summary` | strumień (raport) | nie / 1                      | 0,4   | trend wagi, kcal / makro vs cel (±10%), średnie tygodniowe                           | `ai_reports`                       |
-| `plan_adjustment`   | JSON (zod)        | nie / 1                      | 0,2   | plan z krótkimi refami, progres, realizacja, kandydaci z biblioteki                  | `plan_proposals` → akceptacja      |
-| `quick_log`         | JSON (zod)        | tak (`search_exercises`) / 4 | 0,1   | dzisiejsza data; model sam wyszukuje każde ćwiczenie                                 | wersja robocza treningu → przegląd |
+| Zadanie             | Wyjście           | Narzędzia / kroki (lokalnie) | Temp. | Dane od kodu                                                                         | Zapis                                         |
+| ------------------- | ----------------- | ---------------------------- | ----- | ------------------------------------------------------------------------------------ | --------------------------------------------- |
+| `chat`              | strumień tekstu   | tak / 4                      | 0,6   | profil + cel, statystyki 7 / 28 dni, dziennik 14 dni, plan, 5 treningów              | `chat_messages`                               |
+| `evaluate`          | strumień (raport) | nie / 1                      | 0,4   | statystyki vs poprzedni okres, progres ćwiczeń, treningi + realizacja planu, notatki | `ai_reports`                                  |
+| `cycle_summary`     | strumień (raport) | nie / 1                      | 0,4   | cele planu vs najlepsze serie, raport cyklu, realizacja, notatki                     | `ai_reports`                                  |
+| `nutrition_summary` | strumień (raport) | nie / 1                      | 0,4   | trend wagi, kcal / makro vs cel (±10%), średnie tygodniowe                           | `ai_reports`                                  |
+| `plan_adjustment`   | JSON (zod)        | nie / 1                      | 0,2   | plan z krótkimi refami, progres, realizacja, kandydaci z biblioteki                  | `plan_proposals` → akceptacja                 |
+| `quick_log`         | JSON (zod)        | tak (`search_exercises`) / 4 | 0,1   | dzisiejsza data; model sam wyszukuje każde ćwiczenie                                 | `workout_sources` + wersja robocza → przegląd |
 
 **Narzędzia czatu** (read-only): `get_profile`, `get_weight_trend`, `get_nutrition_summary`, `get_training_summary`, `get_exercise_progress`, `get_notes`, `get_cycle_report`, `get_coach_notes`, `search_exercises` (FTS5 + trigramy + aliasy), `calculate_daily_calories`.
 

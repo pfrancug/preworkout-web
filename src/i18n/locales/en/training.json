@@ -276,6 +276,47 @@
       "openEditor": "Continue in the workout editor",
       "unresolved_one": "{{count}} name still needs an exercise (choose or skip it).",
       "unresolved_other": "{{count}} names still need an exercise (choose or skip them)."
+    },
+    "source": {
+      "title": "Source",
+      "summary": "Quick log · {{provider}} · {{model}} · {{time}}",
+      "edited_one": "{{count}} change by you",
+      "edited_other": "{{count}} changes by you",
+      "provider": {
+        "local": "local",
+        "xai": "xAI"
+      },
+      "parsedBy": "Parsed by",
+      "parsedAt": "Parsed",
+      "savedAt": "Saved",
+      "notSaved": "not saved yet",
+      "original": "Original notes (as pasted, read-only)",
+      "mapping": "What the notes became",
+      "addedByHand": "added by hand",
+      "columns": {
+        "written": "Written",
+        "parsed": "Matched by the model",
+        "saved": "Saved",
+        "parsedSets": "Sets (parsed)",
+        "savedSets": "Sets (saved)",
+        "status": "Status"
+      },
+      "via": {
+        "name": "exact name",
+        "alias": "via alias",
+        "guess": "closest match",
+        "none": "no match"
+      },
+      "status": {
+        "same": "as parsed",
+        "changed": "changed",
+        "picked": "chosen by you",
+        "skipped": "skipped",
+        "added": "added",
+        "pending": "not saved"
+      },
+      "firstSaveNote": "\"Saved\" is the workout as saved the first time; the source record cannot be edited and is deleted only with the workout.",
+      "unsavedNote": "\"Saved\" shows the editor now — the record is linked to the workout on its first save."
     }
   }
 }

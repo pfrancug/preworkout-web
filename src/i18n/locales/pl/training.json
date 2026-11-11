@@ -278,6 +278,49 @@
       "unresolved_few": "{{count}} nazwy wciąż wymagają ćwiczenia (wybierz lub pomiń).",
       "unresolved_many": "{{count}} nazw wciąż wymaga ćwiczenia (wybierz lub pomiń).",
       "unresolved_other": "{{count}} nazwy wciąż wymagają ćwiczenia (wybierz lub pomiń)."
+    },
+    "source": {
+      "title": "Źródło",
+      "summary": "Szybki zapis · {{provider}} · {{model}} · {{time}}",
+      "edited_one": "{{count}} zmiana od Ciebie",
+      "edited_few": "{{count}} zmiany od Ciebie",
+      "edited_many": "{{count}} zmian od Ciebie",
+      "edited_other": "{{count}} zmiany od Ciebie",
+      "provider": {
+        "local": "lokalny",
+        "xai": "xAI"
+      },
+      "parsedBy": "Przetworzył",
+      "parsedAt": "Przetworzono",
+      "savedAt": "Zapisano",
+      "notSaved": "jeszcze nie zapisano",
+      "original": "Oryginalne notatki (jak wklejone, tylko do odczytu)",
+      "mapping": "Co powstało z notatek",
+      "addedByHand": "dodane ręcznie",
+      "columns": {
+        "written": "Zapisane w notatkach",
+        "parsed": "Dopasowanie modelu",
+        "saved": "Zapisane",
+        "parsedSets": "Serie (odczytane)",
+        "savedSets": "Serie (zapisane)",
+        "status": "Status"
+      },
+      "via": {
+        "name": "dokładna nazwa",
+        "alias": "przez alias",
+        "guess": "najbliższe",
+        "none": "brak dopasowania"
+      },
+      "status": {
+        "same": "jak odczytano",
+        "changed": "zmienione",
+        "picked": "wybrane przez Ciebie",
+        "skipped": "pominięte",
+        "added": "dodane",
+        "pending": "niezapisane"
+      },
+      "firstSaveNote": "„Zapisane” to trening z pierwszego zapisu; rekordu źródła nie można edytować, usuwa się go tylko razem z treningiem.",
+      "unsavedNote": "„Zapisane” pokazuje teraz stan edytora — rekord zostanie powiązany z treningiem przy pierwszym zapisie."
     }
   }
 }

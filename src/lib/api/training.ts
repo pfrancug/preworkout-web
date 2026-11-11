@@ -6,11 +6,12 @@ import type {
   ITrainingPlanSummary,
   IWorkout,
   IWorkoutInput,
+  IWorkoutSource,
   IWorkoutSummary,
 } from './types';
 
 import { invalidateAnalytics } from './analytics';
-import { personPath, request } from './http';
+import { ApiError, personPath, request } from './http';
 import { invalidateResource, subscribeResource } from './store';
 
 // Exercise library (shared by all people)
@@ -150,6 +151,33 @@ export const subscribeToWorkouts = (
     () => loadWorkouts(personId),
     callback,
   );
+
+const notFoundAsNull = (error: unknown): null => {
+  if (error instanceof ApiError && error.status === 404) {
+    return null;
+  }
+  throw error;
+};
+
+/** Quick log source of a saved workout (null = not quick-logged). */
+export const loadWorkoutSource = (
+  personId: string,
+  workoutId: string,
+): Promise<IWorkoutSource | null> =>
+  request<IWorkoutSource>(
+    'GET',
+    `${workoutsPath(personId)}/${encodeURIComponent(workoutId)}/source`,
+  ).catch(notFoundAsNull);
+
+/** Quick log source by id (a parse not saved as a workout yet). */
+export const loadQuickLogSource = (
+  personId: string,
+  sourceId: string,
+): Promise<IWorkoutSource | null> =>
+  request<IWorkoutSource>(
+    'GET',
+    `${personPath(personId)}/workout-sources/${encodeURIComponent(sourceId)}`,
+  ).catch(notFoundAsNull);
 
 export const loadWorkout = (
   personId: string,

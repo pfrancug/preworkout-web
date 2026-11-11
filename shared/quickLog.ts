@@ -36,4 +36,35 @@ export interface IQuickLogResult {
   entries: IQuickLogEntry[];
   /** Anything the code had to drop or fix (English) */
   warnings: string[];
+  /** Immutable source record (`workout_sources`) created for this parse */
+  sourceId: string;
+}
+
+/** How the server matched a written name: name / alias = exact, guess = close match. */
+export type QuickLogMatchedVia = 'name' | 'alias' | 'guess' | null;
+
+/** `ai_output_json` of a source record: the parse as it came back. */
+export interface IQuickLogAiOutput {
+  /** JSON exactly as the model returned it */
+  modelOutput: unknown;
+  /** Written -> matched library name, before any owner change */
+  entries: (IQuickLogEntry & { matchedVia: QuickLogMatchedVia })[];
+  /** Parsed workout (before the owner's picks and edits) */
+  workout: IWorkoutInput;
+  warnings: string[];
+}
+
+/** Immutable source of a quick-logged workout (GET only). */
+export interface IWorkoutSource {
+  id: string;
+  workoutId: string | null;
+  kind: 'quick_log';
+  sourceText: string;
+  aiOutput: IQuickLogAiOutput;
+  provider: string;
+  model: string;
+  createdAt: string;
+  linkedAt: string | null;
+  /** The workout as saved the first time (null until saved) */
+  finalSnapshot: IWorkoutInput | null;
 }

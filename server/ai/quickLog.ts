@@ -27,6 +27,12 @@ export const quickLogSchema = z.object({
   date: z.string().nullable().describe('YYYY-MM-DD, null if not in the notes'),
   durationMin: num.describe('whole session length in minutes'),
   title: z.string().nullable(),
+  notes: z
+    .string()
+    .nullable()
+    .describe(
+      'short note about the whole session in your own words (e.g. how it went), never a copy of the notes; null if none',
+    ),
   items: z
     .array(
       z.object({
@@ -115,6 +121,7 @@ export const quickLogSystemPrompt = (lang: string, today: string): string =>
       '- "A -> B -> C" = ONE item, kind sequence, exercises [A, B, C] in order; "1 rep" = reps [1]. Text before ":" (e.g. "transition freestyle") goes to notes.',
       '- "<skill> session ... 45 minutes" = ONE item with durationSeconds 2700 (no reps / holds); equipment / surface ("floor / paralettes") goes to notes. A skill session (handstand, planche, front lever...) uses the static hold exercise of that skill (e.g. Handstand Hold for free handstand practice).',
       '- Keep the order of the lines. Never merge two lines into one item and never invent sets, reps or exercises.',
+      '- Top-level notes: at most one short sentence about the session as a whole (e.g. "long skill session"), or null. Never copy the notes there; per-item details go to the item notes.',
     ].join('\n'),
     [
       'Example (different notes):',
@@ -229,9 +236,7 @@ export const buildQuickLog = (
   db: DB,
   output: QuickLogOutput,
   today: string,
-  /** The pasted notes, kept in the workout notes so nothing is lost */
-  text: string,
-): IQuickLogResult => {
+): Omit<IQuickLogResult, 'sourceId'> => {
   const warnings: string[] = [];
   const date = validDate(output.date);
   if (output.date && !date) {
@@ -314,7 +319,8 @@ export const buildQuickLog = (
       planDayId: null,
       durationMin: duration,
       rpe: null,
-      notes: text.trim().slice(0, 4000),
+      // Only the model's short note; the pasted notes live in workout_sources
+      notes: (output.notes ?? '').trim().slice(0, 1000),
       exercises: exercises.slice(0, 60),
     },
     entries: entries.filter((e) => e.exerciseIndex < 60),

@@ -1,5 +1,6 @@
 import type { IWorkoutInput } from '@lib/api';
 
+import { WorkoutSourceCard } from '@components/quicklog/WorkoutSourceCard';
 import { ConfirmDeleteDialog } from '@components/training/ConfirmDeleteDialog';
 import { DraftStatus } from '@components/training/DraftStatus';
 import { ExercisePicker } from '@components/training/ExercisePicker';
@@ -15,6 +16,7 @@ import { sameJson, useEditorDraft } from '@hooks/useEditorDraft';
 import { useExercises } from '@hooks/useExercises';
 import { usePlanDay } from '@hooks/usePlanDay';
 import { useUnsavedChangesGuard } from '@hooks/useUnsavedChangesGuard';
+import { useWorkoutSource } from '@hooks/useWorkoutSource';
 import { deleteWorkout, loadWorkout, saveWorkout } from '@lib/api';
 import {
   emptyWorkout,
@@ -71,6 +73,12 @@ const WorkoutEditor = () => {
     targets,
     loading: planLoading,
   } = usePlanDay(planDayId, isNew ? params.get('plan') : null);
+  // Quick log source: by workout once saved, else by the draft's source id
+  const source = useWorkoutSource(
+    activePersonId,
+    workoutId ?? null,
+    isNew ? (draft?.sourceId ?? null) : null,
+  );
 
   // Existing workout
   useEffect(() => {
@@ -236,6 +244,14 @@ const WorkoutEditor = () => {
           />
         </CardContent>
       </Card>
+
+      {source && (
+        <WorkoutSourceCard
+          compareTo={isNew ? draft : source.finalSnapshot}
+          source={source}
+          unsaved={isNew}
+        />
+      )}
 
       {draft.exercises.length === 0 && (
         <p className={'text-sm text-muted-foreground'}>
