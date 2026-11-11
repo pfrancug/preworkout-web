@@ -134,7 +134,21 @@
       "selectHint": "Wybierz ćwiczenie, aby zobaczyć szczegóły.",
       "commaHint": "Oddzielone przecinkami",
       "variantsHint": "Jeden w linii, od łatwiejszego do trudniejszego",
-      "chain": "Progresja"
+      "chain": "Progresja",
+      "aliases": {
+        "title": "Inne nazwy",
+        "hint": "Alternatywne nazwy, po których ćwiczenie znajdzie wyszukiwarka, raporty, czat i AI (zawsze pokazywana jest nazwa z biblioteki).",
+        "placeholder": "np. Australian Pull-Up",
+        "add": "Dodaj alias",
+        "remove": "Usuń alias {{alias}}",
+        "none": "Brak aliasów.",
+        "saved": "Aliasy zapisane",
+        "empty": "Wpisz nazwę z literami lub cyframi.",
+        "isName": "To już jest nazwa tego ćwiczenia.",
+        "duplicate": "Ten alias już jest na liście.",
+        "taken": "Już używane przez: {{name}}.",
+        "tooltip": "Też"
+      }
     },
     "workouts": {
       "title": "Treningi",

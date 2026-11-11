@@ -60,7 +60,13 @@ export const useExerciseRefs = (text: string) => {
         const ids = await searchExerciseIds(name, 3).catch(() => []);
         const hit = ids
           .map((id) => byId.get(id))
-          .find((e) => e && nameSimilarity(e.name, name) >= MIN_SIMILARITY);
+          .find(
+            (e) =>
+              e &&
+              [e.name, ...e.aliases].some(
+                (n) => nameSimilarity(n, name) >= MIN_SIMILARITY,
+              ),
+          );
         ftsCache.set(name, hit?.id ?? null);
       }),
     ).then(() => !cancelled && setFtsVersion((v) => v + 1));

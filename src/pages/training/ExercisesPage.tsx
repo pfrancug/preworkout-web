@@ -85,6 +85,7 @@ export const ExercisesPage = () => {
             <ExerciseDetails
               byId={byId}
               exercise={selected}
+              exercises={exercises}
               onDelete={() => setToDelete(selected)}
               onEdit={() => setEditing(selected)}
               onNavigate={(e) => setSelectedId(e.id)}

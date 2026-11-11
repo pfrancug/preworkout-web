@@ -5,9 +5,15 @@
  */
 import type { DB } from '../db.ts';
 
+import {
+  nameSimilarity,
+  normalizeExerciseName,
+} from '../../shared/exerciseNames.ts';
+
 interface Row {
   id: string;
   name: string;
+  aliases: string;
   category: string;
   difficulty: string | null;
   measurement: string;
@@ -25,7 +31,7 @@ const POOL_FACTOR = 3;
 /** bm25 weights: id (unindexed), name, aliases, family, muscles, category, equipment, description */
 const BM25 = 'bm25(exercises_fts, 0, 10, 6, 4, 2, 2, 1, 1)';
 
-const SELECT = `SELECT x.id, x.name, x.category, x.difficulty, x.measurement, x.description,
+const SELECT = `SELECT x.id, x.name, x.aliases, x.category, x.difficulty, x.measurement, x.description,
        x.variants, x.muscles, p.name AS prev_name, n.name AS next_name
   FROM exercises x
   LEFT JOIN exercises p ON p.id = x.prev_exercise_id
@@ -83,13 +89,24 @@ const likeRows = (
 
 const compact = (text: string) => searchTerms(text).join('');
 
-/** Exact name first, then names starting with the query, then bm25 order. */
+const aliasList = (r: Pick<Row, 'aliases'>): string[] => {
+  try {
+    return JSON.parse(r.aliases) as string[];
+  } catch {
+    return [];
+  }
+};
+
+/** Exact name / alias first, then names starting with the query, then bm25 order. */
 const nameBoost = (rows: Row[], query: string, limit: number): Row[] => {
   const q = compact(query);
   const score = (r: Row) => {
     const name = compact(r.name);
+    if (name === q || aliasList(r).some((a) => compact(a) === q)) {
+      return 2;
+    }
 
-    return name === q ? 2 : name.startsWith(q) ? 1 : 0;
+    return name.startsWith(q) ? 1 : 0;
   };
 
   return rows
@@ -135,6 +152,7 @@ export const searchExercises = (
 ) =>
   searchExerciseRows(db, query, difficulty, limit).map((r) => ({
     name: r.name,
+    aliases: aliasList(r),
     category: r.category,
     difficulty: r.difficulty,
     measurement: r.measurement,
@@ -147,3 +165,52 @@ export const searchExercises = (
         ? `${r.description.slice(0, DESCRIPTION_LIMIT)}...`
         : r.description,
   }));
+
+export interface ResolvedExercise {
+  id: string;
+  /** Canonical (English) library name — always shown instead of the input. */
+  name: string;
+  match: 'name' | 'alias' | 'search';
+  /** Similarity of the input to the matched name / alias (0..1). */
+  score: number;
+}
+
+/**
+ * Library exercise for a free-text name: exact name, then alias (both
+ * normalized: case, punctuation, spacing, plural), then the best FTS hit
+ * whose name or alias overlaps the input by at least `minSimilarity`.
+ */
+export const resolveExerciseName = (
+  db: DB,
+  input: string,
+  minSimilarity = 0,
+): ResolvedExercise | null => {
+  const key = normalizeExerciseName(input);
+  if (!key) {
+    return null;
+  }
+  const rows = db
+    .prepare('SELECT id, name, aliases FROM exercises WHERE archived = 0')
+    .all() as Pick<Row, 'id' | 'name' | 'aliases'>[];
+  const byName = rows.find((r) => normalizeExerciseName(r.name) === key);
+  if (byName) {
+    return { id: byName.id, name: byName.name, match: 'name', score: 1 };
+  }
+  const byAlias = rows.find((r) =>
+    aliasList(r).some((a) => normalizeExerciseName(a) === key),
+  );
+  if (byAlias) {
+    return { id: byAlias.id, name: byAlias.name, match: 'alias', score: 1 };
+  }
+  for (const hit of searchExerciseRows(db, input, undefined, 5)) {
+    const score = Math.max(
+      nameSimilarity(hit.name, input),
+      ...aliasList(hit).map((a) => nameSimilarity(a, input)),
+    );
+    if (score >= minSimilarity) {
+      return { id: hit.id, name: hit.name, match: 'search', score };
+    }
+  }
+
+  return null;
+};

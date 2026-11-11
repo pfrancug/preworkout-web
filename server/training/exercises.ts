@@ -4,6 +4,7 @@ import type { DB } from './util.ts';
 
 import { randomUUID } from 'node:crypto';
 
+import { normalizeExerciseName } from '../../shared/exerciseNames.ts';
 import { bool, now, parseList } from './util.ts';
 
 // Exercise library
@@ -144,4 +145,104 @@ export const deleteExercise = (db: DB, id: string): DeleteExerciseResult => {
   db.prepare('DELETE FROM exercises WHERE id = ?').run(id);
 
   return 'ok';
+};
+
+// Aliases
+
+/** Exercise that already uses this name or alias (normalized), other than `exceptId`. */
+export const findNameOwner = (
+  db: DB,
+  name: string,
+  exceptId?: string,
+): { id: string; name: string; asAlias: boolean } | null => {
+  const key = normalizeExerciseName(name);
+  if (!key) {
+    return null;
+  }
+  const rows = db
+    .prepare('SELECT id, name, aliases FROM exercises')
+    .all() as Pick<ExerciseRow, 'id' | 'name' | 'aliases'>[];
+  for (const r of rows) {
+    if (r.id === exceptId) {
+      continue;
+    }
+    if (normalizeExerciseName(r.name) === key) {
+      return { id: r.id, name: r.name, asAlias: false };
+    }
+    if (parseList(r.aliases).some((a) => normalizeExerciseName(a) === key)) {
+      return { id: r.id, name: r.name, asAlias: true };
+    }
+  }
+
+  return null;
+};
+
+export type SetAliasesResult =
+  | { ok: true; exercise: IExercise }
+  | {
+      ok: false;
+      status: 400 | 404 | 409;
+      error: string;
+      alias?: string;
+      exercise?: string;
+    };
+
+/**
+ * Replace the aliases of an exercise. Rejected: empty / duplicate aliases
+ * (normalized), the exercise's own name, and names / aliases of other exercises.
+ */
+export const setExerciseAliases = (
+  db: DB,
+  id: string,
+  aliases: string[],
+): SetAliasesResult => {
+  const exercise = getExercise(db, id);
+  if (!exercise) {
+    return { ok: false, status: 404, error: 'Exercise not found' };
+  }
+  const clean = aliases.map((a) => a.replace(/\s+/g, ' ').trim());
+  const own = normalizeExerciseName(exercise.name);
+  const seen = new Set<string>();
+  for (const alias of clean) {
+    const key = normalizeExerciseName(alias);
+    if (seen.has(key)) {
+      return { ok: false, status: 400, error: 'Duplicate alias', alias };
+    }
+    seen.add(key);
+    // Aliases already on the exercise (seeded ones may differ only in punctuation) stay
+    if (exercise.aliases.includes(alias)) {
+      continue;
+    }
+    if (!key) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Alias needs letters or digits',
+        alias,
+      };
+    }
+    if (key === own) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Alias equals the exercise name',
+        alias,
+      };
+    }
+    const owner = findNameOwner(db, alias, id);
+    if (owner) {
+      return {
+        ok: false,
+        status: 409,
+        error: `"${alias}" is already ${owner.asAlias ? 'an alias of' : 'the name of'} ${owner.name}`,
+        alias,
+        exercise: owner.name,
+      };
+    }
+  }
+  db.prepare(
+    'UPDATE exercises SET aliases = ?, updated_at = ? WHERE id = ?',
+  ).run(JSON.stringify(clean), now(), id);
+
+  return { ok: true, exercise: getExercise(db, id) as IExercise };
 };

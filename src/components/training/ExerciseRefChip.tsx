@@ -53,6 +53,15 @@ export const ExerciseRefChip = ({ exercise, byId }: ExerciseRefChipProps) => {
 
           <p className={'opacity-80'}>{kind.join(' · ')}</p>
 
+          {exercise.aliases.length > 0 && (
+            <p>
+              <span className={'opacity-70'}>
+                {`${t('training.exercises.aliases.tooltip')}: `}
+              </span>
+              {exercise.aliases.join(', ')}
+            </p>
+          )}
+
           {exercise.muscles.length > 0 && (
             <p>
               <span className={'opacity-70'}>

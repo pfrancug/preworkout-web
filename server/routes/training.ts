@@ -1,6 +1,7 @@
 /**
  * Training REST API:
  *   /api/exercises                       exercise library (shared by all people)
+ *   /api/exercises/:id/aliases           PUT alternative names (validated, no collisions)
  *   /api/people/:personId/plans          training plans
  *   /api/people/:personId/workouts       workout logs
  */
@@ -11,6 +12,7 @@ import type { ZodType } from 'zod';
 import { Hono as HonoApp } from 'hono';
 
 import {
+  exerciseAliasesSchema,
   exerciseInputSchema,
   planInputSchema,
   workoutInputSchema,
@@ -92,6 +94,14 @@ export const createExerciseRoutes = (db: DB) => {
       return c.json({ error: `Unknown exercise: ${missing[0]}` }, 400);
     }
 
+    const owner = exercisesRepo.findNameOwner(db, parsed.data.name);
+    if (owner?.asAlias) {
+      return c.json(
+        { error: `"${parsed.data.name}" is already an alias of ${owner.name}` },
+        409,
+      );
+    }
+
     return c.json(exercisesRepo.createExercise(db, parsed.data), 201);
   });
 
@@ -112,11 +122,41 @@ export const createExerciseRoutes = (db: DB) => {
     if (missing.length > 0) {
       return c.json({ error: `Unknown exercise: ${missing[0]}` }, 400);
     }
+    const owner = exercisesRepo.findNameOwner(db, parsed.data.name, id);
+    if (owner?.asAlias) {
+      return c.json(
+        { error: `"${parsed.data.name}" is already an alias of ${owner.name}` },
+        409,
+      );
+    }
     const exercise = exercisesRepo.updateExercise(db, id, parsed.data);
 
     return exercise
       ? c.json(exercise)
       : c.json({ error: 'Exercise not found' }, 404);
+  });
+
+  app.put('/exercises/:id/aliases', async (c) => {
+    const parsed = await parseBody(c, exerciseAliasesSchema);
+    if ('response' in parsed) {
+      return parsed.response;
+    }
+    const result = exercisesRepo.setExerciseAliases(
+      db,
+      c.req.param('id'),
+      parsed.data.aliases,
+    );
+
+    return result.ok
+      ? c.json(result.exercise)
+      : c.json(
+          {
+            error: result.error,
+            alias: result.alias,
+            exercise: result.exercise,
+          },
+          result.status,
+        );
   });
 
   app.delete('/exercises/:id', (c) => {

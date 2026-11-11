@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card';
 import { ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { ExerciseAliasesEditor } from './ExerciseAliasesEditor';
 import { ExerciseBadges } from './ExerciseBadges';
 import { ProgressionChain } from './ProgressionChain';
 
@@ -13,6 +14,7 @@ import { ProgressionChain } from './ProgressionChain';
 export const ExerciseDetails = ({
   exercise,
   byId,
+  exercises,
   onNavigate,
   onEdit,
   onDelete,
@@ -102,11 +104,11 @@ export const ExerciseDetails = ({
           </div>
         )}
 
-        {exercise.aliases.length > 0 && (
-          <p className={'text-xs text-muted-foreground'}>
-            {exercise.aliases.join(', ')}
-          </p>
-        )}
+        <ExerciseAliasesEditor
+          exercise={exercise}
+          exercises={exercises}
+          key={exercise.id}
+        />
 
         {exercise.links.length > 0 && (
           <div className={'space-y-1'}>

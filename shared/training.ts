@@ -66,6 +66,11 @@ export const exerciseInputSchema = z.object({
 
 export type IExerciseInput = z.infer<typeof exerciseInputSchema>;
 
+/** PUT /api/exercises/:id/aliases (alternative names, matched like the name). */
+export const exerciseAliasesSchema = z.object({
+  aliases: z.array(text(80).min(1)).max(30),
+});
+
 export interface IExerciseLink {
   source: string;
   type: string;

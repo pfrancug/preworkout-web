@@ -162,6 +162,7 @@ export interface ExerciseFormDialogProps {
 export interface ExerciseDetailsProps {
   exercise: IExercise;
   byId: Map<string, IExercise>;
+  exercises: IExercise[];
   onNavigate: (exercise: IExercise) => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -180,6 +181,12 @@ export interface UnsavedChangesDialogProps {
 
 export interface TermTextProps {
   text: string;
+}
+
+export interface ExerciseAliasesEditorProps {
+  exercise: IExercise;
+  /** Whole library, for collision checks */
+  exercises: IExercise[];
 }
 
 export interface ExerciseRefChipProps {

@@ -15,7 +15,7 @@ import type { DB } from '../db.ts';
 import { z } from 'zod';
 
 import { PLAN_CHANGE_OPS } from '../../shared/training.ts';
-import { searchExerciseRows } from './knowledge.ts';
+import { resolveExerciseName } from './knowledge.ts';
 import { planAdherence, planTargetsVsResults } from './planFacts.ts';
 import { getNotes } from './tools.ts';
 
@@ -188,20 +188,12 @@ export const adjustmentFacts = (
   };
 };
 
-/** Library exercise by exact name, else the best full-text match. */
+/** Library exercise by name / alias (canonical name back), else the best full-text match. */
 const findExercise = (
   db: DB,
   name: string,
 ): { id: string; name: string } | null => {
-  const exact = db
-    .prepare(
-      'SELECT id, name FROM exercises WHERE lower(name) = lower(?) AND archived = 0',
-    )
-    .get(name.trim()) as { id: string; name: string } | undefined;
-  if (exact) {
-    return exact;
-  }
-  const hit = searchExerciseRows(db, name, undefined, 1)[0];
+  const hit = resolveExerciseName(db, name);
 
   return hit ? { id: hit.id, name: hit.name } : null;
 };

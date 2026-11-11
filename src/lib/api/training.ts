@@ -47,6 +47,21 @@ export const updateExercise = async (
   return exercise;
 };
 
+/** Replace the aliases (alternative names) of an exercise; 409 on a collision. */
+export const setExerciseAliases = async (
+  id: string,
+  aliases: string[],
+): Promise<IExercise> => {
+  const exercise = await request<IExercise>(
+    'PUT',
+    `/exercises/${encodeURIComponent(id)}/aliases`,
+    { aliases },
+  );
+  await invalidateResource(EXERCISES_KEY);
+
+  return exercise;
+};
+
 export const deleteExercise = async (id: string): Promise<void> => {
   await request('DELETE', `/exercises/${encodeURIComponent(id)}`);
   await invalidateResource(EXERCISES_KEY);

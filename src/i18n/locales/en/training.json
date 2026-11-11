@@ -134,7 +134,21 @@
       "selectHint": "Select an exercise to see details.",
       "commaHint": "Comma separated",
       "variantsHint": "One per line, easier → harder",
-      "chain": "Progression"
+      "chain": "Progression",
+      "aliases": {
+        "title": "Also known as",
+        "hint": "Other names that find this exercise in search, reports, chat and AI (the library name is always shown).",
+        "placeholder": "e.g. Australian Pull-Up",
+        "add": "Add alias",
+        "remove": "Remove alias {{alias}}",
+        "none": "No aliases yet.",
+        "saved": "Aliases saved",
+        "empty": "Enter a name with letters or digits.",
+        "isName": "That is already the name of this exercise.",
+        "duplicate": "This alias is already on the list.",
+        "taken": "Already used by {{name}}.",
+        "tooltip": "Also"
+      }
     },
     "workouts": {
       "title": "Workouts",

@@ -23,7 +23,7 @@ export const SAFETY_RULE =
  * [[Name]] so the UI can resolve them against the database and show details.
  */
 export const EXERCISE_NAME_RULE =
-  'Exercise names: always write them exactly as in FACTS / tool results / the library (English, same spelling and capitalization), never translate them, and wrap every exercise name in double square brackets, e.g. [[Pull-Up]] or [[Australian Pull-Up]] — also in tables. Do not wrap anything else in [[ ]].';
+  'Exercise names: always write them exactly as in FACTS / tool results / the library (English, same spelling and capitalization), never translate them, use the canonical library name instead of an alias (e.g. [[Inverted Row]], not Australian Pull-Up), and wrap every exercise name in double square brackets, e.g. [[Pull-Up]] or [[Inverted Row]] — also in tables. Do not wrap anything else in [[ ]].';
 
 /** Report headings in the UI language (the model copies them verbatim). */
 const HEADINGS: Record<
