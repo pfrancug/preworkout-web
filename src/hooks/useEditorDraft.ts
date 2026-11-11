@@ -67,6 +67,20 @@ export const writeDraftNow = async <T>(
   );
 };
 
+/** Drops an editor's draft (local + server) without the editor being open. */
+export const dropDraftNow = async (
+  personId: string,
+  kind: DraftKind,
+  key: string,
+): Promise<void> => {
+  try {
+    localStorage.removeItem(storageKey(personId, kind, key));
+  } catch {
+    // storage unavailable
+  }
+  await removeDraft(personId, kind, key).catch(() => undefined);
+};
+
 /**
  * Draft of an editor (plan / workout): every change is written synchronously
  * to localStorage (a reload cannot lose it) and, debounced, to the drafts

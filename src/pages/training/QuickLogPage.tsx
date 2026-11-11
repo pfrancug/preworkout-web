@@ -14,19 +14,13 @@ import { useAiStatus } from '@hooks/useAiStatus';
 import { writeDraftNow } from '@hooks/useEditorDraft';
 import { useExercises } from '@hooks/useExercises';
 import { aiErrorText, streamAiSse } from '@lib/ai';
-import { quickLogStreamUrl, setExerciseAliases } from '@lib/api';
-import { aliasProblem } from '@lib/exerciseAliases';
-import {
-  applyPicks,
-  effectiveEntry,
-  entryKey,
-  unresolvedCount,
-} from '@lib/quickLog';
+import { quickLogStreamUrl } from '@lib/api';
+import { applyPicks, unresolvedCount } from '@lib/quickLog';
+import { saveQuickLogAliases } from '@lib/quickLogAliases';
 import { ArrowLeft, ArrowRight, Loader2, Sparkles, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
 
 interface QuickLogState {
   text: string;
@@ -124,36 +118,13 @@ export const QuickLogPage = () => {
       return;
     }
     setOpening(true);
-    // Chosen "add as alias" names, grouped per exercise
-    const additions = new Map<string, string[]>();
-    for (const entry of result.entries) {
-      const key = entryKey(entry);
-      const eff = effectiveEntry(entry, state.picks[key]);
-      const exercise = eff.id ? byId.get(eff.id) : undefined;
-      if (!state.aliases[key] || !exercise) {
-        continue;
-      }
-      if (!aliasProblem(exercises, exercise, entry.written)) {
-        additions.set(exercise.id, [
-          ...(additions.get(exercise.id) ?? []),
-          entry.written.trim(),
-        ]);
-      }
-    }
-    for (const [id, names] of additions) {
-      const exercise = byId.get(id);
-      if (!exercise) {
-        continue;
-      }
-      const unique = names.filter(
-        (n, i) =>
-          names.findIndex((m) => m.toLowerCase() === n.toLowerCase()) === i,
-      );
-      await setExerciseAliases(id, [...exercise.aliases, ...unique]).catch(
-        (err: unknown) =>
-          toast.error(err instanceof Error ? err.message : String(err)),
-      );
-    }
+    await saveQuickLogAliases(
+      result,
+      state.picks,
+      state.aliases,
+      exercises,
+      byId,
+    );
     const workout = applyPicks(result, state.picks);
     await writeDraftNow(
       activePersonId,

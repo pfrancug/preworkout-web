@@ -118,3 +118,46 @@ export const setsSummary = (
 
   return `${values.join(', ')}${reps}${load}${assistance}${restText}`;
 };
+
+/**
+ * Workout content without ids (exercise row ids, random superset ids), to tell
+ * whether a saved workout still matches a snapshot.
+ */
+const workoutContent = (w: IWorkoutInput) => {
+  const groups = new Map<string, number>();
+
+  return {
+    date: w.date,
+    title: w.title,
+    durationMin: w.durationMin,
+    rpe: w.rpe,
+    notes: w.notes,
+    exercises: w.exercises.map((e) => {
+      let group: number | null = null;
+      if (e.groupId) {
+        group = groups.get(e.groupId) ?? groups.size;
+        groups.set(e.groupId, group);
+      }
+
+      return {
+        exerciseId: e.exerciseId,
+        variant: e.variant,
+        notes: e.notes,
+        group,
+        sequence: e.sequence,
+        sets: e.sets.map((set) =>
+          Object.fromEntries(
+            Object.entries(set).sort(([x], [y]) => x.localeCompare(y)),
+          ),
+        ),
+      };
+    }),
+  };
+};
+
+/** Same content (dates, numbers, exercises, sets, notes), ids ignored. */
+export const sameWorkoutContent = (
+  a: IWorkoutInput,
+  b: IWorkoutInput,
+): boolean =>
+  JSON.stringify(workoutContent(a)) === JSON.stringify(workoutContent(b));

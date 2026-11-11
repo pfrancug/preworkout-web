@@ -356,6 +356,20 @@
         "image": "zdjęcie",
         "gif": "animacja"
       }
+    },
+    "reprocess": {
+      "button": "Przetwórz ponownie",
+      "title": "Przetwórz ponownie: {{title}}",
+      "description": "Ponownie odczytaj oryginalną notatkę szybkiego zapisu modelem AI, sprawdź wynik i nadpisz ten trening na miejscu (ten sam trening, data i powiązanie z kalendarzem).",
+      "note": "Oryginalna notatka",
+      "noteHint": "Zapisana przy treningu i nigdy nie zmieniana; ponowne przetworzenie jej nie zmienia.",
+      "run": "Przetwórz ponownie",
+      "noSource": "Ten trening nie powstał z notatki szybkiego zapisu.",
+      "overwrite": "Nadpisz trening",
+      "confirmTitle": "Nadpisać ten trening?",
+      "confirm": "Ćwiczenia, serie, tytuł, czas trwania i notatki zostaną zastąpione nowym odczytem. Data, powiązanie z kalendarzem, kategoria, dzień planu i RPE sesji zostają.",
+      "editedWarning": "Ten trening był edytowany po pierwszym zapisie. Te ręczne zmiany przepadną.",
+      "done": "Trening nadpisany nowym odczytem"
     }
   }
 }

@@ -6,6 +6,11 @@
  * mapped to library ids. Only the immutable source record (pasted notes +
  * parse, `workout_sources`) is saved; the client puts the result into the
  * new-workout draft for review. No model = clear error, no fallback.
+ *
+ * Reprocess (`workoutId` instead of `text`): parses the stored note of that
+ * workout's source record again. The source record stays as it is (no new
+ * record either); the client reviews the result and overwrites the workout
+ * with PUT …/workouts/:id.
  */
 import type { IQuickLogResult } from '../../shared/quickLog.ts';
 import type { DB } from '../db.ts';
@@ -28,15 +33,22 @@ import {
 import { aiSseResponse } from '../ai/stream.ts';
 import { AI_TASK_CONFIG } from '../ai/tasks.ts';
 import { todayKey } from '../analytics/index.ts';
-import { createWorkoutSource } from '../training/sources.ts';
+import {
+  createWorkoutSource,
+  getSourceOfWorkout,
+} from '../training/sources.ts';
 
 type PersonApp = Hono<{ Variables: { personId: string } }>;
 
-const requestSchema = z.object({
-  provider: z.enum(AI_PROVIDERS),
-  lang: z.string().max(10),
-  text: z.string().trim().min(1).max(4000),
-});
+const requestSchema = z
+  .object({
+    provider: z.enum(AI_PROVIDERS),
+    lang: z.string().max(10),
+    text: z.string().trim().max(4000).optional(),
+    /** Reprocess the stored note of this workout instead of `text` */
+    workoutId: z.string().min(1).max(64).optional(),
+  })
+  .refine((b) => !!b.workoutId || !!b.text, { message: 'text required' });
 
 interface Part {
   type: string;
@@ -53,6 +65,13 @@ export const registerQuickLogRoutes = (person: PersonApp, db: DB) => {
       return c.json({ error: 'Invalid request body' }, 400);
     }
     const body = parsed.data;
+    const reprocess = body.workoutId
+      ? getSourceOfWorkout(db, c.get('personId'), body.workoutId)
+      : null;
+    if (body.workoutId && !reprocess) {
+      return c.json({ error: 'This workout has no quick-log note' }, 404);
+    }
+    const sourceText = reprocess ? reprocess.sourceText : (body.text ?? '');
 
     let resolved;
     try {
@@ -68,7 +87,7 @@ export const registerQuickLogRoutes = (person: PersonApp, db: DB) => {
     const system = quickLogSystemPrompt(body.lang, today);
     const notes: ModelMessage = {
       role: 'user',
-      content: `Workout notes:\n"""\n${body.text}\n"""\n\n${QUICK_LOG_SEARCH_MESSAGE}`,
+      content: `Workout notes:\n"""\n${sourceText}\n"""\n\n${QUICK_LOG_SEARCH_MESSAGE}`,
     };
 
     return aiSseResponse({
@@ -127,10 +146,20 @@ export const registerQuickLogRoutes = (person: PersonApp, db: DB) => {
           );
         }
 
-        const built = buildQuickLog(db, output.data, today, body.text);
+        const built = buildQuickLog(db, output.data, today, sourceText);
+        if (reprocess) {
+          // The stored source stays unchanged; nothing new is recorded
+          const quickLog: IQuickLogResult = {
+            ...built,
+            workout: { ...built.workout, sourceId: null },
+            sourceId: reprocess.id,
+          };
+
+          return { quickLog };
+        }
         // Immutable record, kept even if the workout is never saved
         const sourceId = createWorkoutSource(db, c.get('personId'), {
-          sourceText: body.text,
+          sourceText,
           aiOutput: {
             modelOutput: json,
             entries: built.entries.map((e) => ({

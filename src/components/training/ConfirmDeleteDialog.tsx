@@ -18,6 +18,8 @@ export const ConfirmDeleteDialog = ({
   title,
   description,
   confirmLabel,
+  confirmIcon,
+  children,
   onOpenChange,
   onConfirm,
 }: ConfirmDeleteDialogProps) => {
@@ -41,6 +43,8 @@ export const ConfirmDeleteDialog = ({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
+        {children}
+
         <DialogFooter>
           <Button onClick={() => onOpenChange(false)} variant={'outline'}>
             {t('common.cancel')}
@@ -54,7 +58,7 @@ export const ConfirmDeleteDialog = ({
             {isDeleting ? (
               <Loader2 className={'mr-2 h-4 w-4 animate-spin'} />
             ) : (
-              <Trash2 className={'mr-2 h-4 w-4'} />
+              (confirmIcon ?? <Trash2 className={'mr-2 h-4 w-4'} />)
             )}
             {confirmLabel ?? t('common.delete')}
           </Button>

@@ -23,6 +23,7 @@ import {
   Gauge,
   Loader2,
   Pencil,
+  RefreshCw,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -105,6 +106,16 @@ const WorkoutView = ({ workoutId }: { workoutId: string }) => {
               <ArrowLeft className={'mr-2 h-4 w-4'} />
               {t('training.workouts.title')}
             </Button>
+
+            {source && (
+              <Button
+                onClick={() => navigate(`/workouts/${workoutId}/reprocess`)}
+                variant={'outline'}
+              >
+                <RefreshCw className={'mr-2 h-4 w-4'} />
+                {t('training.reprocess.button')}
+              </Button>
+            )}
 
             <Button onClick={edit}>
               <Pencil className={'mr-2 h-4 w-4'} />

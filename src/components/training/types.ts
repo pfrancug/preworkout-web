@@ -113,6 +113,10 @@ export interface ConfirmDeleteDialogProps {
   description: string;
   /** Confirm button text (default: Delete) */
   confirmLabel?: string;
+  /** Confirm button icon (default: trash) */
+  confirmIcon?: ReactNode;
+  /** Extra content under the description (e.g. a warning) */
+  children?: ReactNode;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => Promise<void>;
 }

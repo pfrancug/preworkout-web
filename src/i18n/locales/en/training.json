@@ -348,6 +348,20 @@
         "image": "image",
         "gif": "animation"
       }
+    },
+    "reprocess": {
+      "button": "Reprocess",
+      "title": "Reprocess: {{title}}",
+      "description": "Parse the original quick-log note again with the AI model, review the result and overwrite this workout in place (same workout, date and calendar link).",
+      "note": "Original note",
+      "noteHint": "Stored with the workout and never changed; reprocessing does not change it.",
+      "run": "Reprocess",
+      "noSource": "This workout was not created from a quick-log note.",
+      "overwrite": "Overwrite workout",
+      "confirmTitle": "Overwrite this workout?",
+      "confirm": "Its exercises, sets, title, length and notes are replaced by the new parse. The date, calendar link, category, plan day and session RPE stay.",
+      "editedWarning": "This workout was edited after it was first saved. Those manual edits will be lost.",
+      "done": "Workout overwritten with the new parse"
     }
   }
 }
