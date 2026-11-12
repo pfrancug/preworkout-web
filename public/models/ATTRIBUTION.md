@@ -1,6 +1,6 @@
 # Muscle model — licence and attribution
 
-The file `muscles-ecorche-v1.glb` is an adaptation of **Écorché**.
+The file `muscles-ecorche-v2.glb` is an adaptation of **Écorché**.
 
 > Écorché (https://github.com/Charleeh/ecorche), CC BY-SA 4.0. Based on BodyParts3D, © The Database Center for Life Science, CC BY 4.0, and Z-Anatomy by Gauthier Kervyn, CC BY-SA 4.0.
 

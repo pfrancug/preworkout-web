@@ -1,9 +1,9 @@
-export const MUSCLE_MODEL_URL = '/models/muscles-ecorche-v1.glb';
-export const MUSCLE_MODEL_CACHE = 'pw-models-v1';
+export const MUSCLE_MODEL_URL = '/models/muscles-ecorche-v2.glb';
+export const MUSCLE_MODEL_CACHE = 'pw-models-v2';
 
 /** Cache the GLB in Cache Storage (HTTPS / localhost). HTTP immutable headers also apply. */
 export const precacheMuscleModel = async (): Promise<void> => {
-  if (!('caches' in window)) {
+  if (!('caches' in window) || import.meta.env.DEV) {
     return;
   }
   try {
@@ -18,6 +18,21 @@ export const precacheMuscleModel = async (): Promise<void> => {
 
 export const registerModelServiceWorker = (): void => {
   if (!('serviceWorker' in navigator)) {
+    return;
+  }
+  // A cache-first worker in Vite dev will keep a stale GLB after we replace
+  // the file on disk — skip it locally and drop any leftover registration.
+  if (import.meta.env.DEV) {
+    void navigator.serviceWorker.getRegistrations().then((regs) => {
+      for (const reg of regs) {
+        if (reg.active?.scriptURL.endsWith('/sw-models.js')) {
+          void reg.unregister();
+        }
+      }
+    });
+    void caches.delete(MUSCLE_MODEL_CACHE);
+    void caches.delete('pw-models-v1');
+
     return;
   }
   void navigator.serviceWorker.register('/sw-models.js').catch(() => {
