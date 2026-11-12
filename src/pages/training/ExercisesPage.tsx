@@ -17,7 +17,7 @@ import { Switch } from '@components/ui/switch';
 import { useExercises } from '@hooks/useExercises';
 import { deleteExercise } from '@lib/api';
 import { BookOpen, Plus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -42,6 +42,16 @@ export const ExercisesPage = () => {
   const [toDelete, setToDelete] = useState<IExercise | null>(null);
 
   const selected = selectedId ? byId.get(selectedId) : undefined;
+
+  const handleSelect = useCallback((exercise: IExercise) => {
+    setSelectedId(exercise.id);
+  }, []);
+
+  const handleSheetOpenChange = useCallback((open: boolean) => {
+    if (!open) {
+      setSelectedId(null);
+    }
+  }, []);
 
   const handleDelete = async () => {
     if (!toDelete) {
@@ -76,7 +86,7 @@ export const ExercisesPage = () => {
         byId={byId}
         className={'h-[70vh] min-w-0'}
         exercises={exercises}
-        onSelect={(e) => setSelectedId(e.id)}
+        onSelect={handleSelect}
         selectedId={selectedId}
         showArchived={showArchived}
         toolbar={
@@ -89,14 +99,7 @@ export const ExercisesPage = () => {
         }
       />
 
-      <Sheet
-        open={!!selected}
-        onOpenChange={(open) => {
-          if (!open) {
-            setSelectedId(null);
-          }
-        }}
-      >
+      <Sheet onOpenChange={handleSheetOpenChange} open={!!selected}>
         <SheetContent
           className={'w-full gap-0 overflow-y-auto p-4 pt-12 sm:max-w-lg'}
           side={'right'}

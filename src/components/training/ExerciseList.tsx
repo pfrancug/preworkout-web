@@ -1,8 +1,8 @@
 import type { ExerciseListProps } from './types';
 import type { IExercise } from '@lib/api';
+import type { KeyboardEvent } from 'react';
 
 import { Input } from '@components/ui/input';
-import { ScrollArea } from '@components/ui/scroll-area';
 import {
   Select,
   SelectContent,
@@ -19,8 +19,9 @@ import {
 import { useExerciseSearch } from '@hooks/useExerciseSearch';
 import { matchesExercise } from '@lib/training';
 import { cn } from '@lib/utils';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -30,8 +31,10 @@ import {
 import { ExerciseBadges } from './ExerciseBadges';
 import { ExerciseMuscleTags } from './ExerciseMuscleTags';
 
-/** One compact row: name truncates; badges stay on the same line; meta is a consistent extra column/line. */
-const ExerciseListRow = ({ exercise }: { exercise: IExercise }) => (
+/** Approximate two-line compact row (name + chips). Measured per row when mounted. */
+const ROW_ESTIMATE = 58;
+
+const ExerciseListRow = memo(({ exercise }: { exercise: IExercise }) => (
   <div className={'flex min-w-0 flex-col gap-0.5'}>
     <div className={'flex min-w-0 items-center gap-2'}>
       <span className={'min-w-0 truncate text-sm font-medium'}>
@@ -42,7 +45,44 @@ const ExerciseListRow = ({ exercise }: { exercise: IExercise }) => (
 
     <ExerciseMuscleTags compact className={'min-w-0'} exercise={exercise} />
   </div>
+));
+ExerciseListRow.displayName = 'ExerciseListRow';
+
+const ExerciseListItem = memo(
+  ({
+    exercise,
+    selected,
+    onSelect,
+  }: {
+    exercise: IExercise;
+    selected: boolean;
+    onSelect: (exercise: IExercise) => void;
+  }) => {
+    const handleSelect = () => onSelect(exercise);
+    const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        onSelect(exercise);
+      }
+    };
+
+    return (
+      <div
+        onClick={handleSelect}
+        onKeyDown={handleKeyDown}
+        role={'button'}
+        tabIndex={0}
+        className={cn(
+          'flex w-full min-w-0 cursor-pointer flex-col gap-0.5 px-3 py-2 text-left transition-colors hover:bg-accent',
+          selected && 'bg-accent',
+        )}
+      >
+        <ExerciseListRow exercise={exercise} />
+      </div>
+    );
+  },
 );
+ExerciseListItem.displayName = 'ExerciseListItem';
 
 /** Searchable, filterable exercise list (picker dialog + library page). */
 export const ExerciseList = ({
@@ -61,6 +101,7 @@ export const ExerciseList = ({
   const [dataset, setDataset] = useState(NONE_VALUE);
   /** Ranked FTS5 ids; null = empty query or not ready (client filter). */
   const rankedIds = useExerciseSearch(query);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const filtered = useMemo(() => {
     const keep = (e: IExercise) =>
@@ -88,6 +129,14 @@ export const ExerciseList = ({
     query,
     rankedIds,
   ]);
+
+  const virtualizer = useVirtualizer({
+    count: filtered.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_ESTIMATE,
+    overscan: 8,
+    getItemKey: (index) => filtered[index]?.id ?? index,
+  });
 
   const selectTriggerClass =
     'min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate';
@@ -205,37 +254,46 @@ export const ExerciseList = ({
         {toolbar}
       </div>
 
-      <ScrollArea className={'min-h-0 min-w-0 flex-1 rounded-md border'}>
-        {filtered.length === 0 ? (
+      {filtered.length === 0 ? (
+        <div className={'min-h-0 min-w-0 flex-1 rounded-md border'}>
           <p className={'p-4 text-sm text-muted-foreground'}>
             {t('training.picker.noResults')}
           </p>
-        ) : (
-          <ul className={'divide-y'}>
-            {filtered.map((exercise) => (
-              <li key={exercise.id}>
+        </div>
+      ) : (
+        <div
+          className={'min-h-0 min-w-0 flex-1 overflow-y-auto rounded-md border'}
+          ref={scrollRef}
+        >
+          <div
+            className={'relative w-full'}
+            style={{ height: virtualizer.getTotalSize() }}
+          >
+            {virtualizer.getVirtualItems().map((item) => {
+              const exercise = filtered[item.index];
+              if (!exercise) {
+                return null;
+              }
+
+              return (
                 <div
-                  onClick={() => onSelect(exercise)}
-                  role={'button'}
-                  tabIndex={0}
-                  className={cn(
-                    'flex w-full min-w-0 cursor-pointer flex-col gap-0.5 px-3 py-2 text-left transition-colors hover:bg-accent',
-                    exercise.id === selectedId && 'bg-accent',
-                  )}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onSelect(exercise);
-                    }
-                  }}
+                  className={'absolute top-0 left-0 w-full border-b'}
+                  data-index={item.index}
+                  key={exercise.id}
+                  ref={virtualizer.measureElement}
+                  style={{ transform: `translateY(${item.start}px)` }}
                 >
-                  <ExerciseListRow exercise={exercise} />
+                  <ExerciseListItem
+                    exercise={exercise}
+                    onSelect={onSelect}
+                    selected={exercise.id === selectedId}
+                  />
                 </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </ScrollArea>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

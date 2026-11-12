@@ -36,6 +36,7 @@
     "@react-three/drei": "10.7.9",
     "@react-three/fiber": "9.8.2",
     "@tanstack/react-table": "8.21.3",
+    "@tanstack/react-virtual": "^3.14.26",
     "@vercel/functions": "^3.11.1",
     "ai": "6.0.116",
     "class-variance-authority": "0.7.1",
