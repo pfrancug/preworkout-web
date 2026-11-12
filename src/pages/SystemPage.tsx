@@ -1,3 +1,4 @@
+import { PageContainer } from '@components/PageContainer';
 import { ModelList } from '@components/system/ModelList';
 import { PipelineSteps } from '@components/system/PipelineSteps';
 import { ResourcesPanel } from '@components/system/ResourcesPanel';
@@ -42,7 +43,7 @@ export const SystemPage = () => {
   const healthy = status?.pipeline.every((s) => s.status !== 'error') ?? false;
 
   return (
-    <div className={'flex w-full flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6'}>
+    <PageContainer className={'gap-4 p-4 lg:gap-6 lg:p-6'}>
       <div className={'flex flex-wrap items-start justify-between gap-3'}>
         <div className={'space-y-1'}>
           <div className={'flex items-center gap-3'}>
@@ -96,6 +97,6 @@ export const SystemPage = () => {
           </aside>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 };

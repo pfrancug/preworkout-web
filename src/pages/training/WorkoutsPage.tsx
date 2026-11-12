@@ -1,5 +1,6 @@
 import type { ITrainingPlan } from '@lib/api';
 
+import { PageContainer } from '@components/PageContainer';
 import { PageHeader } from '@components/training/PageHeader';
 import { Button } from '@components/ui/button';
 import {
@@ -52,11 +53,7 @@ export const WorkoutsPage = () => {
     });
 
   return (
-    <div
-      className={
-        'mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3 p-3 sm:gap-6 sm:p-6'
-      }
-    >
+    <PageContainer className={'gap-3 p-3 sm:gap-6 sm:p-6'}>
       <PageHeader
         description={t('training.workouts.description')}
         icon={<Dumbbell className={'h-8 w-8 text-primary'} />}
@@ -203,6 +200,6 @@ export const WorkoutsPage = () => {
           );
         })}
       </div>
-    </div>
+    </PageContainer>
   );
 };

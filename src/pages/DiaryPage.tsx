@@ -1,4 +1,5 @@
 import { DataTable } from '@components/dataTable/DataTable';
+import { PageContainer } from '@components/PageContainer';
 import { Button } from '@components/ui/button';
 import { useDataSet } from '@contexts/useDataSet';
 import { getColumns } from '@data/columns';
@@ -12,11 +13,7 @@ export const DiaryPage = () => {
   const columns = useMemo(() => getColumns(t), [t]);
 
   return (
-    <div
-      className={
-        'mx-auto w-full max-w-3xl flex flex-1 flex-col gap-4 p-4 lg:gap-8 lg:p-6'
-      }
-    >
+    <PageContainer className={'gap-4 p-4 lg:gap-8 lg:p-6'} width={'narrow'}>
       <div className={'space-y-1'}>
         <h1 className={'text-3xl font-bold tracking-tight'}>
           {t('diary.title')}
@@ -43,6 +40,6 @@ export const DiaryPage = () => {
           setDataSet={setDataSet}
         />
       </div>
-    </div>
+    </PageContainer>
   );
 };

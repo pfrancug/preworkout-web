@@ -32,26 +32,15 @@ import { ExerciseMuscleTags } from './ExerciseMuscleTags';
 
 /** One compact row: name truncates; badges stay on the same line; meta is a consistent extra column/line. */
 const ExerciseListRow = ({ exercise }: { exercise: IExercise }) => (
-  <div
-    className={
-      'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 sm:grid-cols-[minmax(8rem,1.2fr)_minmax(0,1fr)_auto]'
-    }
-  >
-    <span className={'col-start-1 min-w-0 truncate text-sm font-medium'}>
-      {exercise.name}
-    </span>
+  <div className={'flex min-w-0 flex-col gap-0.5'}>
+    <div className={'flex min-w-0 items-center gap-2'}>
+      <span className={'min-w-0 truncate text-sm font-medium'}>
+        {exercise.name}
+      </span>
+      <ExerciseBadges compact className={'shrink-0'} exercise={exercise} />
+    </div>
 
-    <ExerciseMuscleTags
-      compact
-      exercise={exercise}
-      className={'col-start-1 min-w-0 sm:col-start-2 sm:row-start-1'}
-    />
-
-    <ExerciseBadges
-      compact
-      className={'col-start-2 row-start-1 sm:col-start-3'}
-      exercise={exercise}
-    />
+    <ExerciseMuscleTags compact className={'min-w-0'} exercise={exercise} />
   </div>
 );
 

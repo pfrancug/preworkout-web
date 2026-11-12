@@ -1,11 +1,18 @@
 import type { IExercise } from '@lib/api';
 
+import { PageContainer } from '@components/PageContainer';
 import { ConfirmDeleteDialog } from '@components/training/ConfirmDeleteDialog';
 import { ExerciseDetails } from '@components/training/ExerciseDetails';
 import { ExerciseFormDialog } from '@components/training/ExerciseFormDialog';
 import { ExerciseList } from '@components/training/ExerciseList';
 import { PageHeader } from '@components/training/PageHeader';
 import { Button } from '@components/ui/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '@components/ui/sheet';
 import { Switch } from '@components/ui/switch';
 import { useExercises } from '@hooks/useExercises';
 import { deleteExercise } from '@lib/api';
@@ -52,7 +59,7 @@ export const ExercisesPage = () => {
   };
 
   return (
-    <div className={'flex w-full flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6'}>
+    <PageContainer className={'gap-4 p-4 lg:gap-6 lg:p-6'}>
       <PageHeader
         description={t('training.exercises.description')}
         icon={<BookOpen className={'h-8 w-8 text-primary'} />}
@@ -65,46 +72,53 @@ export const ExercisesPage = () => {
         }
       />
 
-      <div
-        className={
-          selected
-            ? 'grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] xl:grid-cols-[minmax(0,1fr)_minmax(22rem,30rem)]'
-            : 'grid min-h-0 flex-1'
+      <ExerciseList
+        byId={byId}
+        className={'h-[70vh] min-w-0'}
+        exercises={exercises}
+        onSelect={(e) => setSelectedId(e.id)}
+        selectedId={selectedId}
+        showArchived={showArchived}
+        toolbar={
+          <label
+            className={'flex items-center gap-2 text-sm whitespace-nowrap'}
+          >
+            <Switch checked={showArchived} onCheckedChange={setShowArchived} />
+            {t('training.exercises.showArchived')}
+          </label>
         }
-      >
-        <ExerciseList
-          byId={byId}
-          className={'h-[70vh] min-w-0'}
-          exercises={exercises}
-          onSelect={(e) => setSelectedId(e.id)}
-          selectedId={selectedId}
-          showArchived={showArchived}
-          toolbar={
-            <label
-              className={'flex items-center gap-2 text-sm whitespace-nowrap'}
-            >
-              <Switch
-                checked={showArchived}
-                onCheckedChange={setShowArchived}
-              />
-              {t('training.exercises.showArchived')}
-            </label>
-          }
-        />
+      />
 
-        {selected ? (
-          <div className={'min-w-0'}>
-            <ExerciseDetails
-              byId={byId}
-              exercise={selected}
-              exercises={exercises}
-              onDelete={() => setToDelete(selected)}
-              onEdit={() => setEditing(selected)}
-              onNavigate={(e) => setSelectedId(e.id)}
-            />
-          </div>
-        ) : null}
-      </div>
+      <Sheet
+        open={!!selected}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedId(null);
+          }
+        }}
+      >
+        <SheetContent
+          className={'w-full gap-0 overflow-y-auto p-4 pt-12 sm:max-w-lg'}
+          side={'right'}
+        >
+          {selected ? (
+            <>
+              <SheetHeader className={'sr-only'}>
+                <SheetTitle>{selected.name}</SheetTitle>
+              </SheetHeader>
+              <ExerciseDetails
+                byId={byId}
+                className={'border-0 bg-transparent shadow-none'}
+                exercise={selected}
+                exercises={exercises}
+                onDelete={() => setToDelete(selected)}
+                onEdit={() => setEditing(selected)}
+                onNavigate={(e) => setSelectedId(e.id)}
+              />
+            </>
+          ) : null}
+        </SheetContent>
+      </Sheet>
 
       {editing !== undefined && (
         <ExerciseFormDialog
@@ -129,6 +143,6 @@ export const ExercisesPage = () => {
           name: toDelete?.name ?? '',
         })}
       />
-    </div>
+    </PageContainer>
   );
 };

@@ -179,6 +179,7 @@ export interface ExerciseDetailsProps {
   onNavigate: (exercise: IExercise) => void;
   onEdit: () => void;
   onDelete: () => void;
+  className?: string;
 }
 
 export interface DraftStatusProps {

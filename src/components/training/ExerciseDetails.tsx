@@ -3,6 +3,7 @@ import type { ExerciseDetailsProps } from './types';
 import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card';
+import { cn } from '@lib/utils';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -20,11 +21,12 @@ export const ExerciseDetails = ({
   onNavigate,
   onEdit,
   onDelete,
+  className,
 }: ExerciseDetailsProps) => {
   const { t } = useTranslation();
 
   return (
-    <Card>
+    <Card className={cn(className)}>
       <CardHeader className={'gap-2'}>
         <div className={'flex items-start justify-between gap-2'}>
           <CardTitle className={'text-xl'}>{exercise.name}</CardTitle>

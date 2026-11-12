@@ -13,19 +13,78 @@ import {
 
 interface ExerciseMuscleTagsProps {
   exercise: IExercise;
-  /** Compact single-line meta for the library list. */
+  /** Compact single-line chip row for the library list. */
   compact?: boolean;
-  /** Labeled text rows (hover / summary card). */
+  /** Labeled chip rows (hover / summary card). */
   dense?: boolean;
   className?: string;
 }
+
+type ChipKind = 'primary' | 'secondary' | 'equipment';
 
 const join = (parts: string[]): string => parts.join(` ${MIDDLE_DOT} `);
 
 const visibleEquipment = (equipment: string[]): string[] =>
   equipment.filter((token) => classifyToken(token) === 'equipment');
 
-/** Primary (Główne) vs secondary (Pomocnicze) muscle tags; equipment stays separate. */
+const TokenChip = ({
+  kind,
+  token,
+  compact = false,
+}: {
+  kind: ChipKind;
+  token: string;
+  compact?: boolean;
+}) => (
+  <Badge
+    variant={'outline'}
+    className={cn(
+      'max-w-full truncate',
+      compact && 'px-1.5 py-0 text-[11px] leading-4',
+      kind === 'primary' &&
+        'border-transparent bg-primary text-primary-foreground',
+      kind === 'secondary' && 'border-primary/35 bg-primary/15 text-primary',
+      kind === 'equipment' &&
+        'rounded-md border-border bg-transparent font-normal text-muted-foreground',
+    )}
+  >
+    {kind === 'equipment' ? (
+      <Dumbbell aria-hidden className={'size-3 shrink-0 opacity-70'} />
+    ) : null}
+    {token}
+  </Badge>
+);
+
+const ChipRow = ({
+  tokens,
+  kind,
+  compact = false,
+  wrap = false,
+}: {
+  tokens: string[];
+  kind: ChipKind;
+  compact?: boolean;
+  wrap?: boolean;
+}) =>
+  tokens.length > 0 ? (
+    <span
+      className={cn(
+        'flex min-w-0 items-center gap-1',
+        wrap ? 'flex-wrap' : 'flex-nowrap overflow-hidden',
+      )}
+    >
+      {tokens.map((token) => (
+        <TokenChip
+          compact={compact}
+          key={`${kind}-${token}`}
+          kind={kind}
+          token={token}
+        />
+      ))}
+    </span>
+  ) : null;
+
+/** Primary / secondary muscle chips and distinct equipment tags. */
 export const ExerciseMuscleTags = ({
   exercise,
   compact = false,
@@ -36,12 +95,8 @@ export const ExerciseMuscleTags = ({
   const { primary, secondary, unsplit } = splitExerciseMuscles(exercise);
   const muscles = exercise.muscles.filter(Boolean);
   const equipment = visibleEquipment(exercise.equipment);
-
-  if (compact) {
-    if (muscles.length === 0 && equipment.length === 0) {
-      return null;
-    }
-    const muscleTitle = unsplit
+  const title = [
+    unsplit
       ? join(muscles)
       : [
           primary.length
@@ -52,46 +107,45 @@ export const ExerciseMuscleTags = ({
             : '',
         ]
           .filter(Boolean)
-          .join('  |  ');
-    const title = [
-      muscleTitle,
-      equipment.length
-        ? `${t('training.fields.equipment')}: ${join(equipment)}`
-        : '',
-    ]
-      .filter(Boolean)
-      .join('  |  ');
+          .join('  |  '),
+    equipment.length
+      ? `${t('training.fields.equipment')}: ${join(equipment)}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('  |  ');
+
+  if (compact) {
+    if (muscles.length === 0 && equipment.length === 0) {
+      return null;
+    }
+    const chips: { kind: ChipKind; token: string }[] = unsplit
+      ? [
+          ...muscles.map((token) => ({ kind: 'secondary' as const, token })),
+          ...equipment.map((token) => ({ kind: 'equipment' as const, token })),
+        ]
+      : [
+          ...primary.map((token) => ({ kind: 'primary' as const, token })),
+          ...secondary.map((token) => ({ kind: 'secondary' as const, token })),
+          ...equipment.map((token) => ({ kind: 'equipment' as const, token })),
+        ];
 
     return (
-      <span className={cn('min-w-0 truncate text-xs', className)} title={title}>
-        {muscles.length > 0 ? (
-          unsplit ? (
-            <span className={'text-muted-foreground'}>{join(muscles)}</span>
-          ) : (
-            <>
-              <span className={'font-medium text-foreground'}>
-                {join(primary)}
-              </span>
-              {secondary.length > 0 ? (
-                <span className={'text-muted-foreground'}>
-                  {` ${MIDDLE_DOT} ${join(secondary)}`}
-                </span>
-              ) : null}
-            </>
-          )
-        ) : null}
-        {equipment.length > 0 ? (
-          <span className={'text-muted-foreground/80'}>
-            {muscles.length > 0 ? (
-              <span className={'mx-1 text-border'}>{MIDDLE_DOT}</span>
-            ) : null}
-            <Dumbbell
-              aria-hidden
-              className={'mr-0.5 mb-px inline size-3 align-middle opacity-70'}
-            />
-            {join(equipment)}
-          </span>
-        ) : null}
+      <span
+        title={title}
+        className={cn(
+          'flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden',
+          className,
+        )}
+      >
+        {chips.map((chip) => (
+          <TokenChip
+            compact
+            key={`${chip.kind}-${chip.token}`}
+            kind={chip.kind}
+            token={chip.token}
+          />
+        ))}
       </span>
     );
   }
@@ -100,27 +154,29 @@ export const ExerciseMuscleTags = ({
     if (muscles.length === 0 && equipment.length === 0) {
       return null;
     }
-    const row = (label: string, tokens: string[], heavy = false) =>
+    const row = (label: string, tokens: string[], kind: ChipKind) =>
       tokens.length > 0 ? (
-        <p>
-          <span className={'text-muted-foreground'}>{`${label}: `}</span>
-          <span className={heavy ? 'font-medium' : undefined}>
-            {tokens.join(', ')}
-          </span>
-        </p>
+        <div className={'flex min-w-0 flex-wrap items-center gap-1'}>
+          <span className={'text-muted-foreground'}>{`${label}:`}</span>
+          <ChipRow compact wrap kind={kind} tokens={tokens} />
+        </div>
       ) : null;
 
     return (
-      <div className={cn('space-y-0.5', className)}>
+      <div className={cn('space-y-1', className)}>
         {unsplit ? (
-          row(t('training.fields.muscles'), muscles)
+          row(t('training.fields.muscles'), muscles, 'secondary')
         ) : (
           <>
-            {row(t('training.exercises.musclesMain'), primary, true)}
-            {row(t('training.exercises.musclesSecondary'), secondary)}
+            {row(t('training.exercises.musclesMain'), primary, 'primary')}
+            {row(
+              t('training.exercises.musclesSecondary'),
+              secondary,
+              'secondary',
+            )}
           </>
         )}
-        {row(t('training.fields.equipment'), equipment)}
+        {row(t('training.fields.equipment'), equipment, 'equipment')}
       </div>
     );
   }
@@ -129,26 +185,11 @@ export const ExerciseMuscleTags = ({
     return null;
   }
 
-  const group = (
-    label: string,
-    tokens: string[],
-    variant: 'default' | 'secondary' | 'outline',
-    muted = false,
-  ) =>
+  const group = (label: string, tokens: string[], kind: ChipKind) =>
     tokens.length > 0 ? (
       <div className={'space-y-1'}>
         <p className={'text-xs font-medium text-muted-foreground'}>{label}</p>
-        <div className={'flex flex-wrap gap-1'}>
-          {tokens.map((token) => (
-            <Badge
-              className={cn(muted && 'font-normal text-muted-foreground')}
-              key={`${label}-${token}`}
-              variant={variant}
-            >
-              {token}
-            </Badge>
-          ))}
-        </div>
+        <ChipRow wrap kind={kind} tokens={tokens} />
       </div>
     ) : null;
 
@@ -158,16 +199,15 @@ export const ExerciseMuscleTags = ({
         group(t('training.fields.muscles'), muscles, 'secondary')
       ) : (
         <>
-          {group(t('training.exercises.musclesMain'), primary, 'default')}
+          {group(t('training.exercises.musclesMain'), primary, 'primary')}
           {group(
             t('training.exercises.musclesSecondary'),
             secondary,
-            'outline',
-            true,
+            'secondary',
           )}
         </>
       )}
-      {group(t('training.fields.equipment'), equipment, 'outline', true)}
+      {group(t('training.fields.equipment'), equipment, 'equipment')}
     </div>
   );
 };

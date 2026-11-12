@@ -1,6 +1,7 @@
 import type { ITrainingPlanSummary } from '@lib/api';
 
 import { BackgroundBanner } from '@components/ai/BackgroundBanner';
+import { PageContainer } from '@components/PageContainer';
 import { ConfirmDeleteDialog } from '@components/training/ConfirmDeleteDialog';
 import { CreatePlanWithAi } from '@components/training/CreatePlanWithAi';
 import { PageHeader } from '@components/training/PageHeader';
@@ -56,11 +57,7 @@ export const PlansPage = () => {
   };
 
   return (
-    <div
-      className={
-        'mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3 p-3 sm:gap-6 sm:p-6'
-      }
-    >
+    <PageContainer className={'gap-3 p-3 sm:gap-6 sm:p-6'}>
       <PageHeader
         description={t('training.plans.description')}
         icon={<ClipboardList className={'h-8 w-8 text-primary'} />}
@@ -110,10 +107,10 @@ export const PlansPage = () => {
 
           return (
             <div
+              key={plan.id}
               className={
                 'flex items-center gap-2 px-3 py-2.5 hover:bg-accent/60'
               }
-              key={plan.id}
             >
               <button
                 className={'min-w-0 flex-1 text-left'}
@@ -177,6 +174,6 @@ export const PlansPage = () => {
           name: toDelete?.name ?? '',
         })}
       />
-    </div>
+    </PageContainer>
   );
 };

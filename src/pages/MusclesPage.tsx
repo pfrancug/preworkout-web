@@ -1,6 +1,7 @@
 import type { MuscleGroupId } from '../../shared/muscleGroups';
 import type { ExerciseModality, MuscleMetric } from '@lib/api';
 
+import { PageContainer } from '@components/PageContainer';
 import { ExerciseRefChip } from '@components/training/ExerciseRefChip';
 import { PageHeader } from '@components/training/PageHeader';
 import { Button } from '@components/ui/button';
@@ -148,7 +149,7 @@ const MusclesPage = () => {
     }).format(value);
 
   return (
-    <div className={'mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 pb-10'}>
+    <PageContainer className={'gap-4 p-4 pb-10'}>
       <PageHeader
         description={t('muscles.description')}
         icon={<PersonStanding className={'size-7 text-primary'} />}
@@ -419,7 +420,7 @@ const MusclesPage = () => {
           </div>
         )}
       </section>
-    </div>
+    </PageContainer>
   );
 };
 
