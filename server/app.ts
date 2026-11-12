@@ -25,12 +25,16 @@ export const createApp = (db: DB, options: ICreateAppOptions = {}) => {
   app.use('*', blockAiWhenDisabled);
   if (options.beforeRequest) {
     const { beforeRequest } = options;
-    app.use('*', async (_c, next) => {
-      try {
-        beforeRequest();
-      } catch (err) {
-        // Serve possibly stale data rather than failing the request.
-        console.error('beforeRequest failed', err);
+    app.use('*', async (c, next) => {
+      const path = c.req.path;
+      // Health / login should not wait on a Turso pull.
+      if (path !== '/api/health' && !path.startsWith('/api/auth/')) {
+        try {
+          beforeRequest();
+        } catch (err) {
+          // Serve possibly stale data rather than failing the request.
+          console.error('beforeRequest failed', err);
+        }
       }
       await next();
     });

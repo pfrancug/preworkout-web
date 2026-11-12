@@ -138,6 +138,43 @@ const isNamedParams = (
   !(params[0] instanceof Uint8Array);
 
 /**
+ * libsql `sync()` talks to the Turso primary (Poland → regional RTT is often
+ * 150–300 ms). Calling it on every HTTP request made the single-threaded API
+ * feel laggy: a first-page burst of ~13 reads took ~3 s, and a 2.5 s job poll
+ * blocked other clicks. Reads already come from the local replica, so a
+ * request only needs a sync when the local copy may be stale — after a write
+ * (handled in wrapLibsql) or when the last pull is older than this window.
+ * Set DATABASE_SYNC_MIN_MS=0 to sync on every request.
+ */
+const syncMinIntervalMs = (): number => {
+  const raw = process.env.DATABASE_SYNC_MIN_MS?.trim();
+  if (raw === undefined || raw === '') {
+    return 2000;
+  }
+  const n = Number(raw);
+
+  return Number.isFinite(n) && n >= 0 ? n : 2000;
+};
+
+const createSync = (raw: {
+  sync: () => unknown;
+}): { syncNow: () => void; syncIfStale: () => void } => {
+  let last = 0;
+  const syncNow = () => {
+    raw.sync();
+    last = Date.now();
+  };
+  const syncIfStale = () => {
+    if (Date.now() - last < syncMinIntervalMs()) {
+      return;
+    }
+    syncNow();
+  };
+
+  return { syncNow, syncIfStale };
+};
+
+/**
  * Make a libsql connection behave like better-sqlite3 for this app:
  * - a fresh native statement per execution: libsql 0.5 returns wrong rows when
  *   a prepared statement is re-run with new parameters (e.g. get('a') then
@@ -250,7 +287,7 @@ export interface IOpenedDatabase {
   /** Local file, or the replica file for an embedded replica (never the URL). */
   path: string;
   applied: string[];
-  /** Pull the newest writes from Turso (no-op without a remote). */
+  /** Pull newest Turso writes if the last pull is older than DATABASE_SYNC_MIN_MS (default 2 s). */
   sync: () => void;
 }
 
@@ -275,18 +312,20 @@ const openLibsql = (url: string): IOpenedDatabase => {
     authToken: process.env.DATABASE_TOKEN?.trim() ?? '',
     syncUrl: url,
   });
-  const sync = () => {
-    (raw as unknown as { sync: () => unknown }).sync();
-  };
-  const db = wrapLibsql(raw, sync);
-  sync();
+  const { syncNow, syncIfStale } = createSync(
+    raw as unknown as { sync: () => unknown },
+  );
+  // After a local write, the next read must pull from the primary so the
+  // request sees its own change. beforeRequest uses the throttled variant.
+  const db = wrapLibsql(raw, syncNow);
+  syncNow();
   db.pragma('foreign_keys = ON');
 
   return {
     db,
     path: `${replica} (embedded replica of DATABASE_URL)`,
     applied: migrate(db),
-    sync,
+    sync: syncIfStale,
   };
 };
 

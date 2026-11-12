@@ -42,6 +42,7 @@ Wszystkie odhaczone punkty z [`todo.md`](../../todo.md) (przepisanie na local-fi
 
 | [turso-local-dev.md](./turso-local-dev.md) | Lokalny `dev:all` na Turso; better-sqlite3 usunięte z runtime; jedyna różnica to przełącznik Ollama | — |
 | [mobile-live-lists.md](./mobile-live-lists.md) | Lżejszy mobile, lista ćwiczeń na żywo (split / undo), blokada zakończenia, gęste listy planów i treningów | — |
+| [perf-sync-and-polling.md](./perf-sync-and-polling.md) | Throttle syncu repliki Turso i polling jobów AI tylko gdy job jest aktywny | - |
 
 | [chat-training-plan.md](./chat-training-plan.md) | Czat układa plan treningowy z ostatnich treningów; zapis dopiero po kliknięciu w kartę | — |
 

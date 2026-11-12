@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 const POLL_MS = 2500;
 
-/** Running / recently completed AI jobs; polls while the tab is visible. */
+/** Running / recently completed AI jobs. Polls only while a job is active. */
 export const useAiJobs = (kind?: IAiJobKind) => {
   const { activePersonId } = useActivePerson();
   const [jobs, setJobs] = useState<IAiJob[]>([]);
@@ -17,11 +17,10 @@ export const useAiJobs = (kind?: IAiJobKind) => {
       kind,
       status,
     }).catch(() => []);
-    const filtered = list;
     // Keep only recent finished jobs (last 15 minutes) plus anything active.
     const cutoff = Date.now() - 15 * 60 * 1000;
     setJobs(
-      filtered.filter((job) => {
+      list.filter((job) => {
         if (job.status === 'pending' || job.status === 'running') {
           return true;
         }
@@ -32,6 +31,10 @@ export const useAiJobs = (kind?: IAiJobKind) => {
     );
   }, [activePersonId, kind]);
 
+  const hasActive = jobs.some(
+    (job) => job.status === 'pending' || job.status === 'running',
+  );
+
   useEffect(() => {
     const start = window.setTimeout(() => void refresh(), 0);
     const onVisible = () => {
@@ -40,18 +43,25 @@ export const useAiJobs = (kind?: IAiJobKind) => {
       }
     };
     document.addEventListener('visibilitychange', onVisible);
-    const timer = setInterval(() => {
+
+    return () => {
+      window.clearTimeout(start);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!hasActive) {
+      return;
+    }
+    const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         void refresh();
       }
     }, POLL_MS);
 
-    return () => {
-      window.clearTimeout(start);
-      document.removeEventListener('visibilitychange', onVisible);
-      clearInterval(timer);
-    };
-  }, [refresh]);
+    return () => window.clearInterval(timer);
+  }, [hasActive, refresh]);
 
   const active = jobs.filter(
     (job) => job.status === 'pending' || job.status === 'running',
