@@ -10,6 +10,14 @@ import type {
   IWorkoutSummary,
 } from './types';
 
+import {
+  removeCachedExercise,
+  syncExerciseLibrary,
+  upsertCachedExercise,
+} from '@lib/exercises/cache';
+import { randomId } from '@lib/id';
+import { sendOrEnqueue } from '@lib/outbox/outbox';
+
 import { proposedPlanToInput } from '../../../shared/training';
 import { invalidateAnalytics } from './analytics';
 
@@ -21,8 +29,7 @@ import { invalidateResource, subscribeResource } from './store';
 
 const EXERCISES_KEY = 'exercises';
 
-export const loadExercises = (): Promise<IExercise[]> =>
-  request<IExercise[]>('GET', '/exercises');
+export const loadExercises = (): Promise<IExercise[]> => syncExerciseLibrary();
 
 export const subscribeToExercises = (
   callback: (data: IExercise[]) => void,
@@ -32,6 +39,7 @@ export const createExercise = async (
   input: IExerciseInput,
 ): Promise<IExercise> => {
   const exercise = await request<IExercise>('POST', '/exercises', input);
+  await upsertCachedExercise(exercise);
   await invalidateResource(EXERCISES_KEY);
 
   return exercise;
@@ -46,6 +54,7 @@ export const updateExercise = async (
     `/exercises/${encodeURIComponent(id)}`,
     input,
   );
+  await upsertCachedExercise(exercise);
   await invalidateResource(EXERCISES_KEY);
 
   return exercise;
@@ -61,6 +70,7 @@ export const setExerciseAliases = async (
     `/exercises/${encodeURIComponent(id)}/aliases`,
     { aliases },
   );
+  await upsertCachedExercise(exercise);
   await invalidateResource(EXERCISES_KEY);
 
   return exercise;
@@ -68,6 +78,7 @@ export const setExerciseAliases = async (
 
 export const deleteExercise = async (id: string): Promise<void> => {
   await request('DELETE', `/exercises/${encodeURIComponent(id)}`);
+  await removeCachedExercise(id);
   await invalidateResource(EXERCISES_KEY);
 };
 
@@ -102,13 +113,23 @@ export const savePlan = async (
   planId: string | null,
   input: ITrainingPlanInput,
 ): Promise<ITrainingPlan> => {
-  const plan = planId
-    ? await request<ITrainingPlan>(
-        'PUT',
-        `${plansPath(personId)}/${encodeURIComponent(planId)}`,
-        input,
-      )
-    : await request<ITrainingPlan>('POST', plansPath(personId), input);
+  const id = planId ?? input.id?.trim() ?? randomId();
+  const payload: ITrainingPlanInput = { ...input, id };
+  const path = planId
+    ? `${plansPath(personId)}/${encodeURIComponent(id)}`
+    : plansPath(personId);
+  const method = planId ? 'PUT' : 'POST';
+  const plan = await sendOrEnqueue(
+    () => request<ITrainingPlan>(method, path, payload),
+    {
+      kind: 'plan',
+      personId,
+      key: id,
+      method,
+      path,
+      body: payload,
+    },
+  );
   await invalidateResource(plansKey(personId));
 
   return plan;
@@ -199,13 +220,23 @@ export const saveWorkout = async (
   workoutId: string | null,
   input: IWorkoutInput,
 ): Promise<IWorkout> => {
-  const workout = workoutId
-    ? await request<IWorkout>(
-        'PUT',
-        `${workoutsPath(personId)}/${encodeURIComponent(workoutId)}`,
-        input,
-      )
-    : await request<IWorkout>('POST', workoutsPath(personId), input);
+  const id = workoutId ?? input.id?.trim() ?? randomId();
+  const payload: IWorkoutInput = { ...input, id };
+  const path = workoutId
+    ? `${workoutsPath(personId)}/${encodeURIComponent(id)}`
+    : workoutsPath(personId);
+  const method = workoutId ? 'PUT' : 'POST';
+  const workout = await sendOrEnqueue(
+    () => request<IWorkout>(method, path, payload),
+    {
+      kind: 'workout',
+      personId,
+      key: id,
+      method,
+      path,
+      body: payload,
+    },
+  );
   await invalidateResource(workoutsKey(personId));
   await invalidateAnalytics(personId);
 

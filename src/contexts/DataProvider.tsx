@@ -1,10 +1,13 @@
 import type { IRow } from '@app-types/types';
 import type { IRowData } from '@lib/api';
+import type { IOutboxItem } from '@lib/outbox/outbox';
 import type { ReactNode } from 'react';
 
+import { OUTBOX_FLUSHED_EVENT } from '@hooks/useOutbox';
 import { loadUserData, saveUserData } from '@lib/api';
 import { fromStorageFormat } from '@lib/data-format';
 import { ensureTodayAndFillGaps } from '@lib/diary';
+import { isQueuedSave } from '@lib/outbox/outbox';
 import {
   startTransition,
   useCallback,
@@ -170,12 +173,49 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
       lastSavedRef.current = snapshot(dataToSave);
       clearDiaryDraft(activePersonId);
       setDirty(false);
-    } catch {
+    } catch (error) {
+      if (isQueuedSave(error)) {
+        lastSavedRef.current = snapshot(dataToSave);
+        clearDiaryDraft(activePersonId);
+        setDirty(false);
+
+        return;
+      }
       toast.error('Failed to save data.');
     } finally {
       setSaving(false);
     }
   }, [activePersonId]);
+
+  // After a queued diary save reaches the server, reload unless the user is mid-edit.
+  useEffect(() => {
+    const onFlush = (event: Event) => {
+      const items = (event as CustomEvent<{ items: IOutboxItem[] }>).detail
+        ?.items;
+      if (
+        dirty ||
+        !items?.some(
+          (item) => item.kind === 'diary' && item.personId === activePersonId,
+        )
+      ) {
+        return;
+      }
+      void loadUserData(activePersonId).then((data) => {
+        const rows = ensureTodayAndFillGaps(
+          data ? fromStorageFormat(data) : [],
+        );
+        lastSavedRef.current = snapshot(rows);
+        dataRef.current = rows;
+        startTransition(() => {
+          setDirty(false);
+          setState({ status: 'loaded', data: rows });
+        });
+      });
+    };
+    window.addEventListener(OUTBOX_FLUSHED_EVENT, onFlush);
+
+    return () => window.removeEventListener(OUTBOX_FLUSHED_EVENT, onFlush);
+  }, [activePersonId, dirty]);
 
   return (
     <DataContext.Provider

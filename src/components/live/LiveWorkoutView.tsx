@@ -39,6 +39,7 @@ import {
   updateExercise,
   updateSet,
 } from '@lib/live/session';
+import { isQueuedSave, removeOutboxMatching } from '@lib/outbox/outbox';
 import { cn } from '@lib/utils';
 import {
   ArrowRight,
@@ -463,12 +464,15 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
       setSession(null);
       toast.success(t('training.live.saved'));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
+      if (!isQueuedSave(error)) {
+        toast.error(error instanceof Error ? error.message : String(error));
+      }
       setSaving(false);
     }
   };
 
   const handleDiscard = () => {
+    void removeOutboxMatching('workout', personId, session.id);
     navigate('/workouts');
     setSession(null);
     toast.success(t('training.live.discarded'));

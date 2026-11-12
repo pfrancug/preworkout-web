@@ -790,6 +790,7 @@ export const toWorkoutInput = (s: ILiveSession, now: number): IWorkoutInput => {
   const closed = closeRest(s, now);
 
   return {
+    id: s.id,
     date: s.date,
     title: s.title.trim(),
     categoryId: null,

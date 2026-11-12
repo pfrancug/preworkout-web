@@ -243,7 +243,11 @@ export const createWorkout = (
   personId: string,
   input: IWorkoutInput,
 ): IWorkout => {
-  const id = randomUUID();
+  const id = input.id?.trim() || randomUUID();
+  const existing = getWorkout(db, personId, id);
+  if (existing) {
+    return existing;
+  }
   db.transaction(() => {
     db.prepare(
       `INSERT INTO workout_sessions (id, person_id, date, title, category_id,

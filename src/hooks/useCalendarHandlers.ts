@@ -8,6 +8,7 @@ import {
   updateCalendarEntryNote,
   updateCalendarEntryTime,
 } from '@lib/api';
+import { isQueuedSave } from '@lib/outbox/outbox';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -47,9 +48,13 @@ export const useCalendarHandlers = ({
 
   const handleUpdateEntryNote = useCallback(
     (entryId: string, date: string, value: string) => {
-      void updateCalendarEntryNote(personId, date, entryId, value).catch(() => {
-        toast.error(t('common.saveError'));
-      });
+      void updateCalendarEntryNote(personId, date, entryId, value).catch(
+        (error: unknown) => {
+          if (!isQueuedSave(error)) {
+            toast.error(t('common.saveError'));
+          }
+        },
+      );
     },
     [personId, t],
   );
@@ -83,8 +88,10 @@ export const useCalendarHandlers = ({
 
   const handleNoteChange = useCallback(
     (value: string, date: string) => {
-      void saveCalendarNote(personId, date, value).catch(() => {
-        toast.error(t('common.saveError'));
+      void saveCalendarNote(personId, date, value).catch((error: unknown) => {
+        if (!isQueuedSave(error)) {
+          toast.error(t('common.saveError'));
+        }
       });
     },
     [personId, t],

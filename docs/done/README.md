@@ -44,6 +44,7 @@ Wszystkie odhaczone punkty z [`todo.md`](../../todo.md) (przepisanie na local-fi
 | [mobile-live-lists.md](./mobile-live-lists.md) | Lżejszy mobile, lista ćwiczeń na żywo (split / undo), blokada zakończenia, gęste listy planów i treningów | — |
 | [perf-sync-and-polling.md](./perf-sync-and-polling.md) | Throttle syncu repliki Turso i polling jobów AI tylko gdy job jest aktywny | - |
 | [local-drafts.md](./local-drafts.md) | Szkice (dziennik, notatki, edytory, trening na żywo) tylko w localStorage; serwer przy jawnym zapisie | - |
+| [exercise-cache-outbox.md](./exercise-cache-outbox.md) | Biblioteka ćwiczeń w IndexedDB (ETag / delta, miękkie usuwanie) i kolejka zapisów offline (“czeka na sieć”) | - |
 
 | [chat-training-plan.md](./chat-training-plan.md) | Czat układa plan treningowy z ostatnich treningów; zapis dopiero po kliknięciu w kartę | — |
 

@@ -18,6 +18,7 @@ import { usePlanDay } from '@hooks/usePlanDay';
 import { useUnsavedChangesGuard } from '@hooks/useUnsavedChangesGuard';
 import { useWorkoutSource } from '@hooks/useWorkoutSource';
 import { deleteWorkout, loadWorkout, saveWorkout } from '@lib/api';
+import { isQueuedSave } from '@lib/outbox/outbox';
 import {
   emptyWorkout,
   moveItem,
@@ -163,7 +164,9 @@ const WorkoutEditor = () => {
       guard.allowNext();
       navigate(`/workouts/${saved.id}`, { replace: true });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
+      if (!isQueuedSave(error)) {
+        toast.error(error instanceof Error ? error.message : String(error));
+      }
     } finally {
       setSaving(false);
     }

@@ -1,5 +1,9 @@
 /** SQL for the exercise library. */
-import type { IExercise, IExerciseInput } from '../../shared/training.ts';
+import type {
+  IExercise,
+  IExerciseInput,
+  IExerciseSync,
+} from '../../shared/training.ts';
 import type { DB } from './util.ts';
 
 import { randomUUID } from 'node:crypto';
@@ -30,6 +34,8 @@ interface ExerciseRow {
   links: string;
   is_custom: number;
   archived: number;
+  updated_at: string;
+  deleted_at: string | null;
 }
 
 const toExercise = (r: ExerciseRow): IExercise => ({
@@ -53,14 +59,77 @@ const toExercise = (r: ExerciseRow): IExercise => ({
   links: parseList(r.links),
   isCustom: r.is_custom === 1,
   archived: r.archived === 1,
+  updatedAt: r.updated_at,
+  deletedAt: r.deleted_at,
 });
 
 export const listExercises = (db: DB): IExercise[] =>
   (
     db
-      .prepare('SELECT * FROM exercises ORDER BY name COLLATE NOCASE')
+      .prepare(
+        `SELECT * FROM exercises WHERE deleted_at IS NULL
+         ORDER BY name COLLATE NOCASE`,
+      )
       .all() as ExerciseRow[]
   ).map(toExercise);
+
+/** Automatic library version: max(updated_at) + row count (includes soft-deleted). */
+export const libraryVersion = (
+  db: DB,
+): { etag: string; updatedAt: string; count: number } => {
+  const row = db
+    .prepare(
+      'SELECT COUNT(*) AS count, MAX(updated_at) AS updatedAt FROM exercises',
+    )
+    .get() as { count: number | bigint; updatedAt: string | null };
+  const count = Number(row.count) || 0;
+  const updatedAt = row.updatedAt ?? '';
+  const etag = `"${updatedAt}:${count}"`;
+
+  return { etag, updatedAt, count };
+};
+
+const etagMatches = (given: string | undefined, etag: string): boolean => {
+  if (!given) {
+    return false;
+  }
+
+  return given
+    .split(',')
+    .map((part) => part.trim())
+    .includes(etag);
+};
+
+/** 304-style no-op or the rows changed since `since` (inclusive). */
+export const syncExercises = (
+  db: DB,
+  since: string | undefined,
+  ifNoneMatch: string | undefined,
+): IExerciseSync | 'not-modified' => {
+  const version = libraryVersion(db);
+  if (etagMatches(ifNoneMatch, version.etag)) {
+    return 'not-modified';
+  }
+  if (!since) {
+    return { ...version, changed: listExercises(db), deleted: [] };
+  }
+  const rows = db
+    .prepare(
+      'SELECT * FROM exercises WHERE updated_at >= ? ORDER BY updated_at, id',
+    )
+    .all(since) as ExerciseRow[];
+  const changed: IExercise[] = [];
+  const deleted: string[] = [];
+  for (const row of rows) {
+    if (row.deleted_at) {
+      deleted.push(row.id);
+    } else {
+      changed.push(toExercise(row));
+    }
+  }
+
+  return { ...version, changed, deleted };
+};
 
 export const getExercise = (db: DB, id: string): IExercise | null => {
   const row = db.prepare('SELECT * FROM exercises WHERE id = ?').get(id) as
@@ -142,7 +211,10 @@ export const deleteExercise = (db: DB, id: string): DeleteExerciseResult => {
   if (used) {
     return 'in_use';
   }
-  db.prepare('DELETE FROM exercises WHERE id = ?').run(id);
+  const at = now();
+  db.prepare(
+    'UPDATE exercises SET deleted_at = ?, updated_at = ? WHERE id = ?',
+  ).run(at, at, id);
 
   return 'ok';
 };
@@ -160,7 +232,7 @@ export const findNameOwner = (
     return null;
   }
   const rows = db
-    .prepare('SELECT id, name, aliases FROM exercises')
+    .prepare('SELECT id, name, aliases FROM exercises WHERE deleted_at IS NULL')
     .all() as Pick<ExerciseRow, 'id' | 'name' | 'aliases'>[];
   for (const r of rows) {
     if (r.id === exceptId) {

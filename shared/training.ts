@@ -86,6 +86,17 @@ export interface IExercise extends IExerciseInput {
   sourceUrl: string | null;
   links: IExerciseLink[];
   isCustom: boolean;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
+/** Incremental library sync. `etag` is `"max(updated_at):count"` (all rows). */
+export interface IExerciseSync {
+  etag: string;
+  updatedAt: string;
+  count: number;
+  changed: IExercise[];
+  deleted: string[];
 }
 
 // Training plans
@@ -115,6 +126,8 @@ export const planDaySchema = z.object({
 });
 
 export const planInputSchema = z.object({
+  /** Client-generated id so a retried create does not duplicate the plan. */
+  id: z.string().min(1).max(64).optional(),
   name: text(120).min(1),
   goal: text(500),
   notes: text(2000),
@@ -229,6 +242,8 @@ export const workoutExerciseSchema = z.object({
 });
 
 export const workoutInputSchema = z.object({
+  /** Client-generated id so a retried create / finish does not duplicate. */
+  id: z.string().min(1).max(64).optional(),
   date: DATE,
   title: text(120),
   categoryId: z.string().nullable(),

@@ -1,5 +1,7 @@
 import type { IRowData } from './types';
 
+import { sendOrEnqueue } from '@lib/outbox/outbox';
+
 import { invalidateAnalytics } from './analytics';
 import { personPath, request } from './http';
 
@@ -12,7 +14,14 @@ export const saveUserData = async (
   data: IRowData[],
 ): Promise<void> => {
   const sorted = [...data].sort((a, b) => a.date.localeCompare(b.date));
-
-  await request('PUT', `${personPath(personId)}/diary`, sorted);
+  const path = `${personPath(personId)}/diary`;
+  await sendOrEnqueue(() => request('PUT', path, sorted), {
+    kind: 'diary',
+    personId,
+    key: 'full',
+    method: 'PUT',
+    path,
+    body: sorted,
+  });
   await invalidateAnalytics(personId);
 };

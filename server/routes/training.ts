@@ -56,7 +56,39 @@ const MAX_SEARCH_LIMIT = 2000;
 export const createExerciseRoutes = (db: DB) => {
   const app = new HonoApp();
 
-  app.get('/exercises', (c) => c.json(exercisesRepo.listExercises(db)));
+  app.get('/exercises', (c) => {
+    const version = exercisesRepo.libraryVersion(db);
+    c.header('ETag', version.etag);
+    c.header('Cache-Control', 'private, must-revalidate');
+    const match = c.req.header('If-None-Match');
+    if (
+      match &&
+      match
+        .split(',')
+        .map((part) => part.trim())
+        .includes(version.etag)
+    ) {
+      return c.body(null, 304);
+    }
+
+    return c.json(exercisesRepo.listExercises(db));
+  });
+
+  /** Delta sync: `?since=` + If-None-Match. 304 when the library version matches. */
+  app.get('/exercises/sync', (c) => {
+    const result = exercisesRepo.syncExercises(
+      db,
+      c.req.query('since'),
+      c.req.header('If-None-Match'),
+    );
+    if (result === 'not-modified') {
+      return c.body(null, 304);
+    }
+    c.header('ETag', result.etag);
+    c.header('Cache-Control', 'private, must-revalidate');
+
+    return c.json(result);
+  });
 
   /** Full-text search (FTS5): `?q=&limit=` -> ranked `{ id, name }[]`. */
   app.get('/exercises/search', (c) => {

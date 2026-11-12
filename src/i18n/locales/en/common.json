@@ -9,6 +9,7 @@
     "loading": "Loading...",
     "error": "Error",
     "saveError": "Failed to save changes. Please try again.",
+    "waitingForNetwork": "Waiting for network",
     "success": "Success",
     "yes": "Yes",
     "no": "No"

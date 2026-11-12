@@ -14,6 +14,7 @@ import { sameJson, useEditorDraft } from '@hooks/useEditorDraft';
 import { useExercises } from '@hooks/useExercises';
 import { useUnsavedChangesGuard } from '@hooks/useUnsavedChangesGuard';
 import { deletePlan, loadPlan, savePlan, setPlanActive } from '@lib/api';
+import { isQueuedSave } from '@lib/outbox/outbox';
 import { emptyPlan, emptyPlanDay, moveItem } from '@lib/training';
 import {
   ArrowLeft,
@@ -120,7 +121,9 @@ const PlanEditor = () => {
       guard.allowNext();
       navigate(`/plans/${saved.id}`, { replace: true });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
+      if (!isQueuedSave(error)) {
+        toast.error(error instanceof Error ? error.message : String(error));
+      }
     } finally {
       setSaving(false);
     }

@@ -1,5 +1,7 @@
 import type { ICalendarEntries, ICalendarEntry, ICalendarNotes } from './types';
 
+import { sendOrEnqueue } from '@lib/outbox/outbox';
+
 import { invalidateAnalytics } from './analytics';
 import { personPath, request } from './http';
 import { invalidateResource, subscribeResource } from './store';
@@ -18,11 +20,15 @@ export const saveCalendarNote = async (
   date: string,
   note: string,
 ): Promise<void> => {
-  await request(
-    'PUT',
-    `${personPath(personId)}/calendar/notes/${encodeURIComponent(date)}`,
-    { note },
-  );
+  const path = `${personPath(personId)}/calendar/notes/${encodeURIComponent(date)}`;
+  await sendOrEnqueue(() => request('PUT', path, { note }), {
+    kind: 'calendar-note',
+    personId,
+    key: date,
+    method: 'PUT',
+    path,
+    body: { note },
+  });
   await invalidateResource(notesKey(personId));
 };
 
@@ -81,7 +87,15 @@ export const updateCalendarEntryNote = async (
   entryId: string,
   note: string,
 ): Promise<void> => {
-  await request('PATCH', entryPath(personId, entryId), { note });
+  const path = entryPath(personId, entryId);
+  await sendOrEnqueue(() => request('PATCH', path, { note }), {
+    kind: 'calendar-entry-note',
+    personId,
+    key: entryId,
+    method: 'PATCH',
+    path,
+    body: { note },
+  });
   await invalidateResource(entriesKey(personId));
   await invalidateAnalytics(personId);
 };

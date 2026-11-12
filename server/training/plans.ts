@@ -250,7 +250,11 @@ export const createPlan = (
   personId: string,
   input: ITrainingPlanInput,
 ): ITrainingPlan => {
-  const id = randomUUID();
+  const id = input.id?.trim() || randomUUID();
+  const existing = getPlan(db, personId, id);
+  if (existing) {
+    return existing;
+  }
   db.transaction(() => {
     if (input.isActive) {
       deactivateOtherPlans(db, personId, id);

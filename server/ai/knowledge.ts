@@ -62,7 +62,7 @@ const ftsRows = (
       `${SELECT}
        JOIN (SELECT id, ${BM25} AS rank FROM exercises_fts WHERE exercises_fts MATCH ?) f
          ON f.id = x.id
-       WHERE x.archived = 0 ${difficulty ? 'AND x.difficulty = ?' : ''}
+       WHERE x.archived = 0 AND x.deleted_at IS NULL ${difficulty ? 'AND x.difficulty = ?' : ''}
        ORDER BY f.rank LIMIT ?`,
     )
     .all(match, ...(difficulty ? [difficulty] : []), limit) as Row[];
@@ -79,7 +79,7 @@ const likeRows = (
   return db
     .prepare(
       `${SELECT}
-       WHERE x.archived = 0 AND ${terms.map(() => `${haystack} LIKE ?`).join(' AND ')}
+       WHERE x.archived = 0 AND x.deleted_at IS NULL AND ${terms.map(() => `${haystack} LIKE ?`).join(' AND ')}
          ${difficulty ? 'AND x.difficulty = ?' : ''}
        ORDER BY length(x.name) LIMIT ?`,
     )
@@ -133,7 +133,7 @@ const fuzzyRows = (
 ): { row: Row; score: number }[] => {
   const candidates = db
     .prepare(
-      `SELECT id, name, aliases FROM exercises WHERE archived = 0
+      `SELECT id, name, aliases FROM exercises WHERE archived = 0 AND deleted_at IS NULL
          ${difficulty ? 'AND difficulty = ?' : ''}`,
     )
     .all(...(difficulty ? [difficulty] : [])) as Pick<
@@ -258,7 +258,9 @@ export const resolveExerciseName = (
     return null;
   }
   const rows = db
-    .prepare('SELECT id, name, aliases FROM exercises WHERE archived = 0')
+    .prepare(
+      'SELECT id, name, aliases FROM exercises WHERE archived = 0 AND deleted_at IS NULL',
+    )
     .all() as Pick<Row, 'id' | 'name' | 'aliases'>[];
   const byName = rows.find((r) => normalizeExerciseName(r.name) === key);
   if (byName) {

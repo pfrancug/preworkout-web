@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { AppSidebar } from '@components/AppSidebar';
 import { Chat } from '@components/Chat';
 import { LiveResumeBanner } from '@components/live/LiveResumeBanner';
+import { OutboxBanner } from '@components/OutboxBanner';
 import {
   RightPanel,
   RightPanelProvider,
@@ -118,6 +119,7 @@ export const AppLayout = ({ chatContent, children }: AppLayoutProps) => {
           </header>
 
           <LiveResumeBanner />
+          <OutboxBanner />
 
           {isChat && AI_ENABLED ? (
             <div className={'flex min-h-0 flex-1 flex-col overflow-hidden'}>

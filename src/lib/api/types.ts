@@ -58,6 +58,7 @@ export type {
   IExercise,
   IExerciseInput,
   IExerciseLink,
+  IExerciseSync,
   IPlanChange,
   IPlanDay,
   IPlanExercise,

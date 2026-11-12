@@ -31,6 +31,7 @@ import {
   subscribeToCalendarEntries,
   subscribeToCalendarNotes,
 } from '@lib/api';
+import { isQueuedSave } from '@lib/outbox/outbox';
 import { Plus, Settings2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -170,8 +171,13 @@ export const TodayPanel = () => {
       await saveCalendarNote(activePersonId, todayKey, note);
       clearTodayNoteDraft(activePersonId, todayKey);
       setNoteDirty(false);
-    } catch {
-      toast.error(t('common.saveError'));
+    } catch (error) {
+      if (isQueuedSave(error)) {
+        clearTodayNoteDraft(activePersonId, todayKey);
+        setNoteDirty(false);
+      } else {
+        toast.error(t('common.saveError'));
+      }
     } finally {
       setNoteSaving(false);
     }
