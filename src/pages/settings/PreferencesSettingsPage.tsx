@@ -1,4 +1,5 @@
 import { AiSettingsCard } from '@components/ai/AiSettingsCard';
+import { PageContainer } from '@components/PageContainer';
 import {
   Card,
   CardContent,
@@ -24,11 +25,7 @@ export const PreferencesSettingsPage = () => {
   const { preferences, updatePreference, changeLanguage } = useSettings();
 
   return (
-    <div
-      className={
-        'mx-auto w-full max-w-3xl flex flex-1 flex-col gap-4 p-4 lg:gap-8 lg:p-6'
-      }
-    >
+    <PageContainer className={'gap-4 p-4 lg:gap-8 lg:p-6'}>
       <div className={'space-y-1'}>
         <h1 className={'text-3xl font-bold tracking-tight'}>
           {t('settings.preferences.pageTitle')}
@@ -176,6 +173,6 @@ export const PreferencesSettingsPage = () => {
           <p>{t('settings.preferences.licenses.physiopedia')}</p>
         </CardContent>
       </Card>
-    </div>
+    </PageContainer>
   );
 };

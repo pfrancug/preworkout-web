@@ -1,6 +1,7 @@
 import type { IUserSettings } from '@contexts/SettingsContext';
 import type { ChangeEvent } from 'react';
 
+import { PageContainer } from '@components/PageContainer';
 import { Avatar, AvatarFallback, AvatarImage } from '@components/ui/avatar';
 import { Button } from '@components/ui/button';
 import {
@@ -97,11 +98,7 @@ export const ProfileSettingsPage = () => {
   };
 
   return (
-    <div
-      className={
-        'mx-auto w-full max-w-3xl flex flex-1 flex-col gap-4 p-4 lg:gap-8 lg:p-6'
-      }
-    >
+    <PageContainer className={'gap-4 p-4 lg:gap-8 lg:p-6'}>
       <div className={'space-y-1'}>
         <h1 className={'text-3xl font-bold tracking-tight'}>
           {t('settings.profile.pageTitle')}
@@ -270,6 +267,6 @@ export const ProfileSettingsPage = () => {
           </div>
         </CardContent>
       </Card>
-    </div>
+    </PageContainer>
   );
 };

@@ -3,6 +3,7 @@ import type { IActivityCategory } from '@lib/api';
 
 import { ActivityIcon } from '@components/ActivityIcon';
 import { IconColorPicker } from '@components/IconColorPicker';
+import { PageContainer } from '@components/PageContainer';
 import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
 import {
@@ -199,11 +200,7 @@ export const CategoriesSettingsPage = () => {
   );
 
   return (
-    <div
-      className={
-        'mx-auto w-full max-w-3xl flex flex-1 flex-col gap-4 p-4 lg:gap-8 lg:p-6'
-      }
-    >
+    <PageContainer className={'gap-4 p-4 lg:gap-8 lg:p-6'}>
       <div className={'space-y-1'}>
         <h1 className={'text-3xl font-bold tracking-tight'}>
           {t('settings.categories.pageTitle')}
@@ -467,6 +464,6 @@ export const CategoriesSettingsPage = () => {
           </CardContent>
         </Card>
       )}
-    </div>
+    </PageContainer>
   );
 };

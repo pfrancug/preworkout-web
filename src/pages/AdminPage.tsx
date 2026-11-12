@@ -1,6 +1,7 @@
 import type { PersonFormValues } from './admin/types';
 import type { IPerson } from '@lib/api';
 
+import { PageContainer } from '@components/PageContainer';
 import { Avatar, AvatarFallback, AvatarImage } from '@components/ui/avatar';
 import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
@@ -90,11 +91,7 @@ export const AdminPage = () => {
     sex ? t(`settings.fields.${sex}`) : EM_DASH;
 
   return (
-    <div
-      className={
-        'mx-auto w-full max-w-6xl flex flex-1 flex-col gap-4 p-4 lg:gap-8 lg:p-6'
-      }
-    >
+    <PageContainer className={'gap-4 p-4 lg:gap-8 lg:p-6'}>
       <div className={'flex flex-wrap items-end justify-between gap-4'}>
         <div className={'space-y-1'}>
           <div className={'flex items-center gap-2'}>
@@ -259,6 +256,6 @@ export const AdminPage = () => {
         onOpenChange={(open) => !open && setPersonToDelete(null)}
         person={personToDelete}
       />
-    </div>
+    </PageContainer>
   );
 };

@@ -1,6 +1,7 @@
 import type { ICalculatorForm } from './types';
 
 import { NutritionGoalCard } from '@components/goals/NutritionGoalCard';
+import { PageContainer } from '@components/PageContainer';
 import { CALCULATOR_DEFAULTS } from '@constants/storage';
 import { useDataSet } from '@contexts/useDataSet';
 import { useSettings } from '@contexts/useSettings';
@@ -60,11 +61,7 @@ export const CalculatorPage = () => {
   };
 
   return (
-    <div
-      className={
-        'mx-auto w-full max-w-3xl flex flex-1 flex-col gap-4 p-4 lg:gap-8 lg:p-6'
-      }
-    >
+    <PageContainer className={'gap-4 p-4 lg:gap-8 lg:p-6'}>
       <div className={'space-y-1'}>
         <h1 className={'text-3xl font-bold tracking-tight'}>
           {t('calculator.title')}
@@ -87,6 +84,6 @@ export const CalculatorPage = () => {
       />
 
       <Equation />
-    </div>
+    </PageContainer>
   );
 };

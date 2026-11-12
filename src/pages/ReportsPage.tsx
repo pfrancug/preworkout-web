@@ -1,3 +1,4 @@
+import { PageContainer } from '@components/PageContainer';
 import { ReportGenerator } from '@components/reports/ReportGenerator';
 import { ReportItem } from '@components/reports/ReportItem';
 import { Skeleton } from '@components/ui/skeleton';
@@ -12,11 +13,7 @@ export const ReportsPage = () => {
   const [lastId, setLastId] = useState<number | null>(null);
 
   return (
-    <div
-      className={
-        'mx-auto w-full max-w-4xl flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6'
-      }
-    >
+    <PageContainer className={'gap-4 p-4 lg:gap-6 lg:p-6'}>
       <div className={'space-y-1'}>
         <h1 className={'text-3xl font-bold tracking-tight'}>
           {t('reports.title')}
@@ -42,6 +39,6 @@ export const ReportsPage = () => {
           <ReportItem defaultOpen={r.id === lastId} key={r.id} report={r} />
         ))}
       </div>
-    </div>
+    </PageContainer>
   );
 };

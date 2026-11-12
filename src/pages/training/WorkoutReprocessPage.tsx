@@ -2,6 +2,7 @@ import type { IQuickLogResult, IWorkout, IWorkoutInput } from '@lib/api';
 import type { QuickLogPick } from '@lib/quickLog';
 
 import { AiProviderSelect } from '@components/ai/AiProviderSelect';
+import { PageContainer } from '@components/PageContainer';
 import { QuickLogReview } from '@components/quicklog/QuickLogReview';
 import { ConfirmDeleteDialog } from '@components/training/ConfirmDeleteDialog';
 import { PageHeader } from '@components/training/PageHeader';
@@ -156,11 +157,7 @@ const Reprocess = ({ workoutId }: { workoutId: string }) => {
     !sameWorkoutContent(workout, source.finalSnapshot);
 
   return (
-    <div
-      className={
-        'mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6'
-      }
-    >
+    <PageContainer className={'gap-4 p-4 lg:gap-6 lg:p-6'}>
       <PageHeader
         description={t('training.reprocess.description')}
         icon={<RefreshCw className={'h-8 w-8 text-primary'} />}
@@ -296,7 +293,7 @@ const Reprocess = ({ workoutId }: { workoutId: string }) => {
           </p>
         )}
       </ConfirmDeleteDialog>
-    </div>
+    </PageContainer>
   );
 };
 

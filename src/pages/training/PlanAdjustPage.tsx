@@ -1,5 +1,6 @@
 import type { ITrainingPlan } from '@lib/api';
 
+import { PageContainer } from '@components/PageContainer';
 import { AdjustGenerator } from '@components/proposals/AdjustGenerator';
 import { ProposalCard } from '@components/proposals/ProposalCard';
 import { PageHeader } from '@components/training/PageHeader';
@@ -34,11 +35,7 @@ export const PlanAdjustPage = () => {
   }, [activePersonId, planId, navigate]);
 
   return (
-    <div
-      className={
-        'mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6'
-      }
-    >
+    <PageContainer className={'gap-4 p-4 lg:gap-6 lg:p-6'}>
       <PageHeader
         description={plan?.name}
         icon={<Sparkles className={'h-8 w-8 text-primary'} />}
@@ -61,6 +58,6 @@ export const PlanAdjustPage = () => {
       {proposals.map((p) => (
         <ProposalCard key={`${p.id}-${p.status}`} proposal={p} />
       ))}
-    </div>
+    </PageContainer>
   );
 };

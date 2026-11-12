@@ -13,7 +13,7 @@ export const DiaryPage = () => {
   const columns = useMemo(() => getColumns(t), [t]);
 
   return (
-    <PageContainer className={'gap-4 p-4 lg:gap-8 lg:p-6'} width={'narrow'}>
+    <PageContainer className={'gap-4 p-4 lg:gap-8 lg:p-6'}>
       <div className={'space-y-1'}>
         <h1 className={'text-3xl font-bold tracking-tight'}>
           {t('diary.title')}

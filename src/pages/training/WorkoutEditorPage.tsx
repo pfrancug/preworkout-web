@@ -1,5 +1,6 @@
 import type { IWorkoutInput } from '@lib/api';
 
+import { PageContainer } from '@components/PageContainer';
 import { WorkoutSourceCard } from '@components/quicklog/WorkoutSourceCard';
 import { ConfirmDeleteDialog } from '@components/training/ConfirmDeleteDialog';
 import { DraftStatus } from '@components/training/DraftStatus';
@@ -184,11 +185,7 @@ const WorkoutEditor = () => {
   };
 
   return (
-    <div
-      className={
-        'mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6'
-      }
-    >
+    <PageContainer className={'gap-4 p-4 lg:gap-6 lg:p-6'}>
       <PageHeader
         icon={<Dumbbell className={'h-8 w-8 text-primary'} />}
         actions={
@@ -321,7 +318,7 @@ const WorkoutEditor = () => {
       />
 
       <UnsavedChangesDialog blocker={guard.blocker} />
-    </div>
+    </PageContainer>
   );
 };
 

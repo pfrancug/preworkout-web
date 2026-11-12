@@ -1,16 +1,13 @@
 import { Chat } from '@components/Chat';
+import { PageContainer } from '@components/PageContainer';
 import { useDataSet } from '@contexts/useDataSet';
 
 export const ChatPage = () => {
   const { dataSet } = useDataSet();
 
   return (
-    <div
-      className={
-        'mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col overflow-hidden'
-      }
-    >
+    <PageContainer className={'h-full min-h-0 overflow-hidden'}>
       <Chat dataset={dataSet} variant={'page'} />
-    </div>
+    </PageContainer>
   );
 };

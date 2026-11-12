@@ -2,6 +2,7 @@ import type { IQuickLogResult } from '@lib/api';
 import type { QuickLogPick } from '@lib/quickLog';
 
 import { AiProviderSelect } from '@components/ai/AiProviderSelect';
+import { PageContainer } from '@components/PageContainer';
 import { QuickLogReview } from '@components/quicklog/QuickLogReview';
 import { PageHeader } from '@components/training/PageHeader';
 import { Button } from '@components/ui/button';
@@ -138,11 +139,7 @@ export const QuickLogPage = () => {
   };
 
   return (
-    <div
-      className={
-        'mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6'
-      }
-    >
+    <PageContainer className={'gap-4 p-4 lg:gap-6 lg:p-6'}>
       <PageHeader
         description={t('training.quickLog.description')}
         icon={<Zap className={'h-8 w-8 text-primary'} />}
@@ -263,6 +260,6 @@ export const QuickLogPage = () => {
           </div>
         </>
       )}
-    </div>
+    </PageContainer>
   );
 };

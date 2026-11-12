@@ -1,5 +1,6 @@
 import type { ITrainingPlan } from '@lib/api';
 
+import { PageContainer } from '@components/PageContainer';
 import { PageHeader } from '@components/training/PageHeader';
 import { PlanDayView } from '@components/training/view/PlanDayView';
 import { Badge } from '@components/ui/badge';
@@ -71,11 +72,7 @@ const PlanView = ({ planId }: { planId: string }) => {
   const edit = () => navigate(`/plans/${planId}/edit`);
 
   return (
-    <div
-      className={
-        'mx-auto flex w-full max-w-4xl flex-1 flex-col gap-3 p-3 sm:gap-6 sm:p-6'
-      }
-    >
+    <PageContainer className={'gap-3 p-3 sm:gap-6 sm:p-6'}>
       <PageHeader
         description={plan.goal || undefined}
         icon={<ClipboardList className={'h-8 w-8 text-primary'} />}
@@ -170,7 +167,7 @@ const PlanView = ({ planId }: { planId: string }) => {
           />
         ))}
       </div>
-    </div>
+    </PageContainer>
   );
 };
 

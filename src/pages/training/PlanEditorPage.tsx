@@ -1,5 +1,6 @@
 import type { ITrainingPlanInput } from '@lib/api';
 
+import { PageContainer } from '@components/PageContainer';
 import { ConfirmDeleteDialog } from '@components/training/ConfirmDeleteDialog';
 import { DraftStatus } from '@components/training/DraftStatus';
 import { PageHeader } from '@components/training/PageHeader';
@@ -164,11 +165,7 @@ const PlanEditor = () => {
   };
 
   return (
-    <div
-      className={
-        'mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6'
-      }
-    >
+    <PageContainer className={'gap-4 p-4 lg:gap-6 lg:p-6'}>
       <PageHeader
         icon={<ClipboardList className={'h-8 w-8 text-primary'} />}
         actions={
@@ -296,7 +293,7 @@ const PlanEditor = () => {
       />
 
       <UnsavedChangesDialog blocker={guard.blocker} />
-    </div>
+    </PageContainer>
   );
 };
 

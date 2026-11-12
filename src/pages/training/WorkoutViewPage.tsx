@@ -1,5 +1,6 @@
 import type { IWorkout } from '@lib/api';
 
+import { PageContainer } from '@components/PageContainer';
 import { WorkoutSourceCard } from '@components/quicklog/WorkoutSourceCard';
 import { PageHeader } from '@components/training/PageHeader';
 import { WorkoutExerciseView } from '@components/training/view/WorkoutExerciseView';
@@ -93,11 +94,7 @@ const WorkoutView = ({ workoutId }: { workoutId: string }) => {
   const edit = () => navigate(`/workouts/${workoutId}/edit`);
 
   return (
-    <div
-      className={
-        'mx-auto flex w-full max-w-4xl flex-1 flex-col gap-3 p-3 sm:gap-6 sm:p-6'
-      }
-    >
+    <PageContainer className={'gap-3 p-3 sm:gap-6 sm:p-6'}>
       <PageHeader
         icon={<Dumbbell className={'h-8 w-8 text-primary'} />}
         title={workout.title || t('training.workouts.untitled')}
@@ -247,7 +244,7 @@ const WorkoutView = ({ workoutId }: { workoutId: string }) => {
           unsaved={false}
         />
       )}
-    </div>
+    </PageContainer>
   );
 };
 
