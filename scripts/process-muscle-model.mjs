@@ -1,9 +1,3 @@
-/**
- * Offline pipeline: merge Écorché meshes into training groups and
- * write a meshopt GLB. SRC / OUT default to a local checkout under
- * /tmp/pw-muscles (or set MUSCLE_MODEL_SRC / MUSCLE_MODEL_OUT).
- * The shipped asset lives at public/models/muscles-ecorche-v1.glb.
- */
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import {
@@ -18,8 +12,10 @@ import {
   weld,
   weldPrimitive,
 } from '@gltf-transform/functions';
+import { clearNodeTransform } from '@gltf-transform/functions';
+import { dequantize } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
-import { writeFileSync } from 'node:fs';
+import { statSync } from 'node:fs';
 
 const SRC = process.env.MUSCLE_MODEL_SRC ?? '/tmp/pw-muscles/ecorche.glb';
 const OUT = process.env.MUSCLE_MODEL_OUT ?? '/tmp/pw-muscles/muscles-ecorche-v1.glb';
@@ -32,8 +28,6 @@ const classify = (name) => {
   const n = name.replace(/ \((2)\)$/, '');
   if (FACE.test(n)) return 'drop';
   if (DROP_SKELETON.test(n)) return 'drop';
-
-  // Mapped training groups (left/right collapsed later).
   if (/pectoralis major|pectoralis minor/i.test(n)) return 'chest';
   if (/clavicular part of .*deltoid/i.test(n)) return 'deltoids-front';
   if (/acromial part of .*deltoid/i.test(n)) return 'deltoids-side';
@@ -88,8 +82,34 @@ const classify = (name) => {
     return 'tibialis';
   }
   if (/sternocleidomastoid|splenius|scalenus/i.test(n)) return 'neck';
+  return null;
+};
 
-  return null; // decide skeleton vs detail vs drop later via layer
+const boundsOf = (prim) => {
+  const pos = prim.getAttribute('POSITION');
+  const el = [0, 0, 0];
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < pos.getCount(); i++) {
+    pos.getElement(i, el);
+    for (let k = 0; k < 3; k++) {
+      if (el[k] < min[k]) min[k] = el[k];
+      if (el[k] > max[k]) max[k] = el[k];
+    }
+  }
+  return { min, max, size: min.map((v, k) => max[k] - v), verts: pos.getCount() };
+};
+
+const scalePrimitive = (prim, scale, cx, cz, ty) => {
+  const pos = prim.getAttribute('POSITION');
+  const el = [0, 0, 0];
+  for (let i = 0; i < pos.getCount(); i++) {
+    pos.getElement(i, el);
+    el[0] = (el[0] - cx) * scale;
+    el[1] = (el[1] + ty) * scale;
+    el[2] = (el[2] - cz) * scale;
+    pos.setElement(i, el);
+  }
 };
 
 await MeshoptDecoder.ready;
@@ -103,9 +123,13 @@ const io = new NodeIO()
   });
 
 const src = await io.read(SRC);
+await src.transform(dequantize());
+for (const node of src.getRoot().listNodes()) {
+  if (node.getMesh()) clearNodeTransform(node);
+}
+
 const counts = {};
 const buckets = new Map();
-
 const push = (key, prim) => {
   if (!buckets.has(key)) buckets.set(key, []);
   buckets.get(key).push(prim);
@@ -132,15 +156,12 @@ for (const node of src.getRoot().listNodes()) {
     push(key, prim);
   }
 }
-
 console.log('buckets', Object.fromEntries(Object.entries(counts).sort()));
 
-// Build a fresh document so we do not keep unused skins / morphs / extras.
-const doc = src; // mutate in place, then prune — safer for accessor reuse
+const doc = src;
 const root = doc.getRoot();
 const scene = root.getDefaultScene() || root.listScenes()[0];
 
-// Materials
 const muscleMat = doc
   .createMaterial('muscle')
   .setBaseColorFactor([0.604, 0.227, 0.196, 1])
@@ -157,7 +178,6 @@ const detailMat = doc
   .setBaseColorFactor([0.478, 0.251, 0.220, 1])
   .setMetallicFactor(0)
   .setRoughnessFactor(0.55);
-
 const matFor = (key) =>
   key === 'skeleton' ? boneMat : key === 'detail' ? detailMat : muscleMat;
 
@@ -174,27 +194,68 @@ for (const [key, prims] of [...buckets.entries()].sort()) {
   weldPrimitive(joined);
   const idx = joined.getIndices();
   const tris = idx ? idx.getCount() / 3 : 0;
-  const ratio = tris > 100000 ? 0.05 : tris > 80000 ? 0.08 : tris > 30000 ? 0.15 : tris > 10000 ? 0.28 : 0.45;
+  const ratio =
+    tris > 100000 ? 0.05 : tris > 80000 ? 0.08 : tris > 30000 ? 0.15 : tris > 10000 ? 0.28 : 0.45;
   simplifyPrimitive(joined, {
     simplifier: MeshoptSimplifier,
     ratio,
     error: tris > 100000 ? 0.004 : tris > 80000 ? 0.003 : 0.0015,
   });
-  console.log('  simplified', key, 'from', Math.round(tris), 'tris ratio', ratio, '->', Math.round((joined.getIndices()?.getCount() || 0) / 3));
+  const after = boundsOf(joined);
+  console.log(
+    'built',
+    key,
+    'from',
+    prims.length,
+    'prims',
+    Math.round(tris),
+    '->',
+    Math.round((joined.getIndices()?.getCount() || 0) / 3),
+    'tris size',
+    after.size.map((v) => Math.round(v)),
+  );
+  if (after.size.some((v) => v < 1)) {
+    throw new Error('degenerate mesh after simplify: ' + key + ' ' + JSON.stringify(after));
+  }
   const mesh = doc.createMesh(key).addPrimitive(joined);
   const node = doc
     .createNode(key)
     .setMesh(mesh)
+    .setTranslation([0, 0, 0])
+    .setScale([1, 1, 1])
     .setExtras({ groupId: key === 'skeleton' || key === 'detail' ? null : key });
   newNodes.push(node);
-  console.log('built', key, 'from', prims.length, 'prims');
 }
 
-// Replace scene children with only our nodes.
 for (const child of scene.listChildren()) {
   scene.removeChild(child);
 }
 for (const node of newNodes) scene.addChild(node);
+
+// World bounds of the new meshes (already baked).
+let gmin = [Infinity, Infinity, Infinity];
+let gmax = [-Infinity, -Infinity, -Infinity];
+for (const node of newNodes) {
+  for (const prim of node.getMesh().listPrimitives()) {
+    const b = boundsOf(prim);
+    for (let k = 0; k < 3; k++) {
+      if (b.min[k] < gmin[k]) gmin[k] = b.min[k];
+      if (b.max[k] > gmax[k]) gmax[k] = b.max[k];
+    }
+  }
+}
+const targetHeight = 1.7;
+const height = gmax[1] - gmin[1];
+const scale = targetHeight / height;
+const cx = (gmin[0] + gmax[0]) / 2;
+const cz = (gmin[2] + gmax[2]) / 2;
+const ty = -gmin[1];
+console.log('scale to metres', { height, scale, cx, cz, ty });
+for (const node of newNodes) {
+  for (const prim of node.getMesh().listPrimitives()) {
+    scalePrimitive(prim, scale, cx, cz, ty);
+  }
+}
 
 await doc.transform(
   flatten(),
@@ -208,10 +269,4 @@ await doc.transform(
 );
 
 await io.write(OUT, doc);
-const { statSync } = await import('node:fs');
-const bytes = statSync(OUT).size;
-console.log('wrote', OUT, (bytes / 1024 / 1024).toFixed(2), 'MB');
-writeFileSync(
-  '/tmp/pw-muscles/process-log.json',
-  JSON.stringify({ bytes, counts, groups: [...buckets.keys()].sort() }, null, 2),
-);
+console.log('wrote', OUT, (statSync(OUT).size / 1024).toFixed(1), 'KB');

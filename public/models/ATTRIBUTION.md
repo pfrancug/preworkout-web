@@ -16,9 +16,10 @@ Starting from `ecorche.glb` (quantized source, same content as `ecorche.meshopt.
 
 1. Face muscles, teeth, eyes and the external ear were dropped.
 2. Remaining muscles were merged into 21 named training groups (left and right together) plus a `skeleton` underlay and a non-clickable `detail` mesh for leftover body muscles.
-3. Geometry was welded, simplified (more strongly on large sheets such as the obliques and skeleton) and compressed with meshopt + quantization.
-4. Vertex colours were dropped in favour of runtime heatmap materials.
+3. Node transforms were baked (the source is quantized and not in metres) so left/right muscles can be joined in world space, then the figure was scaled to 1.7 m with the soles on y = 0.
+4. Geometry was welded, simplified (more strongly on large sheets such as the obliques and skeleton) and compressed with meshopt + quantization.
+5. Vertex colours were dropped in favour of runtime heatmap materials.
 
-Rebuild: `scripts/process-muscle-model.mjs` (paths in the script point at a local Écorché checkout / download). Output is about 0.44 MB (≈ 0.74 MB was an earlier, less simplified pass).
+Rebuild: `scripts/process-muscle-model.mjs` (paths in the script point at a local Écorché checkout / download, or `MUSCLE_MODEL_SRC` / `MUSCLE_MODEL_OUT`). Output is about 0.79 MB.
 
 This is not a medical device and must not be used for diagnosis or treatment.
