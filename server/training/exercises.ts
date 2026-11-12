@@ -9,6 +9,7 @@ import type { DB } from './util.ts';
 import { randomUUID } from 'node:crypto';
 
 import { normalizeExerciseName } from '../../shared/exerciseNames.ts';
+import { normalizeExerciseTokens } from '../../shared/exerciseTokens.ts';
 import { bool, now, parseList } from './util.ts';
 
 // Exercise library
@@ -148,22 +149,30 @@ export const missingExerciseIds = (db: DB, ids: string[]): string[] => {
   return [...new Set(ids)].filter((id) => !stmt.get(id));
 };
 
-const exerciseParams = (input: IExerciseInput) => ({
-  name: input.name,
-  modality: input.modality,
-  category: input.category,
-  muscles: JSON.stringify(input.muscles),
-  musclesPrimary: JSON.stringify(input.musclesPrimary ?? []),
-  equipment: JSON.stringify(input.equipment),
-  family: input.family,
-  difficulty: input.difficulty,
-  measurement: input.measurement,
-  description: input.description,
-  variants: JSON.stringify(input.variants),
-  prev: input.prevExerciseId,
-  next: input.nextExerciseId,
-  archived: bool(input.archived),
-});
+const exerciseParams = (input: IExerciseInput) => {
+  const tokens = normalizeExerciseTokens({
+    muscles: input.muscles,
+    musclesPrimary: input.musclesPrimary ?? [],
+    equipment: input.equipment,
+  });
+
+  return {
+    name: input.name,
+    modality: input.modality,
+    category: input.category,
+    muscles: JSON.stringify(tokens.muscles),
+    musclesPrimary: JSON.stringify(tokens.musclesPrimary),
+    equipment: JSON.stringify(tokens.equipment),
+    family: input.family,
+    difficulty: input.difficulty,
+    measurement: input.measurement,
+    description: input.description,
+    variants: JSON.stringify(input.variants),
+    prev: input.prevExerciseId,
+    next: input.nextExerciseId,
+    archived: bool(input.archived),
+  };
+};
 
 export const createExercise = (db: DB, input: IExerciseInput): IExercise => {
   const id = `custom-${randomUUID()}`;

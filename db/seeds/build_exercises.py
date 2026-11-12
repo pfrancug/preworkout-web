@@ -17,6 +17,8 @@ import json
 import re
 import sys
 
+from tokens import merge_equipment, split_tokens
+
 MARTJN_URL = 'https://huggingface.co/datasets/Martjn/calisthenics_exercises'
 RAFAEL_URL = 'https://huggingface.co/datasets/RafaelJaime/calisthenics_exercises'
 
@@ -150,8 +152,8 @@ def main(martjn_path, rafael_path):
                 variants.append(v)
         rec = {
             'id': slug(name), 'name': name, 'aliases': [], 'modality': 'calisthenics',
-            'category': x['category'], 'muscles': sorted({m.lower() for m in x['primary_muscles']}),
-            'equipment': equipment_from_name(name), 'family': None,
+            'category': x['category'], 'muscles': split_tokens(x['primary_muscles'])[0],
+            'equipment': merge_equipment(equipment_from_name(name), split_tokens(x['primary_muscles'])[1]), 'family': None,
             'difficulty': difficulty(name), 'measurement': measurement(name, x['category']),
             'description': x['description'].strip(), 'variants': variants,
             'prevId': None, 'nextId': None, 'source': 'martjn',
@@ -170,23 +172,23 @@ def main(martjn_path, rafael_path):
         if cat is None:  # "Full Upper Body": muscle-ups pull, crosses are rings skills
             cat = 'skill' if 'cross' in name.lower() else 'pull'
         families = json.loads(x['families'])
-        muscles = {m.lower() for m in json.loads(x['muscle_groups'])}
+        rafael_muscles, rafael_eq, _ = split_tokens(json.loads(x['muscle_groups']))
         key = norm(name)
         if key in by_key:  # merge into the Martjn record
             rec = by_key[key]
             rec['source'] = 'merged'
             rec['sourceLicense'] = 'Apache-2.0 + CC0-1.0'
             rec['sourceUrl'] = MARTJN_URL + ' ; ' + RAFAEL_URL
-            rec['muscles'] = sorted(set(rec['muscles']) | muscles)
-            rec['equipment'] = sorted(set(rec['equipment']) | set(materials(x['materials'])) - {'floor'}) or ['floor']
+            rec['muscles'] = sorted(set(rec['muscles']) | set(rafael_muscles))
+            rec['equipment'] = merge_equipment(rec['equipment'], materials(x['materials']), rafael_eq) or ['floor']
             rec['family'] = families[0] if families else rec['family']
             if raw != rec['name']:
                 rec['aliases'].append(raw)
             continue
         rec = {
             'id': slug(name), 'name': name, 'aliases': [raw] if raw != name else [],
-            'modality': 'calisthenics', 'category': cat, 'muscles': sorted(muscles),
-            'equipment': materials(x['materials']), 'family': families[0] if families else None,
+            'modality': 'calisthenics', 'category': cat, 'muscles': rafael_muscles,
+            'equipment': merge_equipment(materials(x['materials']), rafael_eq), 'family': families[0] if families else None,
             'difficulty': difficulty(name), 'measurement': measurement(name, cat),
             'description': x['description'].strip(), 'variants': [],
             'prevId': None, 'nextId': None, 'source': 'rafaeljaime',

@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { ExerciseAliasesEditor } from './ExerciseAliasesEditor';
 import { ExerciseBadges } from './ExerciseBadges';
 import { ExerciseLinks } from './ExerciseLinks';
+import { ExerciseMuscleTags } from './ExerciseMuscleTags';
 import { ProgressionChain } from './ProgressionChain';
 
 /** Read-only details of one exercise with edit / delete actions. */
@@ -21,7 +22,6 @@ export const ExerciseDetails = ({
   onDelete,
 }: ExerciseDetailsProps) => {
   const { t } = useTranslation();
-  const tags = [...exercise.muscles, ...exercise.equipment];
 
   return (
     <Card>
@@ -71,15 +71,7 @@ export const ExerciseDetails = ({
           <p className={'whitespace-pre-line'}>{exercise.description}</p>
         )}
 
-        {tags.length > 0 && (
-          <div className={'flex flex-wrap gap-1'}>
-            {tags.map((tag) => (
-              <Badge key={tag} variant={'secondary'}>
-                {tag}
-              </Badge>
-            ))}
-          </div>
-        )}
+        <ExerciseMuscleTags exercise={exercise} />
 
         {(exercise.prevExerciseId || exercise.nextExerciseId) && (
           <div className={'space-y-1'}>
@@ -117,7 +109,7 @@ export const ExerciseDetails = ({
         </div>
 
         <p className={'text-xs text-muted-foreground'}>
-          {`${t('training.exercises.source')}: ${exercise.source}`}
+          {`${t('training.exercises.source')}: ${t(`training.sources.${exercise.source}`, { defaultValue: exercise.source })}`}
           {exercise.sourceLicense && ` (${exercise.sourceLicense})`}
         </p>
       </CardContent>

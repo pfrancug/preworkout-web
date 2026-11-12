@@ -104,7 +104,8 @@
       "min": "min",
       "max": "max",
       "musclesPrimary": "Primary muscles",
-      "musclesPrimaryHint": "Counted at full weight on the muscle map. Leave empty if you are not sure; all listed muscles then count equally."
+      "musclesPrimaryHint": "Counted at full weight on the muscle map. Leave empty if you are not sure; all listed muscles then count equally.",
+      "dataset": "Dataset"
     },
     "picker": {
       "title": "Choose exercise",
@@ -113,7 +114,20 @@
       "allCategories": "All categories",
       "allDifficulties": "All levels",
       "count": "{{count}} exercises",
-      "allModalities": "All types"
+      "allModalities": "All types",
+      "allDatasets": "All datasets"
+    },
+    "datasets": {
+      "free-exercise-db": "Free Exercise DB",
+      "calisthenics": "Calisthenics",
+      "custom": "User-created"
+    },
+    "sources": {
+      "free-exercise-db": "Free Exercise DB",
+      "martjn": "Martjn (calisthenics)",
+      "rafaeljaime": "RafaelJaime (calisthenics)",
+      "merged": "Calisthenics (merged)",
+      "custom": "User-created"
     },
     "exercises": {
       "title": "Exercises",
@@ -132,6 +146,8 @@
       "deleted": "Exercise deleted",
       "inUse": "This exercise is used in plans or workouts — archive it instead.",
       "source": "Source",
+      "musclesMain": "Primary",
+      "musclesSecondary": "Secondary",
       "links": "Links",
       "selectHint": "Select an exercise to see details.",
       "commaHint": "Comma separated",

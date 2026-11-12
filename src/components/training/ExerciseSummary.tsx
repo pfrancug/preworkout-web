@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { ExerciseLinks } from './ExerciseLinks';
+import { ExerciseMuscleTags } from './ExerciseMuscleTags';
 
 const DESCRIPTION_CHARS = 320;
 const VARIANTS_SHOWN = 4;
@@ -49,10 +50,7 @@ export const ExerciseSummary = ({ exercise, byId }: ExerciseSummaryProps) => {
       {description && <p className={'leading-snug'}>{description}</p>}
 
       <div className={'space-y-0.5'}>
-        {exercise.muscles.length > 0 &&
-          row(t('training.fields.muscles'), exercise.muscles.join(', '))}
-        {exercise.equipment.length > 0 &&
-          row(t('training.fields.equipment'), exercise.equipment.join(', '))}
+        <ExerciseMuscleTags dense exercise={exercise} />
         {exercise.aliases.length > 0 &&
           row(
             t('training.exercises.aliases.title'),

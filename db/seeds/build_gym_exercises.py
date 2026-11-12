@@ -19,6 +19,8 @@ import json
 import re
 import sys
 
+from tokens import merge_equipment, split_tokens
+
 REPO = 'https://github.com/yuhonas/free-exercise-db'
 IMAGES = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/'
 LICENSE = 'Unlicense'
@@ -92,14 +94,16 @@ def main(path, existing_sql='db/migrations/003_seed_exercises.sql'):
         if key in seen:
             continue
         seen.add(key)
-        equipment = [] if x['equipment'] in (None, 'body only') else [x['equipment']]
+        raw_muscles = list(set(x['primaryMuscles']) | set(x['secondaryMuscles']))
+        muscles, eq_from_muscles, _ = split_tokens(raw_muscles)
+        raw_eq = [] if x['equipment'] in (None, 'body only') else [x['equipment']]
         recs.append({
             'id': f"fedb-{slug(x['id'])}",
             'name': x['name'].strip(),
             'modality': modality(x),
             'category': category(x),
-            'muscles': sorted(set(x['primaryMuscles']) | set(x['secondaryMuscles'])),
-            'equipment': equipment,
+            'muscles': muscles,
+            'equipment': merge_equipment(raw_eq, eq_from_muscles),
             'family': x.get('mechanic'),
             'difficulty': LEVEL.get(x['level']),
             'measurement': measurement(x),

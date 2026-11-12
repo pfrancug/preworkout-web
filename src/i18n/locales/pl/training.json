@@ -104,7 +104,8 @@
       "min": "min",
       "max": "max",
       "musclesPrimary": "Mięśnie główne",
-      "musclesPrimaryHint": "Na mapie mięśni liczą się z pełną wagą. Zostaw puste, jeśli nie jesteś pewien — wtedy wszystkie wymienione mięśnie liczą się równo."
+      "musclesPrimaryHint": "Na mapie mięśni liczą się z pełną wagą. Zostaw puste, jeśli nie jesteś pewien — wtedy wszystkie wymienione mięśnie liczą się równo.",
+      "dataset": "Zbiór"
     },
     "picker": {
       "title": "Wybierz ćwiczenie",
@@ -113,7 +114,20 @@
       "allCategories": "Wszystkie kategorie",
       "allDifficulties": "Wszystkie poziomy",
       "count": "Ćwiczenia: {{count}}",
-      "allModalities": "Wszystkie rodzaje"
+      "allModalities": "Wszystkie rodzaje",
+      "allDatasets": "Wszystkie zbiory"
+    },
+    "datasets": {
+      "free-exercise-db": "Free Exercise DB",
+      "calisthenics": "Kalistenika",
+      "custom": "Własne"
+    },
+    "sources": {
+      "free-exercise-db": "Free Exercise DB",
+      "martjn": "Martjn (kalistenika)",
+      "rafaeljaime": "RafaelJaime (kalistenika)",
+      "merged": "Kalistenika (połączone)",
+      "custom": "Własne"
     },
     "exercises": {
       "title": "Ćwiczenia",
@@ -132,6 +146,8 @@
       "deleted": "Ćwiczenie usunięte",
       "inUse": "To ćwiczenie jest używane w planach lub treningach — zarchiwizuj je zamiast usuwać.",
       "source": "Źródło",
+      "musclesMain": "Główne",
+      "musclesSecondary": "Pomocnicze",
       "links": "Linki",
       "selectHint": "Wybierz ćwiczenie, aby zobaczyć szczegóły.",
       "commaHint": "Oddzielone przecinkami",
