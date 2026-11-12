@@ -3,18 +3,22 @@
  *   GET /api/people/:personId/analytics/summary?days=28[&from&to]
  *   GET /api/people/:personId/analytics/exercises?days=28[&from&to]
  *   GET /api/people/:personId/analytics/cycle?from&to
+ *   GET /api/people/:personId/analytics/muscles?from&to&metric&modalities
  *   GET/PUT /api/people/:personId/goals   daily kcal / macro goal
  */
+import type { MuscleMetric } from '../../shared/analytics.ts';
 import type { DB } from '../db.ts';
 import type { Context, Hono } from 'hono';
 
 import { z } from 'zod';
 
+import { EXERCISE_MODALITIES } from '../../shared/training.ts';
 import { getGoal, goalHistory, saveGoal } from '../analytics/goals.ts';
 import {
   analyticsSummary,
   cycleReport,
   exerciseProgress,
+  muscleBalance,
   resolveRange,
 } from '../analytics/index.ts';
 
@@ -56,6 +60,28 @@ export const registerAnalyticsRoutes = (person: PersonApp, db: DB) => {
   person.get('/analytics/cycle', (c) =>
     c.json(cycleReport(db, c.get('personId'), rangeFromQuery(c))),
   );
+
+  person.get('/analytics/muscles', (c) => {
+    const range = rangeFromQuery(c);
+    const metricRaw = c.req.query('metric') ?? 'sets';
+    const metric: MuscleMetric = (
+      ['sets', 'days', 'reps', 'volume'] as const
+    ).includes(metricRaw as MuscleMetric)
+      ? (metricRaw as MuscleMetric)
+      : 'sets';
+    const allowed = new Set<string>(EXERCISE_MODALITIES);
+    const rawModalities = c.req.query('modalities') ?? 'calisthenics,gym';
+    const modalities = rawModalities
+      .split(',')
+      .map((item) => item.trim())
+      .filter((item): item is (typeof EXERCISE_MODALITIES)[number] =>
+        allowed.has(item),
+      );
+
+    return c.json(
+      muscleBalance(db, c.get('personId'), range, metric, modalities),
+    );
+  });
 
   person.get('/goals', (c) => c.json(getGoal(db, c.get('personId'))));
 

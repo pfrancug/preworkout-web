@@ -1,9 +1,11 @@
 import type {
   IAiStatus,
   IAnalyticsSummary,
+  IMuscleBalance,
   INutritionGoal,
   INutritionGoalInput,
   INutritionGoalVersion,
+  MuscleMetric,
 } from './types';
 
 import { personPath, request } from './http';
@@ -40,6 +42,50 @@ export const subscribeToAnalyticsSummary = (
 /** Refresh every open stats view of a person (never throws). */
 export const invalidateAnalytics = (personId: string): Promise<void> =>
   invalidateResourcePrefix(`analytics:${personId}:`);
+
+const muscleKey = (
+  personId: string,
+  from: string,
+  to: string,
+  metric: MuscleMetric,
+  modalities: string,
+) => `analytics:${personId}:muscles:${from}:${to}:${metric}:${modalities}`;
+
+export const loadMuscleBalance = (
+  personId: string,
+  range: { from: string; to: string; days?: number },
+  metric: MuscleMetric,
+  modalities: string[],
+): Promise<IMuscleBalance> => {
+  const params = new URLSearchParams({
+    from: range.from,
+    to: range.to,
+    metric,
+    modalities: modalities.join(','),
+  });
+
+  return request<IMuscleBalance>(
+    'GET',
+    `${personPath(personId)}/analytics/muscles?${params.toString()}`,
+  );
+};
+
+export const subscribeToMuscleBalance = (
+  personId: string,
+  range: { from: string; to: string },
+  metric: MuscleMetric,
+  modalities: string[],
+  callback: (data: IMuscleBalance | null) => void,
+): (() => void) => {
+  const list = [...modalities].sort();
+  const key = muscleKey(personId, range.from, range.to, metric, list.join(','));
+
+  return subscribeResource(
+    key,
+    () => loadMuscleBalance(personId, range, metric, list).catch(() => null),
+    callback,
+  );
+};
 
 /** xAI key presence + Ollama reachability / pulled models. */
 export const loadAiStatus = (): Promise<IAiStatus> =>

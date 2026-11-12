@@ -29,3 +29,6 @@ private-export/
 
 # Local SQLite database
 data/
+
+# Local Turso / SQLite data backups
+backups/

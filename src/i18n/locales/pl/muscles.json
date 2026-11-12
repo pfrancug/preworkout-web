@@ -1,0 +1,51 @@
+{
+  "muscles": {
+    "title": "Mięśnie",
+    "description": "Obróć model, stuknij grupę mięśni, żeby zobaczyć ćwiczenia, i porównaj, które partie trenujesz najczęściej i najrzadziej.",
+    "days": "{{count}} dni",
+    "custom": "Własny",
+    "front": "Przód",
+    "back": "Tył",
+    "loadingModel": "Wczytywanie modelu 3D…",
+    "noWebgl": "To urządzenie nie pokaże modelu 3D. Skorzystaj z listy poniżej — te same dane.",
+    "credit": "Model: Écorché (Charleeh/ecorche), CC BY-SA 4.0. Na podstawie BodyParts3D © DBCLS, CC BY 4.0, oraz Z-Anatomy autorstwa Gauthiera Kervyna, CC BY-SA 4.0.",
+    "legend": "Grupy mięśni",
+    "least": "Najmniej trenowane",
+    "other": "Inne / niezmapowane",
+    "noData": "Brak serii w tym zakresie.",
+    "noExercises": "Brak ćwiczeń z biblioteki dla tej grupy.",
+    "physiopedia": "Physiopedia (zewnętrzne źródło, bez powiązań)",
+    "selectedStats": "{{value}} w zakresie · {{perWeek}} / tydz. · {{days}} dni",
+    "totals": "{{workouts}} treningów · {{sets}} serii roboczych",
+    "perWeekShort": "{{value}}/tydz.",
+    "metric": {
+      "sets": "Serie",
+      "days": "Dni",
+      "reps": "Powtórzenia",
+      "volume": "Objętość"
+    },
+    "groups": {
+      "chest": "Klatka",
+      "deltoids-front": "Bark przedni",
+      "deltoids-side": "Bark boczny",
+      "deltoids-rear": "Bark tylny",
+      "biceps": "Biceps",
+      "triceps": "Triceps",
+      "forearm": "Przedramię",
+      "abs": "Brzuch",
+      "obliques": "Skośne",
+      "trapezius": "Kaptur",
+      "upper-back": "Plecy górne",
+      "lower-back": "Lędźwie",
+      "gluteal": "Pośladki",
+      "hip-flexors": "Zginacze biodra",
+      "quadriceps": "Czworogłowe",
+      "hamstring": "Dwugłowe uda",
+      "adductors": "Przywodziciele",
+      "abductors": "Odwodziciele",
+      "calves": "Łydki",
+      "tibialis": "Piszczelowy przedni",
+      "neck": "Szyja"
+    }
+  }
+}

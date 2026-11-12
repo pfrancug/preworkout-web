@@ -102,7 +102,9 @@
       "progressionTarget": "Cel progresji",
       "activity": "Aktywność",
       "min": "min",
-      "max": "max"
+      "max": "max",
+      "musclesPrimary": "Mięśnie główne",
+      "musclesPrimaryHint": "Na mapie mięśni liczą się z pełną wagą. Zostaw puste, jeśli nie jesteś pewien — wtedy wszystkie wymienione mięśnie liczą się równo."
     },
     "picker": {
       "title": "Wybierz ćwiczenie",

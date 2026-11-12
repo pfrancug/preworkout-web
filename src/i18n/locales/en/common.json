@@ -43,7 +43,8 @@
     "plans": "Plans",
     "exercises": "Exercises",
     "reports": "Reports",
-    "system": "System"
+    "system": "System",
+    "muscles": "Muscles"
   },
   "auth": {
     "title": "Sign in",

@@ -26,6 +26,7 @@ import {
   Home,
   Library,
   MessageSquare,
+  PersonStanding,
   SlidersHorizontal,
   Tags,
   Timer,
@@ -90,6 +91,11 @@ const trainingItems = [
     titleKey: 'nav.exercises',
     icon: Library,
     path: '/exercises',
+  },
+  {
+    titleKey: 'nav.muscles',
+    icon: PersonStanding,
+    path: '/muscles',
   },
 ];
 

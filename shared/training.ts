@@ -53,6 +53,7 @@ export const exerciseInputSchema = z.object({
   modality: z.enum(EXERCISE_MODALITIES),
   category: z.enum(EXERCISE_CATEGORIES),
   muscles: z.array(text(60)).max(20),
+  musclesPrimary: z.array(text(60)).max(20).default([]),
   equipment: z.array(text(60)).max(20),
   family: text(120).nullable(),
   difficulty: z.enum(EXERCISE_DIFFICULTIES).nullable(),

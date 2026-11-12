@@ -20,6 +20,7 @@ interface ExerciseRow {
   modality: IExercise['modality'];
   category: IExercise['category'];
   muscles: string;
+  muscles_primary: string;
   equipment: string;
   family: string | null;
   difficulty: IExercise['difficulty'];
@@ -45,6 +46,7 @@ const toExercise = (r: ExerciseRow): IExercise => ({
   modality: r.modality,
   category: r.category,
   muscles: parseList(r.muscles),
+  musclesPrimary: parseList(r.muscles_primary),
   equipment: parseList(r.equipment),
   family: r.family,
   difficulty: r.difficulty,
@@ -151,6 +153,7 @@ const exerciseParams = (input: IExerciseInput) => ({
   modality: input.modality,
   category: input.category,
   muscles: JSON.stringify(input.muscles),
+  musclesPrimary: JSON.stringify(input.musclesPrimary ?? []),
   equipment: JSON.stringify(input.equipment),
   family: input.family,
   difficulty: input.difficulty,
@@ -165,10 +168,10 @@ const exerciseParams = (input: IExerciseInput) => ({
 export const createExercise = (db: DB, input: IExerciseInput): IExercise => {
   const id = `custom-${randomUUID()}`;
   db.prepare(
-    `INSERT INTO exercises (id, name, modality, category, muscles, equipment, family,
+    `INSERT INTO exercises (id, name, modality, category, muscles, muscles_primary, equipment, family,
        difficulty, measurement, description, variants, prev_exercise_id, next_exercise_id,
        archived, source, is_custom)
-     VALUES (@id, @name, @modality, @category, @muscles, @equipment, @family, @difficulty,
+     VALUES (@id, @name, @modality, @category, @muscles, @musclesPrimary, @equipment, @family, @difficulty,
        @measurement, @description, @variants, @prev, @next, @archived, 'custom', 1)`,
   ).run({ id, ...exerciseParams(input) });
 
@@ -183,7 +186,7 @@ export const updateExercise = (
   const result = db
     .prepare(
       `UPDATE exercises SET name = @name, modality = @modality, category = @category,
-         muscles = @muscles, equipment = @equipment, family = @family,
+         muscles = @muscles, muscles_primary = @musclesPrimary, equipment = @equipment, family = @family,
          difficulty = @difficulty, measurement = @measurement, description = @description,
          variants = @variants, prev_exercise_id = @prev, next_exercise_id = @next,
          archived = @archived, updated_at = @now

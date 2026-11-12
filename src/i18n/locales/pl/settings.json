@@ -37,6 +37,12 @@
         "statusError": "Nie udało się sprawdzić statusu AI (czy serwer API działa?).",
         "refresh": "Sprawdź ponownie",
         "loaded": "W pamięci: {{models}}"
+      },
+      "licenses": {
+        "title": "Źródła i licencje",
+        "description": "Atrybucje modelu 3D mięśni i innych danych zewnętrznych.",
+        "model": "Model mięśni to Écorché (github.com/Charleeh/ecorche), licencja CC BY-SA 4.0. Powstał na podstawie BodyParts3D, © The Database Center for Life Science, CC BY 4.0, oraz Z-Anatomy autorstwa Gauthiera Kervyna, CC BY-SA 4.0. Nasza kopia to uproszczona, pogrupowana adaptacja i też jest na CC BY-SA 4.0 (zob. public/models/).",
+        "physiopedia": "Linki do Physiopedii są wpisane ręcznie jako odnośniki do zewnętrznej strony, bez powiązań. Ich regulamin nie pozwala kopiować artykułów."
       }
     },
     "categories": {

@@ -45,6 +45,7 @@ Wszystkie odhaczone punkty z [`todo.md`](../../todo.md) (przepisanie na local-fi
 | [perf-sync-and-polling.md](./perf-sync-and-polling.md) | Throttle syncu repliki Turso i polling jobów AI tylko gdy job jest aktywny | - |
 | [local-drafts.md](./local-drafts.md) | Szkice (dziennik, notatki, edytory, trening na żywo) tylko w localStorage; serwer przy jawnym zapisie | - |
 | [exercise-cache-outbox.md](./exercise-cache-outbox.md) | Biblioteka ćwiczeń w IndexedDB (ETag / delta, miękkie usuwanie) i kolejka zapisów offline (“czeka na sieć”) | - |
+| [muscle-map-3d.md](./muscle-map-3d.md) | Mapa mięśni 3D (Écorché CC BY-SA 4.0), heatmapa z treningów, `muscles_primary` | - |
 
 | [chat-training-plan.md](./chat-training-plan.md) | Czat układa plan treningowy z ostatnich treningów; zapis dopiero po kliknięciu w kartę | — |
 

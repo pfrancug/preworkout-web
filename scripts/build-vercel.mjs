@@ -127,6 +127,11 @@ writeFileSync(
           headers: { 'cache-control': 'public, max-age=31536000, immutable' },
           continue: true,
         },
+        {
+          src: '^/models/(.*)$',
+          headers: { 'cache-control': 'public, max-age=31536000, immutable' },
+          continue: true,
+        },
         { handle: 'filesystem' },
         { src: '^/api(?:/.*)?$', dest: '/api' },
         { src: '^/(.*)$', dest: '/index.html' },

@@ -102,7 +102,9 @@
       "progressionTarget": "Progression target",
       "activity": "Activity",
       "min": "min",
-      "max": "max"
+      "max": "max",
+      "musclesPrimary": "Primary muscles",
+      "musclesPrimaryHint": "Counted at full weight on the muscle map. Leave empty if you are not sure; all listed muscles then count equally."
     },
     "picker": {
       "title": "Choose exercise",

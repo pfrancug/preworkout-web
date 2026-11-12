@@ -46,3 +46,4 @@ export const cycleReport = (
 export { latestWeight } from './body.ts';
 export * from './dates.ts';
 export { exerciseProgress } from './exercises.ts';
+export { muscleBalance } from './muscles.ts';

@@ -129,3 +129,36 @@ export interface INutritionGoalVersion extends INutritionGoalInput {
   /** YYYY-MM-DD */
   validFrom: string;
 }
+
+export type MuscleMetric = 'sets' | 'days' | 'reps' | 'volume';
+
+export interface IMuscleExerciseStat {
+  id: string;
+  name: string;
+  sets: number;
+}
+
+export interface IMuscleGroupStat {
+  id: string;
+  value: number;
+  perWeek: number;
+  share: number;
+  sets: number;
+  days: number;
+  exercises: IMuscleExerciseStat[];
+}
+
+export interface IMuscleOtherStat {
+  muscle: string;
+  sets: number;
+}
+
+export interface IMuscleBalance {
+  range: IDateRange;
+  metric: MuscleMetric;
+  hasPrimarySplit: boolean;
+  groups: IMuscleGroupStat[];
+  other: IMuscleOtherStat[];
+  unmapped: string[];
+  totals: { sets: number; workouts: number };
+}

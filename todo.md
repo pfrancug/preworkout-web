@@ -24,15 +24,7 @@ Zrobione i sprawdzone na API / tymczasowej kopii bazy, ale nie przeklikane w UI:
 
 ## Mapa mięśni / model 3D
 
-Specyfikacja i licencje: [`docs/research/3d-anatomy.md`](docs/research/3d-anatomy.md).
-
-- [ ] Dane: migracja `exercises.muscles_primary` (główne vs pomocnicze, ze źródeł seedów; kopia bazy przed migracją).
-- [ ] `shared/muscleGroups.ts`: taksonomia ~21 grup + mapowanie 74 wartości `muscles` (wagi przy rozbiciu, „inne”).
-- [ ] API `GET …/analytics/muscles?from&to&metric`: serie robocze ważone (główne 1,0 / pomocnicze 0,5), kombinacje = seria dla każdego ćwiczenia, serie na czas jako ekwiwalent, bez rozgrzewki.
-- [ ] Faza 1 (2D): mapa SVG przód / tył (MIT, np. `react-muscle-highlighter`), heatmapa Ember, legenda z liczbami, lista grup („najmniej trenowane”), klik → ćwiczenia z biblioteki, zakres dat, EN + PL, telefon.
-- [ ] Linki do physio-pedia.com wpisane ręcznie (tylko linki, bez treści i bez automatu — ToS).
-- [ ] Ekran „Źródła i licencje” (atrybucje modeli / SVG) przed udostępnieniem.
-- [ ] Faza 2 (3D): R3F + drei leniwie; model z BodyParts3D 4.0 (CC BY 4.0) uproszczony do ≤ 3–5 MB (prototyp: Écorché GLB, CC BY-SA 4.0); fallback do 2D.
+Przeniesione do [`docs/done/muscle-map-3d.md`](docs/done/muscle-map-3d.md) (12.11.2026). Faza 2D pominięta — od razu model 3D.
 
 ## Pomysły
 

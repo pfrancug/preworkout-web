@@ -37,6 +37,12 @@
         "statusError": "Could not check the AI status (is the API server running?).",
         "refresh": "Check again",
         "loaded": "In memory: {{models}}"
+      },
+      "licenses": {
+        "title": "Sources and licenses",
+        "description": "Credits for the 3D muscle model and other third-party data.",
+        "model": "The muscle model is Écorché (github.com/Charleeh/ecorche), licensed under CC BY-SA 4.0. It is based on BodyParts3D, © The Database Center for Life Science, CC BY 4.0, and Z-Anatomy by Gauthier Kervyn, CC BY-SA 4.0. Our copy is a simplified, grouped adaptation and is also released under CC BY-SA 4.0 (see public/models/).",
+        "physiopedia": "Links to Physiopedia are hand-entered references to an external site, with no affiliation. Their terms do not allow copying their articles."
       }
     },
     "categories": {

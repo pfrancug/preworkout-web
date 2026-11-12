@@ -163,6 +163,19 @@ export const PreferencesSettingsPage = () => {
           </div>
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('settings.preferences.licenses.title')}</CardTitle>
+          <CardDescription>
+            {t('settings.preferences.licenses.description')}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className={'space-y-3 text-sm text-muted-foreground'}>
+          <p>{t('settings.preferences.licenses.model')}</p>
+          <p>{t('settings.preferences.licenses.physiopedia')}</p>
+        </CardContent>
+      </Card>
     </div>
   );
 };

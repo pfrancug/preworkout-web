@@ -38,6 +38,7 @@ const toForm = (e: ExerciseFormDialogProps['exercise']): IExerciseInput => ({
   modality: e?.modality ?? 'calisthenics',
   category: e?.category ?? 'push',
   muscles: e?.muscles ?? [],
+  musclesPrimary: e?.musclesPrimary ?? [],
   equipment: e?.equipment ?? [],
   family: e?.family ?? null,
   difficulty: e?.difficulty ?? null,
@@ -66,6 +67,9 @@ export const ExerciseFormDialog = ({
   const { t } = useTranslation();
   const [form, setForm] = useState<IExerciseInput>(() => toForm(exercise));
   const [muscles, setMuscles] = useState(form.muscles.join(', '));
+  const [musclesPrimary, setMusclesPrimary] = useState(
+    form.musclesPrimary.join(', '),
+  );
   const [equipment, setEquipment] = useState(form.equipment.join(', '));
   const [variants, setVariants] = useState(form.variants.join('\n'));
   const [saving, setSaving] = useState(false);
@@ -86,9 +90,19 @@ export const ExerciseFormDialog = ({
       ...form,
       name: form.name.trim(),
       muscles: splitList(muscles, /,/),
+      musclesPrimary: splitList(musclesPrimary, /,/),
       equipment: splitList(equipment, /,/),
       variants: splitList(variants, /\n/),
     };
+    for (const label of input.musclesPrimary) {
+      if (
+        !input.muscles.some(
+          (item) => item.toLowerCase() === label.toLowerCase(),
+        )
+      ) {
+        input.muscles.push(label);
+      }
+    }
     setSaving(true);
     try {
       const saved = exercise
@@ -168,6 +182,21 @@ export const ExerciseFormDialog = ({
               placeholder={t('training.exercises.commaHint')}
               value={muscles}
             />
+          </div>
+
+          <div className={'space-y-2'}>
+            <Label htmlFor={'exercise-muscles-primary'}>
+              {t('training.fields.musclesPrimary')}
+            </Label>
+            <Input
+              id={'exercise-muscles-primary'}
+              onChange={(e) => setMusclesPrimary(e.target.value)}
+              placeholder={t('training.exercises.commaHint')}
+              value={musclesPrimary}
+            />
+            <p className={'text-xs text-muted-foreground'}>
+              {t('training.fields.musclesPrimaryHint')}
+            </p>
           </div>
 
           <div className={'space-y-2'}>

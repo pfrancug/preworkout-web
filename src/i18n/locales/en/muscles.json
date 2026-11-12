@@ -1,0 +1,51 @@
+{
+  "muscles": {
+    "title": "Muscles",
+    "description": "Rotate the model, tap a muscle group to see exercises, and compare how much you trained each group.",
+    "days": "{{count}} days",
+    "custom": "Custom",
+    "front": "Front",
+    "back": "Back",
+    "loadingModel": "Loading the 3D model…",
+    "noWebgl": "This device cannot show the 3D model. Use the list below — it has the same data.",
+    "credit": "Model: Écorché (Charleeh/ecorche), CC BY-SA 4.0. Based on BodyParts3D © DBCLS, CC BY 4.0, and Z-Anatomy by Gauthier Kervyn, CC BY-SA 4.0.",
+    "legend": "Muscle groups",
+    "least": "Least trained",
+    "other": "Other / unmapped",
+    "noData": "No sets in this range.",
+    "noExercises": "No library exercises mapped to this group.",
+    "physiopedia": "Physiopedia (external source, no affiliation)",
+    "selectedStats": "{{value}} in this range · {{perWeek}} / week · {{days}} days",
+    "totals": "{{workouts}} workouts · {{sets}} working sets",
+    "perWeekShort": "{{value}}/wk",
+    "metric": {
+      "sets": "Sets",
+      "days": "Days",
+      "reps": "Reps",
+      "volume": "Volume"
+    },
+    "groups": {
+      "chest": "Chest",
+      "deltoids-front": "Front delts",
+      "deltoids-side": "Side delts",
+      "deltoids-rear": "Rear delts",
+      "biceps": "Biceps",
+      "triceps": "Triceps",
+      "forearm": "Forearms",
+      "abs": "Abs",
+      "obliques": "Obliques",
+      "trapezius": "Traps",
+      "upper-back": "Upper back",
+      "lower-back": "Lower back",
+      "gluteal": "Glutes",
+      "hip-flexors": "Hip flexors",
+      "quadriceps": "Quads",
+      "hamstring": "Hamstrings",
+      "adductors": "Adductors",
+      "abductors": "Abductors",
+      "calves": "Calves",
+      "tibialis": "Tibialis",
+      "neck": "Neck"
+    }
+  }
+}

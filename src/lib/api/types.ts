@@ -25,12 +25,16 @@ export type {
   IExerciseBest,
   IExerciseProgress,
   IMacroAverages,
+  IMuscleBalance,
+  IMuscleExerciseStat,
+  IMuscleGroupStat,
   INutritionGoal,
   INutritionGoalInput,
   INutritionGoalVersion,
   INutritionSummary,
   ITrainingSummary,
   IWeightTrend,
+  MuscleMetric,
 } from '../../../shared/analytics';
 export type { DraftKind, IDraft } from '../../../shared/drafts';
 export type {
