@@ -12,4 +12,4 @@
 ## Aktywny trening
 
 - Stoper i przerwy są liczone od zapisanych znaczników czasu (elapsed liczone przy wznowieniu, nie tylko w pamięci JS).
-- Stan sesji jest zapisywany przy każdej zmianie (localStorage) i jako draft serwerowy (`kind=workout`, klucz `live-session`); flush przy `pagehide` / `visibilitychange` używa `fetch(..., { keepalive: true })`, żeby iOS nie anulował zapisu przy zamykaniu karty.
+- Stan sesji jest zapisywany przy każdej zmianie w `localStorage` (to urządzenie). Serwer dostaje trening dopiero przy jawnym zakończeniu. Zobacz też [local-drafts.md](./local-drafts.md).

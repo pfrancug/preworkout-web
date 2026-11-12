@@ -217,6 +217,40 @@ export const matchesExercise = (
   return q.split(/\s+/).every((word) => haystack.includes(word));
 };
 
+/** Rank exercises for a query (name / alias prefix first). Local, no API. */
+export const rankExerciseIds = (
+  exercises: IExercise[],
+  query: string,
+): string[] => {
+  const q = query.trim().toLowerCase();
+  if (!q) {
+    return exercises.map((e) => e.id);
+  }
+  const words = q.split(/\s+/);
+  const scored: { id: string; score: number; name: string }[] = [];
+  for (const exercise of exercises) {
+    if (!matchesExercise(exercise, q)) {
+      continue;
+    }
+    const name = exercise.name.toLowerCase();
+    const aliases = exercise.aliases.map((a) => a.toLowerCase());
+    let score = 5;
+    if (name === q || aliases.includes(q)) {
+      score = 0;
+    } else if (name.startsWith(q) || aliases.some((a) => a.startsWith(q))) {
+      score = 1;
+    } else if (words.every((word) => name.includes(word))) {
+      score = 2;
+    } else if (aliases.some((a) => words.every((word) => a.includes(word)))) {
+      score = 3;
+    }
+    scored.push({ id: exercise.id, score, name });
+  }
+  scored.sort((a, b) => a.score - b.score || a.name.localeCompare(b.name));
+
+  return scored.map((row) => row.id);
+};
+
 /** Returns a copy of `items` with item `index` moved by `direction`. */
 export const moveItem = <T>(
   items: T[],

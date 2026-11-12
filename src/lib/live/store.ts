@@ -1,28 +1,25 @@
 import type { ILiveSession } from './session';
 import type { IDraft } from '@lib/api';
 
-import { loadDraft, putDraft, removeDraft } from '@lib/api';
+import { loadDraft, removeDraft } from '@lib/api';
 
 import { LIVE_DRAFT_KEY } from './session';
 
 /**
- * Active live session per person: memory + localStorage (written on every
- * change, so a reload never loses a set) + the drafts table (debounced, so
- * another device / a cleared browser can pick it up). Same storage key format
- * as the editor drafts (`useEditorDraft`).
+ * Active live session per person, kept only in memory + localStorage
+ * (written on every change so a reload on this device never loses a set).
+ * The server is updated only when the workout is finished or discarded.
  */
 
 const KIND = 'workout';
-const SERVER_DEBOUNCE_MS = 800;
 
 const storageKey = (personId: string) =>
   `preworkout:draft:${personId}:${KIND}:${LIVE_DRAFT_KEY}`;
 
 const cache = new Map<string, ILiveSession | null>();
 const listeners = new Set<() => void>();
-const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const hydrated = new Set<string>();
-/** Last change time per person (ISO), compared with the server copy. */
+/** Last change time per person (ISO), compared when migrating an old server copy. */
 const changedAt = new Map<string, string>();
 
 const notify = () => listeners.forEach((l) => l());
@@ -56,25 +53,6 @@ export const getLiveSession = (personId: string): ILiveSession | null => {
   return cache.get(personId) ?? null;
 };
 
-const pushServer = (personId: string) => {
-  const pending = timers.get(personId);
-  if (pending) {
-    clearTimeout(pending);
-  }
-  timers.set(
-    personId,
-    setTimeout(() => {
-      timers.delete(personId);
-      const session = cache.get(personId);
-      const at = changedAt.get(personId) ?? new Date().toISOString();
-      (session
-        ? putDraft(personId, KIND, LIVE_DRAFT_KEY, session, at)
-        : removeDraft(personId, KIND, LIVE_DRAFT_KEY)
-      ).catch(() => undefined);
-    }, SERVER_DEBOUNCE_MS),
-  );
-};
-
 export const setLiveSession = (
   personId: string,
   session: ILiveSession | null,
@@ -95,59 +73,44 @@ export const setLiveSession = (
       );
     } else {
       localStorage.removeItem(storageKey(personId));
+      // Drop a leftover server draft from before local-only storage.
+      removeDraft(personId, KIND, LIVE_DRAFT_KEY).catch(() => undefined);
     }
   } catch {
-    // quota / private mode: the server copy still follows
+    // quota / private mode
   }
-  pushServer(personId);
   notify();
 };
 
-/** Sends a pending change now (page hidden / closed). */
-export const flushLiveSession = () => {
-  for (const [personId, timer] of timers) {
-    clearTimeout(timer);
-    timers.delete(personId);
-    const session = cache.get(personId);
-    const at = changedAt.get(personId) ?? new Date().toISOString();
-    (session
-      ? putDraft(personId, KIND, LIVE_DRAFT_KEY, session, at, {
-          keepalive: true,
-        })
-      : removeDraft(personId, KIND, LIVE_DRAFT_KEY, { keepalive: true })
-    ).catch(() => undefined);
-  }
-};
-
-/** Once per person: a newer server copy (other device) wins over the local one. */
+/**
+ * Restore from localStorage. If this device has no copy, migrate a leftover
+ * server draft into localStorage once (no write-back).
+ */
 export const hydrateLiveSession = async (personId: string) => {
   if (hydrated.has(personId)) {
     return;
   }
   hydrated.add(personId);
+  getLiveSession(personId);
+  if (cache.get(personId)) {
+    return;
+  }
   const remote = await loadDraft<ILiveSession>(
     personId,
     KIND,
     LIVE_DRAFT_KEY,
   ).catch(() => null);
-  getLiveSession(personId);
-  const localAt = changedAt.get(personId);
-  if (
-    remote &&
-    isSession(remote.data) &&
-    (!localAt || remote.updatedAt > localAt)
-  ) {
-    cache.set(personId, remote.data);
-    changedAt.set(personId, remote.updatedAt);
-    try {
-      localStorage.setItem(storageKey(personId), JSON.stringify(remote));
-    } catch {
-      // ignore
-    }
-    notify();
-  } else if (!remote && cache.get(personId)) {
-    pushServer(personId);
+  if (!remote || !isSession(remote.data)) {
+    return;
   }
+  cache.set(personId, remote.data);
+  changedAt.set(personId, remote.updatedAt);
+  try {
+    localStorage.setItem(storageKey(personId), JSON.stringify(remote));
+  } catch {
+    // ignore
+  }
+  notify();
 };
 
 export const subscribeLiveSession = (listener: () => void) => {
@@ -159,18 +122,11 @@ export const subscribeLiveSession = (listener: () => void) => {
 };
 
 if (typeof window !== 'undefined') {
-  // Another tab changed it
   window.addEventListener('storage', (e) => {
     if (!e.key?.endsWith(`:${KIND}:${LIVE_DRAFT_KEY}`)) {
       return;
     }
     cache.clear();
     notify();
-  });
-  window.addEventListener('pagehide', flushLiveSession);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-      flushLiveSession();
-    }
   });
 }

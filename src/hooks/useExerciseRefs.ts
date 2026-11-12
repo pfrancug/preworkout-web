@@ -1,13 +1,13 @@
 import type { IExercise } from '@lib/api';
 
 import { useExercises } from '@hooks/useExercises';
-import { searchExerciseIds } from '@lib/api';
 import {
   exerciseRefNames,
   linkExerciseRefs,
   nameSimilarity,
   normalizeExerciseName,
 } from '@lib/exerciseRefs';
+import { rankExerciseIds } from '@lib/training';
 import { useEffect, useMemo, useState } from 'react';
 
 /**
@@ -21,7 +21,7 @@ const ftsCache = new Map<string, string | null>();
 
 /**
  * Markdown with [[Exercise]] references turned into exercise links:
- * exact (normalized) name or alias match first, then the FTS5 search.
+ * exact (normalized) name or alias match first, then a local ranked match.
  */
 export const useExerciseRefs = (text: string) => {
   const { exercises, byId } = useExercises();
@@ -43,7 +43,7 @@ export const useExerciseRefs = (text: string) => {
 
   const names = useMemo(() => exerciseRefNames(text), [text]);
 
-  // Names not in the library by name / alias: ask the FTS index once
+  // Names not in the library by name / alias: rank against the loaded list once
   useEffect(() => {
     if (exercises.length === 0) {
       return;
@@ -57,7 +57,7 @@ export const useExerciseRefs = (text: string) => {
     let cancelled = false;
     void Promise.all(
       missing.map(async (name) => {
-        const ids = await searchExerciseIds(name, 3).catch(() => []);
+        const ids = rankExerciseIds(exercises, name).slice(0, 3);
         const hit = ids
           .map((id) => byId.get(id))
           .find(
@@ -74,7 +74,7 @@ export const useExerciseRefs = (text: string) => {
     return () => {
       cancelled = true;
     };
-  }, [names, byName, byId, exercises.length]);
+  }, [names, byName, byId, exercises]);
 
   const markdown = useMemo(() => {
     void ftsVersion;

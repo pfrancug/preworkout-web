@@ -8,7 +8,7 @@ import {
   updateCalendarEntryNote,
   updateCalendarEntryTime,
 } from '@lib/api';
-import { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
@@ -23,10 +23,6 @@ export const useCalendarHandlers = ({
   categories,
 }: UseCalendarHandlersParams) => {
   const { t } = useTranslation();
-  const noteTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const entryNoteTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
-    new Map(),
-  );
   const handleAddEntry = useCallback(
     async (entryData: Omit<ICalendarEntry, 'id'>, date: string) => {
       try {
@@ -51,22 +47,9 @@ export const useCalendarHandlers = ({
 
   const handleUpdateEntryNote = useCallback(
     (entryId: string, date: string, value: string) => {
-      const existing = entryNoteTimersRef.current.get(entryId);
-      if (existing) {
-        clearTimeout(existing);
-      }
-      entryNoteTimersRef.current.set(
-        entryId,
-        setTimeout(async () => {
-          try {
-            await updateCalendarEntryNote(personId, date, entryId, value);
-          } catch {
-            toast.error(t('common.saveError'));
-          } finally {
-            entryNoteTimersRef.current.delete(entryId);
-          }
-        }, 500),
-      );
+      void updateCalendarEntryNote(personId, date, entryId, value).catch(() => {
+        toast.error(t('common.saveError'));
+      });
     },
     [personId, t],
   );
@@ -100,26 +83,15 @@ export const useCalendarHandlers = ({
 
   const handleNoteChange = useCallback(
     (value: string, date: string) => {
-      if (noteTimerRef.current) {
-        clearTimeout(noteTimerRef.current);
-      }
-      noteTimerRef.current = setTimeout(async () => {
-        try {
-          await saveCalendarNote(personId, date, value);
-        } catch {
-          toast.error(t('common.saveError'));
-        }
-      }, 500);
+      void saveCalendarNote(personId, date, value).catch(() => {
+        toast.error(t('common.saveError'));
+      });
     },
     [personId, t],
   );
 
   const clearTimers = useCallback(() => {
-    if (noteTimerRef.current) {
-      clearTimeout(noteTimerRef.current);
-    }
-    entryNoteTimersRef.current.forEach(clearTimeout);
-    entryNoteTimersRef.current.clear();
+    // Notes are saved only on an explicit action; nothing to flush.
   }, []);
 
   return {

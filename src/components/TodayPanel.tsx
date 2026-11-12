@@ -7,6 +7,7 @@ import type {
 } from '@lib/api';
 
 import { ActivityIcon } from '@components/ActivityIcon';
+import { Button } from '@components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,10 +32,37 @@ import {
   subscribeToCalendarNotes,
 } from '@lib/api';
 import { Plus, Settings2, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+
+const todayNoteKey = (personId: string, date: string) =>
+  `preworkout:draft:${personId}:calendar-note:${date}`;
+
+const readTodayNoteDraft = (personId: string, date: string): string | null => {
+  try {
+    return localStorage.getItem(todayNoteKey(personId, date));
+  } catch {
+    return null;
+  }
+};
+
+const writeTodayNoteDraft = (personId: string, date: string, value: string) => {
+  try {
+    localStorage.setItem(todayNoteKey(personId, date), value);
+  } catch {
+    // quota / private mode
+  }
+};
+
+const clearTodayNoteDraft = (personId: string, date: string) => {
+  try {
+    localStorage.removeItem(todayNoteKey(personId, date));
+  } catch {
+    // storage unavailable
+  }
+};
 
 const formatDateKey = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -43,7 +71,7 @@ export const TodayPanel = () => {
   const { t, i18n } = useTranslation();
   const { activePersonId } = useActivePerson();
   const navigate = useNavigate();
-  const { dataSet, setDataSet } = useDataSet();
+  const { dataSet, setDataSet, dirty, saving, save } = useDataSet();
 
   const today = useMemo(() => new Date(), []);
   const todayKey = formatDateKey(today);
@@ -90,7 +118,21 @@ export const TodayPanel = () => {
   const activityEntries = todayEntries.filter(
     (e) => e.type === 'activity' && e.activityId && e.time == null,
   );
-  const note = calendarNotes?.[todayKey] ?? '';
+  const serverNote = calendarNotes?.[todayKey] ?? '';
+  const [note, setNote] = useState('');
+  const [noteDirty, setNoteDirty] = useState(false);
+  const [noteSaving, setNoteSaving] = useState(false);
+
+  useEffect(() => {
+    const draft = readTodayNoteDraft(activePersonId, todayKey);
+    if (draft !== null) {
+      setNote(draft);
+      setNoteDirty(draft !== serverNote);
+    } else {
+      setNote(serverNote);
+      setNoteDirty(false);
+    }
+  }, [activePersonId, todayKey, serverNote]);
 
   const toggleActivity = useCallback(
     async (activityId: string) => {
@@ -113,32 +155,27 @@ export const TodayPanel = () => {
     [activePersonId, activityEntries, todayKey, t],
   );
 
-  const noteTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  // Cleanup debounce timer on unmount
-  useEffect(() => {
-    return () => {
-      if (noteTimerRef.current) {
-        clearTimeout(noteTimerRef.current);
-      }
-    };
-  }, []);
-
   const handleNoteChange = useCallback(
     (value: string) => {
-      if (noteTimerRef.current) {
-        clearTimeout(noteTimerRef.current);
-      }
-      noteTimerRef.current = setTimeout(async () => {
-        try {
-          await saveCalendarNote(activePersonId, todayKey, value);
-        } catch {
-          toast.error(t('common.saveError'));
-        }
-      }, 500);
+      setNote(value);
+      writeTodayNoteDraft(activePersonId, todayKey, value);
+      setNoteDirty(value !== serverNote);
     },
-    [activePersonId, todayKey, t],
+    [activePersonId, todayKey, serverNote],
   );
+
+  const saveNote = useCallback(async () => {
+    setNoteSaving(true);
+    try {
+      await saveCalendarNote(activePersonId, todayKey, note);
+      clearTodayNoteDraft(activePersonId, todayKey);
+      setNoteDirty(false);
+    } catch {
+      toast.error(t('common.saveError'));
+    } finally {
+      setNoteSaving(false);
+    }
+  }, [activePersonId, todayKey, note, t]);
 
   // Diary data for today
   const todayRow = useMemo(() => {
@@ -229,6 +266,11 @@ export const TodayPanel = () => {
         </div>
 
         <div className={'flex items-center gap-2'}>
+          {dirty && (
+            <Button disabled={saving} onClick={() => void save()} size={'sm'}>
+              {saving ? t('common.saving') : t('common.save')}
+            </Button>
+          )}
           <Label
             className={'text-xs text-muted-foreground'}
             htmlFor={'today-completed'}
@@ -368,9 +410,21 @@ export const TodayPanel = () => {
 
       {/* Note */}
       <div className={'space-y-1'}>
-        <Label className={'text-xs text-muted-foreground'}>
-          {t('calendar.note')}
-        </Label>
+        <div className={'flex items-center justify-between gap-2'}>
+          <Label className={'text-xs text-muted-foreground'}>
+            {t('calendar.note')}
+          </Label>
+          {noteDirty && (
+            <Button
+              disabled={noteSaving}
+              onClick={() => void saveNote()}
+              size={'sm'}
+              variant={'secondary'}
+            >
+              {noteSaving ? t('common.saving') : t('common.save')}
+            </Button>
+          )}
+        </div>
 
         <Textarea
           className={'min-h-[60px] resize-none text-sm'}

@@ -33,6 +33,53 @@ const toStorageFormat = (rows: IRow[]): IRowData[] =>
     date: toLocalDateString(row.date),
   }));
 
+const draftKey = (personId: string) =>
+  `preworkout:draft:${personId}:diary:full`;
+
+const readDiaryDraft = (personId: string): IRow[] | null => {
+  try {
+    const raw = localStorage.getItem(draftKey(personId));
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as { data?: IRowData[] };
+    if (!Array.isArray(parsed.data)) {
+      return null;
+    }
+
+    return fromStorageFormat(parsed.data);
+  } catch {
+    return null;
+  }
+};
+
+const writeDiaryDraft = (personId: string, rows: IRow[]) => {
+  try {
+    localStorage.setItem(
+      draftKey(personId),
+      JSON.stringify({
+        kind: 'diary',
+        key: 'full',
+        data: toStorageFormat(rows),
+        updatedAt: new Date().toISOString(),
+      }),
+    );
+  } catch {
+    // quota / private mode
+  }
+};
+
+const clearDiaryDraft = (personId: string) => {
+  try {
+    localStorage.removeItem(draftKey(personId));
+  } catch {
+    // storage unavailable
+  }
+};
+
+const snapshot = (rows: IRow[] | null): string =>
+  JSON.stringify(rows ? toStorageFormat(rows) : []);
+
 // Wrapper type to track loading state without separate setState
 type DataState =
   | { status: 'loading' }
@@ -41,24 +88,32 @@ type DataState =
 export const DataProvider = ({ children }: { children: ReactNode }) => {
   const { activePersonId } = useActivePerson();
   const [state, setState] = useState<DataState>({ status: 'loading' });
-  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const pendingSaveRef = useRef<IRow[] | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const lastSavedRef = useRef('[]');
+  const dataRef = useRef<IRow[] | null>(null);
 
-  // Load data once on mount
+  // Load the server diary once, then overlay a local draft if this device has one.
   useEffect(() => {
+    setState({ status: 'loading' });
+    setDirty(false);
     loadUserData(activePersonId)
       .then((data) => {
+        const rows = ensureTodayAndFillGaps(
+          data ? fromStorageFormat(data) : [],
+        );
+        const draft = readDiaryDraft(activePersonId);
+        const loaded = draft ?? rows;
+        const isDirty = snapshot(loaded) !== snapshot(rows);
+        lastSavedRef.current = snapshot(rows);
+        dataRef.current = loaded;
         startTransition(() => {
-          const rows = data ? fromStorageFormat(data) : [];
-
-          setState({
-            status: 'loaded',
-            data: ensureTodayAndFillGaps(rows),
-          });
+          setDirty(isDirty);
+          setState({ status: 'loaded', data: loaded });
         });
       })
       .catch(() => {
-        // Stay in loading state: never autosave a partial diary over the DB
+        // Stay in loading state: never treat a failed load as an empty diary
         toast.error(
           'Failed to load data. Is the local API server running (npm run dev:server)?',
         );
@@ -67,59 +122,65 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
 
   const dataSet = state.status === 'loaded' ? state.data : null;
   const isLoading = state.status === 'loading';
+  dataRef.current = dataSet;
 
-  // State setter that also saves to the local API (debounced)
   const setDataSet = useCallback(
     (data: IRow[] | null | ((prev: IRow[] | null) => IRow[] | null)) => {
       setState((prevState) => {
         const currentData =
           prevState.status === 'loaded' ? prevState.data : null;
         const newData = typeof data === 'function' ? data(currentData) : data;
-
-        // Store for pending save
-        pendingSaveRef.current = newData;
+        dataRef.current = newData;
 
         return { status: 'loaded', data: newData };
       });
-
-      // Schedule debounced save (uses ref to get latest data)
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
-      saveTimeoutRef.current = setTimeout(() => {
-        const dataToSave = pendingSaveRef.current;
-        if (dataToSave) {
-          saveUserData(activePersonId, toStorageFormat(dataToSave)).catch(
-            () => {
-              toast.error('Failed to save data.');
-            },
-          );
-        }
-      }, 500);
     },
-    [activePersonId],
+    [],
   );
 
-  // Flush pending save on unmount to prevent data loss
+  // Persist unsaved edits to localStorage only; the server is updated in save().
   useEffect(() => {
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
+    if (state.status !== 'loaded') {
+      return;
+    }
+    const snap = snapshot(state.data);
+    if (snap === lastSavedRef.current) {
+      clearDiaryDraft(activePersonId);
+      setDirty(false);
 
-      const dataToSave = pendingSaveRef.current;
-      if (dataToSave) {
-        // Fire-and-forget: save pending data before unmount
-        saveUserData(activePersonId, toStorageFormat(dataToSave)).catch(() => {
-          // Can't show toast during unmount, fail silently
-        });
-        pendingSaveRef.current = null;
-      }
-    };
+      return;
+    }
+    if (state.data) {
+      writeDiaryDraft(activePersonId, state.data);
+      setDirty(true);
+    } else {
+      clearDiaryDraft(activePersonId);
+      setDirty(false);
+    }
+  }, [state, activePersonId]);
+
+  const save = useCallback(async () => {
+    const dataToSave = dataRef.current;
+    if (!dataToSave) {
+      return;
+    }
+    setSaving(true);
+    try {
+      await saveUserData(activePersonId, toStorageFormat(dataToSave));
+      lastSavedRef.current = snapshot(dataToSave);
+      clearDiaryDraft(activePersonId);
+      setDirty(false);
+    } catch {
+      toast.error('Failed to save data.');
+    } finally {
+      setSaving(false);
+    }
   }, [activePersonId]);
 
   return (
-    <DataContext.Provider value={{ dataSet, setDataSet, isLoading }}>
+    <DataContext.Provider
+      value={{ dataSet, setDataSet, isLoading, dirty, saving, save }}
+    >
       {children}
     </DataContext.Provider>
   );

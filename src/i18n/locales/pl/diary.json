@@ -1,7 +1,8 @@
 {
   "diary": {
     "title": "Dziennik żywienia",
-    "description": "Śledź codzienne odżywianie i wagę."
+    "description": "Śledź codzienne odżywianie i wagę.",
+    "unsaved": "Niezapisane zmiany"
   },
   "table": {
     "selectAll": "Zaznacz wszystko",

@@ -1,7 +1,8 @@
 {
   "diary": {
     "title": "Food Diary",
-    "description": "Track your daily nutrition and weight."
+    "description": "Track your daily nutrition and weight.",
+    "unsaved": "Unsaved changes"
   },
   "table": {
     "selectAll": "Select all",

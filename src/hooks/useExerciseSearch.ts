@@ -1,38 +1,21 @@
-import { searchExerciseIds } from '@lib/api';
-import { useEffect, useState } from 'react';
-
-const DEBOUNCE_MS = 150;
-
-interface SearchResult {
-  query: string;
-  ids: string[] | null;
-}
+import { useExercises } from '@hooks/useExercises';
+import { rankExerciseIds } from '@lib/training';
+import { useMemo } from 'react';
 
 /**
- * Server-side FTS5 ranking for the exercise list. Returns ranked ids for the
- * current query, or null while it is empty / loading / failed (the caller then
- * filters on the client).
+ * Ranked exercise ids for the current query, from the already-loaded library
+ * (no network). Returns null when the query is empty or the library is still
+ * loading so the caller can show the unfiltered / locally filtered list.
  */
 export const useExerciseSearch = (query: string): string[] | null => {
-  const [result, setResult] = useState<SearchResult>({ query: '', ids: null });
+  const { exercises, loading } = useExercises();
   const q = query.trim();
 
-  useEffect(() => {
-    if (!q) {
-      return;
+  return useMemo(() => {
+    if (!q || loading) {
+      return null;
     }
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      searchExerciseIds(q)
-        .then((ids) => !cancelled && setResult({ query: q, ids }))
-        .catch(() => !cancelled && setResult({ query: q, ids: null }));
-    }, DEBOUNCE_MS);
 
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [q]);
-
-  return q && result.query === q ? result.ids : null;
+    return rankExerciseIds(exercises, q);
+  }, [exercises, loading, q]);
 };

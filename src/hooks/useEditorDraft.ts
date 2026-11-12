@@ -1,12 +1,10 @@
 import type { EditorDraft } from './types';
 import type { DraftKind, IDraft } from '@lib/api';
 
-import { loadDraft, putDraft, removeDraft } from '@lib/api';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { loadDraft, removeDraft } from '@lib/api';
+import { useCallback, useRef, useState } from 'react';
 
-/** Server copy follows the localStorage copy after this pause in typing. */
-const SERVER_DEBOUNCE_MS = 400;
-/** Restore does not wait longer than this for the server copy. */
+/** Restore does not wait longer than this for a leftover server copy. */
 const SERVER_TIMEOUT_MS = 2000;
 
 const storageKey = (personId: string, kind: DraftKind, key: string) =>
@@ -25,7 +23,23 @@ const readLocal = <T>(storage: string): IDraft<T> | null => {
   }
 };
 
-/** Whether this browser holds an unsaved draft for that editor (fast, local only). */
+const writeLocal = <T>(storage: string, entry: IDraft<T>) => {
+  try {
+    localStorage.setItem(storage, JSON.stringify(entry));
+  } catch {
+    // quota / private mode
+  }
+};
+
+const dropLocal = (storage: string) => {
+  try {
+    localStorage.removeItem(storage);
+  } catch {
+    // storage unavailable
+  }
+};
+
+/** Whether this browser holds an unsaved draft for that editor (local only). */
 export const hasLocalDraft = (
   personId: string,
   kind: DraftKind,
@@ -40,7 +54,7 @@ const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T | null> =>
 
 /**
  * Store a draft for an editor that is not open yet (e.g. the quick log
- * result for the new-workout editor): localStorage now, server right after.
+ * result for the new-workout editor): localStorage only.
  */
 export const writeDraftNow = async <T>(
   personId: string,
@@ -54,37 +68,25 @@ export const writeDraftNow = async <T>(
     data,
     updatedAt: new Date().toISOString(),
   };
-  try {
-    localStorage.setItem(
-      storageKey(personId, kind, key),
-      JSON.stringify(entry),
-    );
-  } catch {
-    // storage unavailable: the server copy below is enough
-  }
-  await putDraft(personId, kind, key, data, entry.updatedAt).catch(
-    () => undefined,
-  );
+  writeLocal(storageKey(personId, kind, key), entry);
 };
 
-/** Drops an editor's draft (local + server) without the editor being open. */
+/** Drops an editor's draft (local, and any leftover server copy). */
 export const dropDraftNow = async (
   personId: string,
   kind: DraftKind,
   key: string,
 ): Promise<void> => {
-  try {
-    localStorage.removeItem(storageKey(personId, kind, key));
-  } catch {
-    // storage unavailable
-  }
+  dropLocal(storageKey(personId, kind, key));
   await removeDraft(personId, kind, key).catch(() => undefined);
 };
 
 /**
- * Draft of an editor (plan / workout): every change is written synchronously
- * to localStorage (a reload cannot lose it) and, debounced, to the drafts
- * table. `restore` picks the newer of both; `clear` drops both.
+ * Draft of an editor (plan / workout): every change is written to
+ * localStorage only. The server is updated when the user explicitly saves.
+ * `restore` reads localStorage; if it is empty, a leftover server draft is
+ * copied locally once. `clear` drops the local copy (and any leftover server
+ * draft) after a successful save.
  */
 export const useEditorDraft = <T>(
   personId: string,
@@ -94,55 +96,10 @@ export const useEditorDraft = <T>(
   const storage = storageKey(personId, kind, key);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pending = useRef<IDraft<T> | null>(null);
-
-  const flush = useCallback(() => {
-    if (timer.current) {
-      clearTimeout(timer.current);
-      timer.current = null;
-    }
-    const entry = pending.current;
-    pending.current = null;
-    if (entry) {
-      putDraft(personId, kind, key, entry.data, entry.updatedAt).catch(
-        () => undefined,
-      );
-    }
-  }, [personId, kind, key]);
-
-  // Leaving the editor (or the page) sends the last change right away
-  useEffect(() => {
-    window.addEventListener('pagehide', flush);
-
-    return () => {
-      window.removeEventListener('pagehide', flush);
-      flush();
-    };
-  }, [flush]);
-
-  const schedule = useCallback(
-    (entry: IDraft<T>) => {
-      pending.current = entry;
-      if (timer.current) {
-        clearTimeout(timer.current);
-      }
-      timer.current = setTimeout(flush, SERVER_DEBOUNCE_MS);
-    },
-    [flush],
-  );
+  const migrated = useRef(false);
 
   const clear = useCallback(() => {
-    if (timer.current) {
-      clearTimeout(timer.current);
-      timer.current = null;
-    }
-    pending.current = null;
-    try {
-      localStorage.removeItem(storage);
-    } catch {
-      // storage unavailable: the server copy is removed below
-    }
+    dropLocal(storage);
     setSavedAt(null);
     setRestored(false);
     removeDraft(personId, kind, key).catch(() => undefined);
@@ -161,53 +118,40 @@ export const useEditorDraft = <T>(
         data: value,
         updatedAt: new Date().toISOString(),
       };
-      try {
-        localStorage.setItem(storage, JSON.stringify(entry));
-      } catch {
-        // quota / private mode: the server copy still follows
-      }
+      writeLocal(storage, entry);
       setSavedAt(entry.updatedAt);
-      schedule(entry);
     },
-    [clear, kind, key, storage, schedule],
+    [clear, kind, key, storage],
   );
 
   const restore = useCallback(
     async (base: T): Promise<T> => {
-      const local = readLocal<T>(storage);
-      const remote = await withTimeout(
-        loadDraft<T>(personId, kind, key).catch(() => null),
-        SERVER_TIMEOUT_MS,
-      );
-      const best =
-        local && remote
-          ? local.updatedAt >= remote.updatedAt
-            ? local
-            : remote
-          : (local ?? remote);
-      if (!best) {
+      let local = readLocal<T>(storage);
+      if (!local && !migrated.current) {
+        migrated.current = true;
+        const remote = await withTimeout(
+          loadDraft<T>(personId, kind, key).catch(() => null),
+          SERVER_TIMEOUT_MS,
+        );
+        if (remote) {
+          writeLocal(storage, remote);
+          local = remote;
+        }
+      }
+      if (!local) {
         return base;
       }
-      if (sameJson(best.data, base)) {
+      if (sameJson(local.data, base)) {
         clear();
 
         return base;
       }
-      if (best === local && (!remote || remote.updatedAt < local.updatedAt)) {
-        schedule(local);
-      } else if (best === remote) {
-        try {
-          localStorage.setItem(storage, JSON.stringify(remote));
-        } catch {
-          // ignore
-        }
-      }
-      setSavedAt(best.updatedAt);
+      setSavedAt(local.updatedAt);
       setRestored(true);
 
-      return best.data;
+      return local.data;
     },
-    [storage, personId, kind, key, clear, schedule],
+    [storage, personId, kind, key, clear],
   );
 
   return { savedAt, restored, restore, save, clear };
