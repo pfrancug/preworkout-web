@@ -67,12 +67,14 @@ export const ExercisesPage = () => {
 
       <div
         className={
-          'grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
+          selected
+            ? 'grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] xl:grid-cols-[minmax(0,1fr)_minmax(22rem,30rem)]'
+            : 'grid min-h-0 flex-1'
         }
       >
         <ExerciseList
           byId={byId}
-          className={'h-[70vh]'}
+          className={'h-[70vh] min-w-0'}
           exercises={exercises}
           onSelect={(e) => setSelectedId(e.id)}
           selectedId={selectedId}
@@ -90,8 +92,8 @@ export const ExercisesPage = () => {
           }
         />
 
-        <div>
-          {selected ? (
+        {selected ? (
+          <div className={'min-w-0'}>
             <ExerciseDetails
               byId={byId}
               exercise={selected}
@@ -100,12 +102,8 @@ export const ExercisesPage = () => {
               onEdit={() => setEditing(selected)}
               onNavigate={(e) => setSelectedId(e.id)}
             />
-          ) : (
-            <p className={'text-sm text-muted-foreground'}>
-              {t('training.exercises.selectHint')}
-            </p>
-          )}
-        </div>
+          </div>
+        ) : null}
       </div>
 
       {editing !== undefined && (

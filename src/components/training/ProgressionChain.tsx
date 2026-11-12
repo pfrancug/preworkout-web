@@ -44,14 +44,16 @@ export const ProgressionChain = ({
   return (
     <div
       className={
-        'flex flex-wrap items-center gap-1 text-xs text-muted-foreground'
+        'flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden text-xs text-muted-foreground'
       }
     >
       {link(prev)}
 
       {prev && <ArrowRight className={'h-3 w-3'} />}
 
-      <span className={'font-medium text-foreground'}>{exercise.name}</span>
+      <span className={'min-w-0 truncate font-medium text-foreground'}>
+        {exercise.name}
+      </span>
 
       {next && <ArrowRight className={'h-3 w-3'} />}
 

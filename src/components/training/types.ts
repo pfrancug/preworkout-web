@@ -14,6 +14,8 @@ import type { Blocker } from 'react-router-dom';
 export interface ExerciseBadgesProps {
   exercise: IExercise;
   showMeasurement?: boolean;
+  compact?: boolean;
+  className?: string;
 }
 
 export interface ExerciseListProps {

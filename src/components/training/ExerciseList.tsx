@@ -24,12 +24,49 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ExerciseBadges } from './ExerciseBadges';
-import { ProgressionChain } from './ProgressionChain';
+
+const exerciseMeta = (exercise: IExercise): string =>
+  [...exercise.muscles, ...exercise.equipment].filter(Boolean).join(' · ');
+
+/** One compact row: name truncates; badges stay on the same line; meta is a consistent extra column/line. */
+const ExerciseListRow = ({ exercise }: { exercise: IExercise }) => {
+  const meta = exerciseMeta(exercise);
+
+  return (
+    <>
+      <div
+        className={
+          'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 sm:grid-cols-[minmax(8rem,1.2fr)_minmax(0,1fr)_auto]'
+        }
+      >
+        <span className={'col-start-1 min-w-0 truncate text-sm font-medium'}>
+          {exercise.name}
+        </span>
+
+        {meta ? (
+          <span
+            title={meta}
+            className={
+              'col-start-1 min-w-0 truncate text-xs text-muted-foreground sm:col-start-2 sm:row-start-1'
+            }
+          >
+            {meta}
+          </span>
+        ) : null}
+
+        <ExerciseBadges
+          compact
+          className={'col-start-2 row-start-1 sm:col-start-3'}
+          exercise={exercise}
+        />
+      </div>
+    </>
+  );
+};
 
 /** Searchable, filterable exercise list (picker dialog + library page). */
 export const ExerciseList = ({
   exercises,
-  byId,
   selectedId,
   onSelect,
   showArchived = false,
@@ -89,7 +126,12 @@ export const ExerciseList = ({
 
       <div className={'grid grid-cols-3 gap-2'}>
         <Select onValueChange={setModality} value={modality}>
-          <SelectTrigger aria-label={t('training.fields.modality')}>
+          <SelectTrigger
+            aria-label={t('training.fields.modality')}
+            className={
+              'min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate'
+            }
+          >
             <SelectValue />
           </SelectTrigger>
 
@@ -107,7 +149,12 @@ export const ExerciseList = ({
         </Select>
 
         <Select onValueChange={setCategory} value={category}>
-          <SelectTrigger aria-label={t('training.fields.category')}>
+          <SelectTrigger
+            aria-label={t('training.fields.category')}
+            className={
+              'min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate'
+            }
+          >
             <SelectValue />
           </SelectTrigger>
 
@@ -125,7 +172,12 @@ export const ExerciseList = ({
         </Select>
 
         <Select onValueChange={setDifficulty} value={difficulty}>
-          <SelectTrigger aria-label={t('training.fields.difficulty')}>
+          <SelectTrigger
+            aria-label={t('training.fields.difficulty')}
+            className={
+              'min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate'
+            }
+          >
             <SelectValue />
           </SelectTrigger>
 
@@ -152,7 +204,7 @@ export const ExerciseList = ({
         {toolbar}
       </div>
 
-      <ScrollArea className={'min-h-0 flex-1 rounded-md border'}>
+      <ScrollArea className={'min-h-0 min-w-0 flex-1 rounded-md border'}>
         {filtered.length === 0 ? (
           <p className={'p-4 text-sm text-muted-foreground'}>
             {t('training.picker.noResults')}
@@ -166,7 +218,7 @@ export const ExerciseList = ({
                   role={'button'}
                   tabIndex={0}
                   className={cn(
-                    'flex w-full cursor-pointer flex-col gap-1 px-3 py-2 text-left transition-colors hover:bg-accent',
+                    'flex w-full min-w-0 cursor-pointer flex-col gap-0.5 px-3 py-2 text-left transition-colors hover:bg-accent',
                     exercise.id === selectedId && 'bg-accent',
                   )}
                   onKeyDown={(e) => {
@@ -176,19 +228,7 @@ export const ExerciseList = ({
                     }
                   }}
                 >
-                  <div
-                    className={
-                      'flex flex-wrap items-center justify-between gap-2'
-                    }
-                  >
-                    <span className={'text-sm font-medium'}>
-                      {exercise.name}
-                    </span>
-
-                    <ExerciseBadges exercise={exercise} />
-                  </div>
-
-                  <ProgressionChain byId={byId} exercise={exercise} />
+                  <ExerciseListRow exercise={exercise} />
                 </div>
               </li>
             ))}
