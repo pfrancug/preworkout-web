@@ -3,6 +3,7 @@ import type {
   IPlanDay,
   IPlanExercise,
   ITrainingPlan,
+  IWorkout,
   IWorkoutExercise,
   IWorkoutInput,
   IWorkoutSet,
@@ -803,4 +804,12 @@ export const toWorkoutInput = (s: ILiveSession, now: number): IWorkoutInput => {
       .filter((e) => e.item.sets.length > 0)
       .map((e) => e.item),
   };
+};
+
+/** Local preview of a just-finished session (used before the server responds). */
+export const workoutFromInput = (input: IWorkoutInput): IWorkout => {
+  const at = new Date().toISOString();
+  const id = input.id?.trim() || newId();
+
+  return { ...input, id, createdAt: at, updatedAt: at };
 };

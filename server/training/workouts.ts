@@ -176,55 +176,161 @@ export const getWorkout = (
   };
 };
 
+const SQLITE_VAR_CHUNK = 40;
+
+/** One or more multi-row INSERTs (keeps Turso primary round-trips small). */
+const insertRows = (
+  db: DB,
+  sqlHead: string,
+  rowWidth: number,
+  params: unknown[],
+) => {
+  const rowCount = params.length / rowWidth;
+  if (rowCount === 0) {
+    return;
+  }
+  for (let i = 0; i < rowCount; i += SQLITE_VAR_CHUNK) {
+    const n = Math.min(SQLITE_VAR_CHUNK, rowCount - i);
+    const values = Array.from(
+      { length: n },
+      () => `(${Array.from({ length: rowWidth }, () => '?').join(',')})`,
+    ).join(',');
+    db.prepare(`${sqlHead} VALUES ${values}`).run(
+      ...params.slice(i * rowWidth, (i + n) * rowWidth),
+    );
+  }
+};
+
+const existingPlanExerciseIds = (db: DB, ids: string[]): Set<string> => {
+  const unique = [...new Set(ids.filter(Boolean))];
+  if (unique.length === 0) {
+    return new Set();
+  }
+  const found = new Set<string>();
+  for (let i = 0; i < unique.length; i += SQLITE_VAR_CHUNK) {
+    const slice = unique.slice(i, i + SQLITE_VAR_CHUNK);
+    const rows = db
+      .prepare(
+        `SELECT id FROM plan_exercises WHERE id IN (${slice.map(() => '?').join(',')})`,
+      )
+      .all(...slice) as { id: string }[];
+    for (const row of rows) {
+      found.add(row.id);
+    }
+  }
+
+  return found;
+};
+
+const workoutFromWritten = (
+  id: string,
+  input: IWorkoutInput,
+  exercises: IWorkout['exercises'],
+  timestamps?: { createdAt: string; updatedAt: string },
+): IWorkout => {
+  const at = now();
+
+  return {
+    id,
+    date: input.date,
+    title: input.title,
+    categoryId: input.categoryId,
+    calendarEntryId: input.calendarEntryId,
+    planDayId: input.planDayId,
+    durationMin: input.durationMin,
+    rpe: input.rpe,
+    notes: input.notes,
+    createdAt: timestamps?.createdAt ?? at,
+    updatedAt: timestamps?.updatedAt ?? at,
+    exercises,
+  };
+};
+
 /** Replace all exercises + sets of a session (ids are regenerated server-side). */
-const writeWorkoutItems = (db: DB, workoutId: string, input: IWorkoutInput) => {
+const writeWorkoutItems = (
+  db: DB,
+  workoutId: string,
+  input: IWorkoutInput,
+): IWorkout['exercises'] => {
   db.prepare('DELETE FROM workout_exercises WHERE session_id = ?').run(
     workoutId,
   );
-  const planExerciseExists = db.prepare(
-    'SELECT 1 FROM plan_exercises WHERE id = ?',
+  const validPlanExercise = existingPlanExerciseIds(
+    db,
+    input.exercises.flatMap((ex) =>
+      ex.planExerciseId ? [ex.planExerciseId] : [],
+    ),
   );
-  const insertExercise = db.prepare(
-    `INSERT INTO workout_exercises (id, session_id, exercise_id, plan_exercise_id,
-       sort_index, variant, notes, group_id, sequence)
-     VALUES (@id, @sessionId, @exerciseId, @planExerciseId, @sortIndex, @variant, @notes,
-       @groupId, @sequence)`,
-  );
-  const insertSet = db.prepare(
-    `INSERT INTO workout_sets (workout_exercise_id, sort_index, is_warmup, reps,
-       hold_seconds, weight_kg, distance_m, duration_seconds, assistance, assistance_note,
-       rpe, rir, rest_seconds, notes)
-     VALUES (@exerciseRowId, @sortIndex, @isWarmup, @reps, @holdSeconds, @weightKg,
-       @distanceM, @durationSeconds, @assistance, @assistanceNote, @rpe, @rir,
-       @restSeconds, @notes)`,
-  );
+  const exerciseParams: unknown[] = [];
+  const setParams: unknown[] = [];
+  const written: IWorkout['exercises'] = [];
 
   input.exercises.forEach((ex, exIndex) => {
     const rowId = randomUUID();
-    insertExercise.run({
-      id: rowId,
-      sessionId: workoutId,
+    exerciseParams.push(
+      rowId,
+      workoutId,
       // A sequence is stored under its first exercise
+      ex.sequence[0] ?? ex.exerciseId,
+      ex.planExerciseId && validPlanExercise.has(ex.planExerciseId)
+        ? ex.planExerciseId
+        : null,
+      exIndex,
+      ex.variant,
+      ex.notes,
+      ex.groupId,
+      JSON.stringify(ex.sequence),
+    );
+    ex.sets.forEach((set, setIndex) => {
+      setParams.push(
+        rowId,
+        setIndex,
+        bool(set.isWarmup),
+        set.reps,
+        set.holdSeconds,
+        set.weightKg,
+        set.distanceM,
+        set.durationSeconds,
+        set.assistance,
+        set.assistanceNote,
+        set.rpe,
+        set.rir,
+        set.restSeconds,
+        set.notes,
+      );
+    });
+    written.push({
+      id: rowId,
       exerciseId: ex.sequence[0] ?? ex.exerciseId,
       planExerciseId:
-        ex.planExerciseId && planExerciseExists.get(ex.planExerciseId)
+        ex.planExerciseId && validPlanExercise.has(ex.planExerciseId)
           ? ex.planExerciseId
           : null,
-      sortIndex: exIndex,
       variant: ex.variant,
       notes: ex.notes,
       groupId: ex.groupId,
-      sequence: JSON.stringify(ex.sequence),
-    });
-    ex.sets.forEach((set, setIndex) => {
-      insertSet.run({
-        ...set,
-        exerciseRowId: rowId,
-        sortIndex: setIndex,
-        isWarmup: bool(set.isWarmup),
-      });
+      sequence: ex.sequence,
+      sets: ex.sets,
     });
   });
+
+  insertRows(
+    db,
+    `INSERT INTO workout_exercises (id, session_id, exercise_id, plan_exercise_id,
+       sort_index, variant, notes, group_id, sequence)`,
+    9,
+    exerciseParams,
+  );
+  insertRows(
+    db,
+    `INSERT INTO workout_sets (workout_exercise_id, sort_index, is_warmup, reps,
+       hold_seconds, weight_kg, distance_m, duration_seconds, assistance, assistance_note,
+       rpe, rir, rest_seconds, notes)`,
+    14,
+    setParams,
+  );
+
+  return written;
 };
 
 const workoutParams = (input: IWorkoutInput) => ({
@@ -243,11 +349,15 @@ export const createWorkout = (
   personId: string,
   input: IWorkoutInput,
 ): IWorkout => {
+  const started = Date.now();
   const id = input.id?.trim() || randomUUID();
-  const existing = getWorkout(db, personId, id);
-  if (existing) {
-    return existing;
+  const exists = db
+    .prepare('SELECT 1 FROM workout_sessions WHERE id = ? AND person_id = ?')
+    .get(id, personId);
+  if (exists) {
+    return getWorkout(db, personId, id) as IWorkout;
   }
+  let exercises: IWorkout['exercises'] = [];
   db.transaction(() => {
     db.prepare(
       `INSERT INTO workout_sessions (id, person_id, date, title, category_id,
@@ -255,15 +365,19 @@ export const createWorkout = (
        VALUES (@id, @personId, @date, @title, @categoryId, @calendarEntryId, @planDayId,
          @durationMin, @rpe, @notes)`,
     ).run({ id, personId, ...workoutParams(input) });
-    writeWorkoutItems(db, id, input);
+    exercises = writeWorkoutItems(db, id, input);
     if (input.sourceId) {
       // Quick log: link the source record and keep what was saved
       const { sourceId, ...snapshot } = input;
       linkWorkoutSource(db, personId, sourceId, id, snapshot);
     }
   })();
+  const setCount = input.exercises.reduce((n, ex) => n + ex.sets.length, 0);
+  console.log(
+    `createWorkout exercises=${input.exercises.length} sets=${setCount} ${Date.now() - started}ms`,
+  );
 
-  return getWorkout(db, personId, id) as IWorkout;
+  return workoutFromWritten(id, input, exercises);
 };
 
 export const updateWorkout = (
@@ -272,23 +386,35 @@ export const updateWorkout = (
   workoutId: string,
   input: IWorkoutInput,
 ): IWorkout | null => {
-  const exists = db
-    .prepare('SELECT 1 FROM workout_sessions WHERE id = ? AND person_id = ?')
-    .get(workoutId, personId);
-  if (!exists) {
+  const started = Date.now();
+  const row = db
+    .prepare(
+      'SELECT created_at FROM workout_sessions WHERE id = ? AND person_id = ?',
+    )
+    .get(workoutId, personId) as { created_at: string } | undefined;
+  if (!row) {
     return null;
   }
+  const updatedAt = now();
+  let exercises: IWorkout['exercises'] = [];
   db.transaction(() => {
     db.prepare(
       `UPDATE workout_sessions SET date = @date, title = @title, category_id = @categoryId,
          calendar_entry_id = @calendarEntryId, plan_day_id = @planDayId,
          duration_min = @durationMin, rpe = @rpe, notes = @notes, updated_at = @now
        WHERE id = @id`,
-    ).run({ id: workoutId, now: now(), ...workoutParams(input) });
-    writeWorkoutItems(db, workoutId, input);
+    ).run({ id: workoutId, now: updatedAt, ...workoutParams(input) });
+    exercises = writeWorkoutItems(db, workoutId, input);
   })();
+  const setCount = input.exercises.reduce((n, ex) => n + ex.sets.length, 0);
+  console.log(
+    `updateWorkout exercises=${input.exercises.length} sets=${setCount} ${Date.now() - started}ms`,
+  );
 
-  return getWorkout(db, personId, workoutId);
+  return workoutFromWritten(workoutId, input, exercises, {
+    createdAt: row.created_at,
+    updatedAt,
+  });
 };
 
 export const deleteWorkout = (

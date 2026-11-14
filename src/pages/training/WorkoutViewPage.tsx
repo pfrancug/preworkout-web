@@ -29,15 +29,20 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 const WorkoutView = ({ workoutId }: { workoutId: string }) => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
+  const preview =
+    (location.state as { preview?: IWorkout } | null)?.preview?.id === workoutId
+      ? (location.state as { preview?: IWorkout }).preview
+      : undefined;
   const { activePersonId } = useActivePerson();
   const { byId } = useExercises();
   const categories = useActivityCategoryList();
-  const [workout, setWorkout] = useState<IWorkout | null>(null);
+  const [workout, setWorkout] = useState<IWorkout | null>(preview ?? null);
   const [notFound, setNotFound] = useState(false);
   const source = useWorkoutSource(activePersonId, workoutId, null);
   const draftPending = useDraftExists(activePersonId, 'workout', workoutId);
@@ -45,14 +50,41 @@ const WorkoutView = ({ workoutId }: { workoutId: string }) => {
 
   useEffect(() => {
     let cancelled = false;
-    loadWorkout(activePersonId, workoutId)
-      .then((w) => !cancelled && setWorkout(w))
-      .catch(() => !cancelled && setNotFound(true));
+    let attempts = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const maxAttempts = 8;
+    const load = () => {
+      loadWorkout(activePersonId, workoutId)
+        .then((w) => {
+          if (!cancelled) {
+            setWorkout(w);
+            setNotFound(false);
+          }
+        })
+        .catch(() => {
+          if (cancelled) {
+            return;
+          }
+          attempts += 1;
+          if (attempts < maxAttempts) {
+            timer = setTimeout(load, 400 * attempts);
+
+            return;
+          }
+          if (!preview && !draftPending) {
+            setNotFound(true);
+          }
+        });
+    };
+    load();
 
     return () => {
       cancelled = true;
+      if (timer) {
+        clearTimeout(timer);
+      }
     };
-  }, [activePersonId, workoutId]);
+  }, [activePersonId, workoutId, preview, draftPending]);
 
   if (notFound) {
     return (

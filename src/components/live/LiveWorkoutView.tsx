@@ -38,6 +38,7 @@ import {
   toWorkoutInput,
   updateExercise,
   updateSet,
+  workoutFromInput,
 } from '@lib/live/session';
 import { isQueuedSave, removeOutboxMatching } from '@lib/outbox/outbox';
 import { cn } from '@lib/utils';
@@ -452,23 +453,21 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
     setFinishing(true);
   };
 
-  const handleSave = async () => {
+  const handleSave = () => {
     setSaving(true);
-    try {
-      const saved = await saveWorkout(
-        personId,
-        null,
-        toWorkoutInput(session, Date.now()),
-      );
-      navigate(`/workouts/${saved.id}`, { replace: true });
-      setSession(null);
-      toast.success(t('training.live.saved'));
-    } catch (error) {
-      if (!isQueuedSave(error)) {
-        toast.error(error instanceof Error ? error.message : String(error));
+    const snapshot = session;
+    const input = toWorkoutInput(session, Date.now());
+    const preview = workoutFromInput(input);
+    setSession(null);
+    toast.success(t('training.live.saved'));
+    navigate(`/workouts/${preview.id}`, { replace: true, state: { preview } });
+    void saveWorkout(personId, null, input).catch((error) => {
+      if (isQueuedSave(error)) {
+        return;
       }
-      setSaving(false);
-    }
+      setSession(snapshot);
+      toast.error(error instanceof Error ? error.message : String(error));
+    });
   };
 
   const handleDiscard = () => {
