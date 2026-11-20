@@ -10,7 +10,11 @@ import type {
   IQuickLogResult,
   QuickLogMatch,
 } from '../../shared/quickLog.ts';
-import type { IWorkoutExercise, IWorkoutSet } from '../../shared/training.ts';
+import type {
+  IWorkoutExercise,
+  IWorkoutSet,
+  IWorkoutSetStep,
+} from '../../shared/training.ts';
 import type { DB } from '../db.ts';
 
 import { tool } from 'ai';
@@ -215,6 +219,7 @@ const emptySet = (): IWorkoutSet => ({
   rir: null,
   restSeconds: null,
   notes: '',
+  steps: [],
 });
 
 interface Resolved {
@@ -524,7 +529,33 @@ export const buildQuickLog = (
         notes: [counts, notes].filter(Boolean).join('; ').slice(0, 1000),
         groupId: null,
         sequence: resolved.map((r) => r.exerciseId ?? ''),
-        sets: finalSets,
+        sets: finalSets.map((set, setIndex) => {
+          const steps: IWorkoutSetStep[] = resolved.map((r, position) => {
+            const isLast = position === resolved.length - 1;
+            const ownReps = own[position];
+            const repsVal = isLast
+              ? (set.reps ?? null)
+              : (ownReps?.[setIndex] ??
+                ownReps?.[0] ??
+                (hasLeadIns ? 1 : null));
+
+            return {
+              exerciseId: r.exerciseId ?? '',
+              reps: repsVal,
+              holdSeconds: isLast ? (set.holdSeconds ?? null) : null,
+              durationSeconds: isLast ? (set.durationSeconds ?? null) : null,
+            };
+          });
+          const last = steps[steps.length - 1];
+
+          return {
+            ...set,
+            steps,
+            reps: last?.reps ?? set.reps,
+            holdSeconds: last?.holdSeconds ?? set.holdSeconds,
+            durationSeconds: last?.durationSeconds ?? set.durationSeconds,
+          };
+        }),
       });
       resolved.forEach((r, position) =>
         entries.push({ exerciseIndex: index, position, ...r }),

@@ -13,6 +13,8 @@ import type {
 import { EN_DASH, TIMES } from '@constants/display';
 import { randomId } from '@lib/id';
 
+import { formatSetSteps } from '../../shared/workoutSets';
+
 /** Local `YYYY-MM-DD` (avoids UTC shifts of `toISOString`). */
 export const toDateKey = (date: Date): string =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -48,6 +50,7 @@ export const emptySet = (): IWorkoutSet => ({
   rir: null,
   restSeconds: null,
   notes: '',
+  steps: [],
 });
 
 /** A set prefilled from plan targets (upper bound of the target range). */
@@ -179,10 +182,13 @@ export const formatSet = (
   units: { seconds: string; kg: string; m: string },
 ): string => {
   const parts: string[] = [];
-  if (set.reps !== null) {
+  const stepped = formatSetSteps(set);
+  if (stepped) {
+    parts.push(stepped);
+  } else if (set.reps !== null) {
     parts.push(String(set.reps));
   }
-  if (set.holdSeconds !== null) {
+  if (!stepped && set.holdSeconds !== null) {
     parts.push(`${set.holdSeconds} ${units.seconds}`);
   }
   if (set.distanceM !== null) {

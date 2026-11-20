@@ -183,9 +183,11 @@ export const WorkoutExerciseCard = ({
           {item.sets.map((set, setIndex) => (
             <SetRow
               // Sets have no ids; NumberField re-syncs when values shift
+              byId={byId}
               exercise={exercise}
               index={setIndex}
               key={setIndex}
+              sequenceIds={sequenceIds}
               set={set}
               onChange={(updated) =>
                 onChange({

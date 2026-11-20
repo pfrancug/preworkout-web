@@ -6,6 +6,8 @@ import type {
 } from '../../shared/analytics.ts';
 import type { DB } from '../db.ts';
 
+import { parseStoredSteps, stepHasValue } from '../../shared/workoutSets.ts';
+import { parseList } from '../training/util.ts';
 import { previousRange } from './dates.ts';
 
 interface SetRow {
@@ -25,23 +27,86 @@ const workingSets = (
   range: IDateRange,
   exerciseIds?: string[],
 ): SetRow[] => {
-  const filter = exerciseIds?.length
-    ? `AND we.exercise_id IN (${exerciseIds.map(() => '?').join(', ')})`
-    : '';
+  const filter = '';
 
-  return db
+  const rows = db
     .prepare(
-      `SELECT we.exercise_id, x.name, x.measurement, ws.id AS session_id, ws.date,
-              s.reps, s.hold_seconds, s.weight_kg
+      `SELECT we.exercise_id, we.sequence, s.steps, x.name, x.measurement,
+              ws.id AS session_id, ws.date, s.reps, s.hold_seconds, s.weight_kg
        FROM workout_sets s
        JOIN workout_exercises we ON we.id = s.workout_exercise_id
        JOIN workout_sessions ws ON ws.id = we.session_id
        JOIN exercises x ON x.id = we.exercise_id
        WHERE ws.person_id = ? AND ws.date BETWEEN ? AND ? AND s.is_warmup = 0
-         AND we.sequence = '[]' ${filter}
+         ${filter}
        ORDER BY ws.date`,
     )
-    .all(personId, range.from, range.to, ...(exerciseIds ?? [])) as SetRow[];
+    .all(personId, range.from, range.to) as (SetRow & {
+    sequence: string;
+    steps: string;
+  })[];
+
+  return expandWorkingSets(db, rows, exerciseIds);
+};
+
+const exerciseMeta = (
+  db: DB,
+): Map<string, { name: string; measurement: string }> => {
+  const rows = db
+    .prepare('SELECT id, name, measurement FROM exercises')
+    .all() as { id: string; name: string; measurement: string }[];
+
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      { name: row.name, measurement: row.measurement },
+    ]),
+  );
+};
+
+const expandWorkingSets = (
+  db: DB,
+  rows: (SetRow & { sequence: string; steps: string })[],
+  exerciseIds?: string[],
+): SetRow[] => {
+  const meta = exerciseMeta(db);
+  const allowed = exerciseIds?.length ? new Set(exerciseIds) : null;
+  const out: SetRow[] = [];
+  for (const row of rows) {
+    const sequence = parseList(row.sequence);
+    const steps = parseStoredSteps(row.steps);
+    if (sequence.length > 1) {
+      if (steps.length === 0) {
+        continue;
+      }
+      for (const step of steps) {
+        if (!stepHasValue(step)) {
+          continue;
+        }
+        if (allowed && !allowed.has(step.exerciseId)) {
+          continue;
+        }
+        const info = meta.get(step.exerciseId);
+        out.push({
+          exercise_id: step.exerciseId,
+          name: info?.name ?? row.name,
+          measurement: info?.measurement ?? row.measurement,
+          session_id: row.session_id,
+          date: row.date,
+          reps: step.reps,
+          hold_seconds: step.holdSeconds,
+          weight_kg: row.weight_kg,
+        });
+      }
+      continue;
+    }
+    if (allowed && !allowed.has(row.exercise_id)) {
+      continue;
+    }
+    out.push(row);
+  }
+
+  return out;
 };
 
 const maxOf = (values: (number | null)[]): number | null => {

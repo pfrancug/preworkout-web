@@ -15,6 +15,7 @@ import {
   type MuscleGroupId,
   unmappedLabels,
 } from '../../shared/muscleGroups.ts';
+import { parseStoredSteps, stepHasValue } from '../../shared/workoutSets.ts';
 import { parseList } from '../training/util.ts';
 import { round } from './dates.ts';
 
@@ -41,6 +42,7 @@ interface SetRow {
   hold_seconds: number | null;
   weight_kg: number | null;
   duration_seconds: number | null;
+  steps: string;
 }
 
 const setEquivalent = (row: SetRow): number => {
@@ -100,7 +102,7 @@ export const muscleBalance = (
     .prepare(
       `SELECT w.date, w.id AS workout_id, we.exercise_id, we.sequence,
          e.name, e.muscles, e.muscles_primary, e.modality,
-         s.reps, s.hold_seconds, s.weight_kg, s.duration_seconds
+         s.reps, s.hold_seconds, s.weight_kg, s.duration_seconds, s.steps
        FROM workout_sessions w
        JOIN workout_exercises we ON we.session_id = w.id
        JOIN exercises e ON e.id = we.exercise_id
@@ -135,10 +137,11 @@ export const muscleBalance = (
 
   for (const row of rows) {
     const ids = parseSequence(row.sequence, row.exercise_id);
+    const steps = parseStoredSteps(row.steps);
+    const stepOf = (exerciseId: string) =>
+      steps.find((step) => step.exerciseId === exerciseId);
     const equivalent = setEquivalent(row);
     const reps = row.reps ?? 0;
-    const volume =
-      row.weight_kg !== null && row.weight_kg > 0 ? row.weight_kg * reps : 0;
     workouts.add(row.workout_id);
     const infos = ids
       .map((exerciseId) => {
@@ -160,6 +163,12 @@ export const muscleBalance = (
     totalSets += equivalent;
 
     for (const { exerciseId, info } of infos) {
+      const step = stepOf(exerciseId);
+      const stepReps = step && stepHasValue(step) ? (step.reps ?? 0) : reps;
+      const stepVolume =
+        row.weight_kg !== null && row.weight_kg > 0
+          ? row.weight_kg * stepReps
+          : 0;
       const groups = groupsForExercise(info.muscles, info.musclesPrimary);
       for (const label of unmappedLabels(info.muscles, info.musclesPrimary)) {
         unmapped.add(label);
@@ -172,8 +181,8 @@ export const muscleBalance = (
         }
         acc.sets += equivalent * weight;
         acc.days.add(row.date);
-        acc.reps += reps * weight;
-        acc.volume += volume * weight;
+        acc.reps += stepReps * weight;
+        acc.volume += stepVolume * weight;
         const prev = acc.exercises.get(exerciseId) ?? {
           name: info.name,
           sets: 0,

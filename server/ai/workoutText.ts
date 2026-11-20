@@ -6,14 +6,17 @@
 import type { IWorkout, IWorkoutSet } from '../../shared/training.ts';
 import type { DB } from '../db.ts';
 
+import { formatSetSteps } from '../../shared/workoutSets.ts';
 import { getWorkout, listWorkouts } from '../training/workouts.ts';
 import { exerciseNames } from './planFacts.ts';
 
 const MAX_LINE = 240;
 
 const setText = (s: IWorkoutSet): string => {
+  const stepped = formatSetSteps(s, '?');
   const value =
-    s.reps !== null
+    stepped ??
+    (s.reps !== null
       ? `${s.reps}`
       : s.holdSeconds !== null
         ? `${s.holdSeconds}s hold`
@@ -21,7 +24,7 @@ const setText = (s: IWorkoutSet): string => {
           ? `${s.durationSeconds}s`
           : s.distanceM !== null
             ? `${s.distanceM}m`
-            : '?';
+            : '?');
   const parts = [
     s.isWarmup ? 'warm-up' : null,
     s.weightKg ? `+${s.weightKg}kg` : null,

@@ -28,7 +28,7 @@ export const SetChip = ({ set, n, units }: SetChipProps) => {
         <span className={'text-base font-semibold tabular-nums'}>
           {setValue(set, units)}
         </span>
-        {set.reps !== null && (
+        {set.reps !== null && !set.steps?.length && (
           <span className={'text-xs text-muted-foreground'}>{units.reps}</span>
         )}
         {details.length > 0 && (

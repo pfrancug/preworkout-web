@@ -1,6 +1,7 @@
 import type { IExercise, IWorkoutSet } from '@lib/api';
 import type { ILiveExercise, ILiveSession } from '@lib/live/session';
 
+import { formatSetSteps } from '../../../shared/workoutSets';
 import { formatClock } from './format';
 
 export const exerciseName = (
@@ -29,7 +30,10 @@ export const setText = (
 ): string => {
   const parts: string[] = [];
   const weight = set.weightKg ? `+${set.weightKg} ${u.kg}` : null;
-  if (set.reps !== null) {
+  const stepped = formatSetSteps(set);
+  if (stepped) {
+    parts.push(weight ? `${stepped} × ${weight}` : stepped);
+  } else if (set.reps !== null) {
     parts.push(weight ? `${set.reps} × ${weight}` : `${set.reps} ${u.reps}`);
   } else if (weight) {
     parts.push(weight);

@@ -1,3 +1,4 @@
+import type { ComboStepField } from '../../../shared/workoutSets';
 import type { LogSheetState } from './LogSheet';
 import type { IExercise, IWorkoutSet } from '@lib/api';
 import type { AddMode, ILiveExercise, ILiveSession } from '@lib/live/session';
@@ -19,6 +20,7 @@ import {
   countedExerciseId,
   deleteSet,
   elapsedMs,
+  ensureComboPending,
   finishExercise,
   goTo,
   incompleteExercises,
@@ -30,6 +32,7 @@ import {
   restRemaining,
   resumeSession,
   setPending,
+  setPendingSteps,
   setTimerElapsed,
   skipExercise,
   skipIncomplete,
@@ -61,6 +64,8 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { isComboSequence } from '../../../shared/workoutSets';
+import { ComboSetPills, ComboStepList } from './ComboSteps';
 import { FinishScreen } from './FinishScreen';
 import { formatClock, formatElapsed } from './format';
 import { LogSheet } from './LogSheet';
@@ -248,12 +253,20 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
   const [addGroupId, setAddGroupId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [dir, setDir] = useState<'left' | 'right' | null>(null);
+  const [timedStep, setTimedStep] = useState<{
+    index: number;
+    field: ComboStepField;
+  } | null>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
 
   const index = session.current;
   const current = session.exercises.at(index);
   const measurementOf = (e: ILiveExercise) =>
     byId.get(countedExerciseId(e))?.measurement ?? 'reps';
+  const measureId = (id: string) => byId.get(id)?.measurement ?? 'reps';
+  const comboSig = session.exercises
+    .map((item) => item.item.sequence.join(','))
+    .join('|');
   const timerFieldOf = (e: ILiveExercise) =>
     measurementOf(e) === 'hold'
       ? ('holdSeconds' as const)
@@ -324,6 +337,11 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once per due timer
   }, [timerDue]);
 
+  useEffect(() => {
+    update((s) => ensureComboPending(s, measureId));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the combo chain changes
+  }, [comboSig, byId]);
+
   const act = (fn: (s: ILiveSession, at: number) => ILiveSession) => {
     unlockAudio();
     update((s) => fn(s, Date.now()));
@@ -349,6 +367,7 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
       subtitle: setLabel(logged + 1, planned),
       measurement: measurementOf(current),
       set,
+      sequence: current.item.sequence,
     });
     setSheet('log');
   };
@@ -367,12 +386,37 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
       subtitle: t('training.live.editSet', { n: setIndex + 1 }),
       measurement: measurementOf(e),
       set,
+      sequence: e.item.sequence,
     });
     setSheet('log');
   };
 
   const handleDone = () => {
     if (!current) {
+      return;
+    }
+    if (isComboSequence(current.item.sequence)) {
+      buzz([10, 40, 18]);
+      act((s, at) => {
+        let next = s;
+        if (s.setTimer && timedStep) {
+          const seconds = Math.max(
+            1,
+            Math.round(setTimerElapsed(s.setTimer, at)),
+          );
+          const live = s.exercises[s.current];
+          const steps = (live?.pending.steps ?? []).map((step, i) =>
+            i === timedStep.index
+              ? { ...step, [timedStep.field]: seconds }
+              : step,
+          );
+          next = setPendingSteps({ ...s, setTimer: null }, s.current, steps);
+        }
+
+        return logSet(next, at);
+      });
+      setTimedStep(null);
+
       return;
     }
     const field = timerFieldOf(current);
@@ -425,7 +469,14 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
     const grouped = mode === 'superset' || mode === 'combo' || !!groupId;
     buzz(12);
     act((s) =>
-      addExercise(s, exercise, mode, prefs.defaultRest, groupId ?? null),
+      addExercise(
+        s,
+        exercise,
+        mode,
+        prefs.defaultRest,
+        groupId ?? null,
+        measureId,
+      ),
     );
     setSheet(null);
     setAddGroupId(null);
@@ -527,6 +578,22 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
   })();
 
   const targetText = (e: ILiveExercise): string => {
+    if (isComboSequence(e.item.sequence) && e.pending.steps?.length) {
+      const stepped = e.pending.steps
+        .map((step) =>
+          step.reps !== null
+            ? String(step.reps)
+            : step.holdSeconds !== null
+              ? `${step.holdSeconds}s`
+              : step.durationSeconds !== null
+                ? `${step.durationSeconds}s`
+                : '–',
+        )
+        .join(' / ');
+      const w = e.target?.targetWeightKg ?? e.pending.weightKg;
+
+      return w ? `${stepped} ${MIDDLE_DOT} +${w} kg` : stepped;
+    }
     const m = measurementOf(e);
     const tg = e.target;
     const parts: string[] = [];
@@ -643,8 +710,59 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
       (tg ? range(tg.targetRepsMin, tg.targetRepsMax) : null) ??
       (e.pending.reps !== null ? String(e.pending.reps) : null);
 
+    const combo = isComboSequence(e.item.sequence);
     let hero: ReactNode;
-    if (field) {
+    if (combo && (e.pending.steps?.length ?? 0) > 0) {
+      hero = (
+        <div className={'flex w-full flex-col items-center gap-3'}>
+          <ComboStepList
+            byId={byId}
+            onChange={(steps) => act((s) => setPendingSteps(s, index, steps))}
+            runningIndex={timedStep?.index ?? null}
+            runningSeconds={timedStep ? timerSec : null}
+            steps={e.pending.steps}
+            onToggleTimer={(stepIndex, stepField) => {
+              if (
+                timedStep &&
+                session.setTimer &&
+                timedStep.index === stepIndex
+              ) {
+                const seconds = Math.max(
+                  1,
+                  Math.round(setTimerElapsed(session.setTimer, Date.now())),
+                );
+                act((s) => {
+                  const live = s.exercises[s.current];
+                  const steps = (live?.pending.steps ?? []).map((step, i) =>
+                    i === stepIndex ? { ...step, [stepField]: seconds } : step,
+                  );
+
+                  return {
+                    ...setPendingSteps(s, s.current, steps),
+                    setTimer: null,
+                  };
+                });
+                setTimedStep(null);
+
+                return;
+              }
+              setTimedStep({ index: stepIndex, field: stepField });
+              act((s, at) =>
+                startSetTimer(
+                  s,
+                  at,
+                  e.pending.steps[stepIndex]?.[stepField] ?? null,
+                ),
+              );
+            }}
+          />
+          <ComboSetPills
+            onEdit={(setIndex) => openEdit(index, setIndex)}
+            sets={e.item.sets}
+          />
+        </div>
+      );
+    } else if (field) {
       const sec = timerSec ?? 0;
       const progress = running
         ? holdTarget
@@ -774,7 +892,8 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
           e.pending.holdSeconds ??
           null)
         : null;
-    const needsStart = !!field && !running;
+    const combo = isComboSequence(e.item.sequence);
+    const needsStart = !!field && !running && !combo;
 
     return (
       <div className={'flex flex-col items-center gap-3'}>
@@ -811,9 +930,11 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
             <span className={'text-[13px] font-semibold'}>
               {needsStart
                 ? t('training.live.startTimer')
-                : running
+                : running && !combo
                   ? t('training.live.stopTimer')
-                  : t('training.live.done')}
+                  : combo
+                    ? t('training.live.finishSet', { n: logged + 1 })
+                    : t('training.live.done')}
             </span>
           </div>
           <SideButton
@@ -822,7 +943,7 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
             onClick={() => setSheet('list')}
           />
         </div>
-        {needsStart ? (
+        {needsStart || combo ? (
           <button
             onClick={() => openLog(e.pending)}
             type={'button'}
@@ -830,7 +951,9 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
               'lv-press h-8 text-[13px] font-medium text-[var(--lv-muted)]'
             }
           >
-            {t('training.live.logWithoutTimer')}
+            {combo
+              ? t('training.live.moreOptions')
+              : t('training.live.logWithoutTimer')}
           </button>
         ) : (
           <span
@@ -1001,7 +1124,14 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
 
   const completeScreen = (e: ILiveExercise) => {
     const sets = e.item.sets;
-    const reps = sets.reduce((n, x) => n + (x.reps ?? 0), 0);
+    const reps = sets.reduce(
+      (n, x) =>
+        n +
+        (x.steps?.length
+          ? x.steps.reduce((sum, step) => sum + (step.reps ?? 0), 0)
+          : (x.reps ?? 0)),
+      0,
+    );
     const best = Math.max(0, ...sets.map((x) => x.weightKg ?? 0));
     const stats = [
       t('training.live.setsCount', { count: sets.length }),
@@ -1333,6 +1463,7 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
       )}
 
       <LogSheet
+        byId={byId}
         onClose={() => setSheet(editing ? 'list' : null)}
         onConfirm={confirmLog}
         onDelete={deleteEditing}

@@ -1,4 +1,5 @@
 import type {
+  ExerciseMeasurement,
   IExercise,
   IPlanDay,
   IPlanExercise,
@@ -7,9 +8,16 @@ import type {
   IWorkoutExercise,
   IWorkoutInput,
   IWorkoutSet,
+  IWorkoutSetStep,
 } from '@lib/api';
 
 import { emptySet, newId, setFromTarget } from '@lib/training';
+
+import {
+  applyStepsToSet,
+  defaultComboSteps,
+  isComboSequence,
+} from '../../../shared/workoutSets';
 
 /**
  * Live workout ("Prowadź trening"): one active session per person, kept in
@@ -217,6 +225,69 @@ export const setPending = (
   pending: IWorkoutSet,
 ): ILiveSession => updateExercise(s, index, { pending });
 
+type MeasurementOf = (exerciseId: string) => ExerciseMeasurement;
+
+/** Keep pending.steps aligned with the combo sequence (identity if already ok). */
+export const ensureComboPending = (
+  s: ILiveSession,
+  measurementOf: MeasurementOf,
+): ILiveSession => {
+  let changed = false;
+  const exercises = s.exercises.map((e) => {
+    if (!isComboSequence(e.item.sequence)) {
+      if (!e.pending.steps?.length) {
+        return e;
+      }
+      changed = true;
+
+      return { ...e, pending: { ...e.pending, steps: [] } };
+    }
+    const aligned =
+      e.pending.steps?.length === e.item.sequence.length &&
+      e.pending.steps.every(
+        (step, i) => step.exerciseId === e.item.sequence[i],
+      );
+    const steps = aligned
+      ? e.pending.steps
+      : defaultComboSteps(
+          e.item.sequence,
+          measurementOf,
+          e.item.sets.at(-1) ?? e.pending,
+        );
+    const pending = applyStepsToSet({ ...e.pending, steps }, e.item.sequence);
+    if (
+      JSON.stringify(pending.steps) === JSON.stringify(e.pending.steps) &&
+      pending.reps === e.pending.reps &&
+      pending.holdSeconds === e.pending.holdSeconds &&
+      pending.durationSeconds === e.pending.durationSeconds
+    ) {
+      return e;
+    }
+    changed = true;
+
+    return { ...e, pending };
+  });
+
+  return changed ? { ...s, exercises } : s;
+};
+
+export const setPendingSteps = (
+  s: ILiveSession,
+  index: number,
+  steps: IWorkoutSetStep[],
+): ILiveSession => {
+  const e = s.exercises[index];
+  if (!e) {
+    return s;
+  }
+
+  return setPending(
+    s,
+    index,
+    applyStepsToSet({ ...e.pending, steps }, e.item.sequence),
+  );
+};
+
 /** Measurement of what is counted: the last step of a combo. */
 export const countedExerciseId = (e: ILiveExercise): string =>
   e.item.sequence.length > 1
@@ -338,16 +409,22 @@ export const addExercise = (
   mode: AddMode,
   defaultRest: number,
   targetGroupId?: string | null,
+  measurementOf?: MeasurementOf,
 ): ILiveSession => {
   const current = s.exercises[s.current];
+  const measure: MeasurementOf =
+    measurementOf ??
+    ((id) => (id === exercise.id ? exercise.measurement : 'reps'));
   if (mode === 'combo' && current && !targetGroupId) {
     const sequence =
       current.item.sequence.length > 1
         ? [...current.item.sequence, exercise.id]
         : [current.item.exerciseId, exercise.id];
+    const steps = defaultComboSteps(sequence, measure, current.pending);
 
     return updateExercise(s, s.current, {
       item: { ...current.item, sequence },
+      pending: applyStepsToSet({ ...current.pending, steps }, sequence),
     });
   }
   const fresh = liveExercise(
@@ -649,7 +726,10 @@ export const logSet = (s: ILiveSession, now: number): ILiveSession => {
     return s;
   }
   const base = closeRest(s, now);
-  const set: IWorkoutSet = { ...e.pending, restSeconds: null };
+  const set: IWorkoutSet = applyStepsToSet(
+    { ...e.pending, restSeconds: null },
+    e.item.sequence,
+  );
   const setIndex = e.item.sets.length;
   let next = patchExercise(base, index, (x) => ({
     ...x,

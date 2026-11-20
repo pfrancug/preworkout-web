@@ -214,6 +214,14 @@ export interface ITrainingPlanSummary {
 
 // Workout logs
 
+/** Per-movement values inside a combo set; [] = single-value / legacy set. */
+export const workoutSetStepSchema = z.object({
+  exerciseId: z.string().min(1),
+  reps: optInt,
+  holdSeconds: optNumber,
+  durationSeconds: optInt,
+});
+
 export const workoutSetSchema = z.object({
   isWarmup: z.boolean(),
   reps: optInt,
@@ -227,6 +235,12 @@ export const workoutSetSchema = z.object({
   rir: z.number().int().min(0).max(10).nullable(),
   restSeconds: optInt,
   notes: text(500),
+  /** Per-step reps/duration for a combo; omitted or [] on older clients. */
+  steps: z
+    .array(workoutSetStepSchema)
+    .max(20)
+    .nullish()
+    .transform((value) => value ?? []),
 });
 
 export const workoutExerciseSchema = z.object({
@@ -258,6 +272,7 @@ export const workoutInputSchema = z.object({
   sourceId: z.string().min(1).max(64).nullable().optional(),
 });
 
+export type IWorkoutSetStep = z.infer<typeof workoutSetStepSchema>;
 export type IWorkoutSet = z.infer<typeof workoutSetSchema>;
 export type IWorkoutExercise = z.infer<typeof workoutExerciseSchema>;
 export type IWorkoutInput = z.infer<typeof workoutInputSchema>;

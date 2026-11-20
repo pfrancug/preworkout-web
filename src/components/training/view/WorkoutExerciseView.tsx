@@ -23,21 +23,41 @@ export const WorkoutExerciseView = ({
   const summary = timed
     ? formatSeconds(item.sets[0]?.durationSeconds ?? 0, units)
     : item.sets
-        .map((set) =>
-          set.reps !== null
+        .map((set) => {
+          if (set.steps?.length) {
+            return set.steps
+              .map((step) =>
+                step.reps !== null
+                  ? String(step.reps)
+                  : step.holdSeconds !== null
+                    ? `${step.holdSeconds}${units.seconds}`
+                    : step.durationSeconds !== null
+                      ? formatSeconds(step.durationSeconds, units)
+                      : '–',
+              )
+              .join('/');
+          }
+
+          return set.reps !== null
             ? String(set.reps)
             : set.holdSeconds
               ? `${set.holdSeconds}${units.seconds}`
               : set.durationSeconds
                 ? formatSeconds(set.durationSeconds, units)
-                : '–',
-        )
+                : '–';
+        })
         .join(', ');
   const extra =
     item.notes.trim() ||
     target ||
     rest ||
-    item.sets.some((s) => s.notes.trim() || s.weightKg || s.rpe !== null);
+    item.sets.some(
+      (s) =>
+        s.notes.trim() ||
+        s.weightKg ||
+        s.rpe !== null ||
+        (s.steps?.length ?? 0) > 0,
+    );
 
   return (
     <div>
@@ -93,7 +113,11 @@ export const WorkoutExerciseView = ({
           ) : null}
           {!timed &&
             item.sets.some(
-              (s) => s.weightKg || s.rpe !== null || s.notes.trim(),
+              (s) =>
+                s.weightKg ||
+                s.rpe !== null ||
+                s.notes.trim() ||
+                (s.steps?.length ?? 0) > 0,
             ) && (
               <div className={'flex flex-wrap gap-1.5'}>
                 {item.sets.map((set, i) => (

@@ -78,6 +78,7 @@ export type {
   IWorkoutExercise,
   IWorkoutInput,
   IWorkoutSet,
+  IWorkoutSetStep,
   IWorkoutSummary,
   PlanChangeOp,
   PlanTargetField,

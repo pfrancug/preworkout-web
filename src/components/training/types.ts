@@ -57,6 +57,9 @@ export interface SetRowProps {
   exercise: IExercise | undefined;
   onChange: (set: IWorkoutSet) => void;
   onRemove: () => void;
+  /** Combo sequence; when length > 1 the row edits per-step values. */
+  sequenceIds?: string[];
+  byId?: Map<string, IExercise>;
 }
 
 export interface WorkoutExerciseCardProps {

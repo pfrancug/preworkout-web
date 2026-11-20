@@ -1,11 +1,13 @@
 import type { SetField } from './fields';
-import type { ExerciseMeasurement, IWorkoutSet } from '@lib/api';
+import type { ExerciseMeasurement, IExercise, IWorkoutSet } from '@lib/api';
 
 import { cn } from '@lib/utils';
 import { Check, ChevronDown, Flame, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { applyStepsToSet, isComboSequence } from '../../../shared/workoutSets';
+import { ComboStepList } from './ComboSteps';
 import { FIELD_SPECS, primaryField, rpeHintKey, withField } from './fields';
 import { NumberDial } from './NumberDial';
 import { LvCta, LvPill, LvSheet } from './ui';
@@ -18,11 +20,13 @@ export interface LogSheetState {
   subtitle: string;
   measurement: ExerciseMeasurement;
   set: IWorkoutSet;
+  sequence?: string[];
 }
 
 interface LogSheetProps {
   state: LogSheetState | null;
   open: boolean;
+  byId?: Map<string, IExercise>;
   onClose: () => void;
   onConfirm: (set: IWorkoutSet) => void;
   onDelete: () => void;
@@ -31,6 +35,7 @@ interface LogSheetProps {
 
 const Body = ({
   state,
+  byId,
   onConfirm,
   onDelete,
   onStep,
@@ -38,6 +43,8 @@ const Body = ({
   state: LogSheetState;
 }) => {
   const { t } = useTranslation();
+  const sequence = state.sequence ?? [];
+  const combo = isComboSequence(sequence) && !!byId;
   const primary = primaryField(state.measurement, state.set);
   const [draft, setDraft] = useState(state.set);
   const [field, setField] = useState<SetField>(primary);
@@ -128,19 +135,32 @@ const Body = ({
         </p>
       </div>
 
-      <NumberDial
-        caption={hint}
-        key={field}
-        onChange={(v) => setDraft((d) => withField(d, field, v))}
-        onStep={onStep}
-        spec={FIELD_SPECS[field]}
-        unit={unit(field, draft[field])}
-        value={draft[field]}
-        labels={{
-          less: t('training.live.less'),
-          more: t('training.live.more'),
-        }}
-      />
+      {combo && (
+        <ComboStepList
+          byId={byId}
+          className={'mx-auto mb-4'}
+          steps={draft.steps}
+          onChange={(steps) =>
+            setDraft((d) => applyStepsToSet({ ...d, steps }, sequence))
+          }
+        />
+      )}
+
+      {!combo && (
+        <NumberDial
+          caption={hint}
+          key={field}
+          onChange={(v) => setDraft((d) => withField(d, field, v))}
+          onStep={onStep}
+          spec={FIELD_SPECS[field]}
+          unit={unit(field, draft[field])}
+          value={draft[field]}
+          labels={{
+            less: t('training.live.less'),
+            more: t('training.live.more'),
+          }}
+        />
+      )}
 
       <div className={'mt-5 flex flex-wrap justify-center gap-2'}>
         {always.length > 1 && always.map(chip)}
@@ -187,7 +207,12 @@ const Body = ({
         />
       )}
 
-      <LvCta className={'mt-6'} onClick={() => onConfirm(draft)}>
+      <LvCta
+        className={'mt-6'}
+        onClick={() =>
+          onConfirm(combo ? applyStepsToSet(draft, sequence) : draft)
+        }
+      >
         <Check className={'size-5'} strokeWidth={3} />
         {state.mode === 'log'
           ? t('training.live.confirmSet')

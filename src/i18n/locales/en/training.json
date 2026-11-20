@@ -507,6 +507,7 @@
       "close": "Close",
       "combo": "Combo",
       "confirmSet": "Log set",
+      "finishSet": "Finish set {{n}}",
       "done": "Done",
       "edit": "Edit",
       "exerciseDone": "Exercise complete",

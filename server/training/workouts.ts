@@ -8,6 +8,7 @@ import type { DB } from './util.ts';
 
 import { randomUUID } from 'node:crypto';
 
+import { applyStepsToSet, parseStoredSteps } from '../../shared/workoutSets.ts';
 import { linkWorkoutSource } from './sources.ts';
 import { bool, now, parseList } from './util.ts';
 
@@ -51,6 +52,7 @@ interface WorkoutSetRow {
   rir: number | null;
   rest_seconds: number | null;
   notes: string;
+  steps: string;
 }
 
 export const listWorkouts = (
@@ -171,6 +173,7 @@ export const getWorkout = (
           rir: s.rir,
           restSeconds: s.rest_seconds,
           notes: s.notes,
+          steps: parseStoredSteps(s.steps),
         })),
     })),
   };
@@ -281,7 +284,8 @@ const writeWorkoutItems = (
       ex.groupId,
       JSON.stringify(ex.sequence),
     );
-    ex.sets.forEach((set, setIndex) => {
+    const sets = ex.sets.map((set) => applyStepsToSet(set, ex.sequence));
+    sets.forEach((set, setIndex) => {
       setParams.push(
         rowId,
         setIndex,
@@ -297,6 +301,7 @@ const writeWorkoutItems = (
         set.rir,
         set.restSeconds,
         set.notes,
+        JSON.stringify(set.steps),
       );
     });
     written.push({
@@ -310,7 +315,7 @@ const writeWorkoutItems = (
       notes: ex.notes,
       groupId: ex.groupId,
       sequence: ex.sequence,
-      sets: ex.sets,
+      sets,
     });
   });
 
@@ -325,8 +330,8 @@ const writeWorkoutItems = (
     db,
     `INSERT INTO workout_sets (workout_exercise_id, sort_index, is_warmup, reps,
        hold_seconds, weight_kg, distance_m, duration_seconds, assistance, assistance_note,
-       rpe, rir, rest_seconds, notes)`,
-    14,
+       rpe, rir, rest_seconds, notes, steps)`,
+    15,
     setParams,
   );
 

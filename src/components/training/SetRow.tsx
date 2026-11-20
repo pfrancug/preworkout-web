@@ -15,6 +15,11 @@ import { ASSISTANCE_TYPES } from '@constants/training';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import {
+  applyStepsToSet,
+  fieldForMeasurement,
+  stepsForEditing,
+} from '../../../shared/workoutSets';
 import { Field } from './Field';
 import { NumberField } from './NumberField';
 import { TermTooltip } from './TermTooltip';
@@ -26,11 +31,26 @@ export const SetRow = ({
   exercise,
   onChange,
   onRemove,
+  sequenceIds,
+  byId,
 }: SetRowProps) => {
   const { t } = useTranslation();
   const measurement = exercise?.measurement ?? 'reps';
+  const sequence = sequenceIds ?? [];
+  const isCombo = sequence.length > 1 && byId;
   const patch = (values: Partial<typeof set>) =>
-    onChange({ ...set, ...values });
+    onChange(
+      isCombo
+        ? applyStepsToSet({ ...set, ...values }, sequence)
+        : { ...set, ...values },
+    );
+  const steps = isCombo
+    ? stepsForEditing(
+        sequence,
+        set,
+        (id) => byId.get(id)?.measurement ?? 'reps',
+      )
+    : [];
 
   return (
     <div
@@ -44,18 +64,44 @@ export const SetRow = ({
         {index + 1}
       </span>
 
-      {(measurement === 'reps' || measurement === 'reps_weight') && (
-        <Field label={t('training.fields.reps')}>
-          <NumberField
-            integer
-            ariaLabel={t('training.fields.reps')}
-            onChange={(reps) => patch({ reps })}
-            value={set.reps}
-          />
-        </Field>
-      )}
+      {isCombo &&
+        steps.map((step, stepIndex) => {
+          const stepExercise = byId.get(step.exerciseId);
+          const field = fieldForMeasurement(
+            stepExercise?.measurement ?? 'reps',
+          );
+          const label = stepExercise?.name ?? step.exerciseId;
 
-      {measurement === 'hold' && (
+          return (
+            <Field key={`${step.exerciseId}-${stepIndex}`} label={label}>
+              <NumberField
+                ariaLabel={label}
+                integer={field !== 'holdSeconds'}
+                value={step[field]}
+                onChange={(value) => {
+                  const next = steps.map((item, i) =>
+                    i === stepIndex ? { ...item, [field]: value } : item,
+                  );
+                  onChange(applyStepsToSet({ ...set, steps: next }, sequence));
+                }}
+              />
+            </Field>
+          );
+        })}
+
+      {!isCombo &&
+        (measurement === 'reps' || measurement === 'reps_weight') && (
+          <Field label={t('training.fields.reps')}>
+            <NumberField
+              integer
+              ariaLabel={t('training.fields.reps')}
+              onChange={(reps) => patch({ reps })}
+              value={set.reps}
+            />
+          </Field>
+        )}
+
+      {!isCombo && measurement === 'hold' && (
         <Field label={t('training.fields.hold')}>
           <NumberField
             ariaLabel={t('training.fields.hold')}
@@ -65,7 +111,7 @@ export const SetRow = ({
         </Field>
       )}
 
-      {measurement === 'distance_time' && (
+      {!isCombo && measurement === 'distance_time' && (
         <>
           <Field label={t('training.fields.distance')}>
             <NumberField

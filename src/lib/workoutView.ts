@@ -1,5 +1,7 @@
 import type { IWorkoutExercise, IWorkoutSet } from '@lib/api';
 
+import { formatSetSteps } from '../../shared/workoutSets';
+
 export interface ViewUnits {
   reps: string;
   seconds: string;
@@ -24,7 +26,8 @@ export const formatSeconds = (seconds: number, units: ViewUnits): string => {
 
 /** Main value of a set: "8", "30 s", "40 min", "200 m". */
 export const setValue = (set: IWorkoutSet, units: ViewUnits): string =>
-  set.reps !== null
+  formatSetSteps(set) ??
+  (set.reps !== null
     ? `${set.reps}`
     : set.holdSeconds !== null
       ? formatSeconds(set.holdSeconds, units)
@@ -32,7 +35,7 @@ export const setValue = (set: IWorkoutSet, units: ViewUnits): string =>
         ? formatSeconds(set.durationSeconds, units)
         : set.distanceM !== null
           ? `${set.distanceM} ${units.m}`
-          : '–';
+          : '–');
 
 /** A timed block (e.g. a 40-minute skill session): one set, time only. */
 export const isTimedSession = (item: IWorkoutExercise): boolean =>
