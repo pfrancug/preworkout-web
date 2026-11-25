@@ -45,6 +45,30 @@
         "physiopedia": "Links to Physiopedia are hand-entered references to an external site, with no affiliation. Their terms do not allow copying their articles."
       }
     },
+    "account": {
+      "pageTitle": "Account",
+      "pageDescription": "Sign-in method, signing out and deleting the account.",
+      "linked": "Apple ID linked to your account.",
+      "deleteFailed": "Could not delete the account. Try again.",
+      "signOut": "Sign out",
+      "signIn": {
+        "title": "Sign-in",
+        "noEmail": "No e-mail on file",
+        "appleLinked": "Signed in with Apple.",
+        "appleNotLinked": "This account is not linked to an Apple ID yet. Link it to sign in with Apple on the web and in the iOS app.",
+        "linkApple": "Link with Apple",
+        "appleUnavailable": "Sign in with Apple is not configured on this server yet."
+      },
+      "delete": {
+        "title": "Delete account",
+        "description": "Permanently deletes the account with all profiles, logs and custom exercises.",
+        "ownerBlocked": "The owner account holds the original data and cannot be deleted here.",
+        "button": "Delete account",
+        "confirmTitle": "Delete the account?",
+        "confirmDescription": "All your data will be deleted permanently. This cannot be undone.",
+        "confirm": "Delete permanently"
+      }
+    },
     "categories": {
       "pageTitle": "Activity Categories",
       "pageDescription": "Create and manage your activity types for the calendar.",

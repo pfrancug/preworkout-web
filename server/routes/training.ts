@@ -1,6 +1,6 @@
 /**
  * Training REST API:
- *   /api/exercises                       exercise library (shared by all people)
+ *   /api/exercises                       exercise library (shared library + the account's own)
  *   /api/exercises/:id/aliases           PUT alternative names (validated, no collisions)
  *   /api/people/:personId/plans          training plans
  *   /api/people/:personId/workouts       workout logs
@@ -57,7 +57,7 @@ export const createExerciseRoutes = (db: DB) => {
   const app = new HonoApp();
 
   app.get('/exercises', (c) => {
-    const version = exercisesRepo.libraryVersion(db);
+    const version = exercisesRepo.libraryVersion(db, c.get('userId'));
     c.header('ETag', version.etag);
     c.header('Cache-Control', 'private, must-revalidate');
     const match = c.req.header('If-None-Match');
@@ -71,13 +71,14 @@ export const createExerciseRoutes = (db: DB) => {
       return c.body(null, 304);
     }
 
-    return c.json(exercisesRepo.listExercises(db));
+    return c.json(exercisesRepo.listExercises(db, c.get('userId')));
   });
 
   /** Delta sync: `?since=` + If-None-Match. 304 when the library version matches. */
   app.get('/exercises/sync', (c) => {
     const result = exercisesRepo.syncExercises(
       db,
+      c.get('userId'),
       c.req.query('since'),
       c.req.header('If-None-Match'),
     );
@@ -102,12 +103,26 @@ export const createExerciseRoutes = (db: DB) => {
       undefined,
       limit,
     );
+    // Hide other accounts' custom exercises.
+    const visible = exercisesRepo.visibleExerciseIds(
+      db,
+      c.get('userId'),
+      rows.map((r) => r.id),
+    );
 
-    return c.json(rows.map((r) => ({ id: r.id, name: r.name })));
+    return c.json(
+      rows
+        .filter((r) => visible.has(r.id))
+        .map((r) => ({ id: r.id, name: r.name })),
+    );
   });
 
   app.get('/exercises/:id', (c) => {
-    const exercise = exercisesRepo.getExercise(db, c.req.param('id'));
+    const exercise = exercisesRepo.getExercise(
+      db,
+      c.req.param('id'),
+      c.get('userId'),
+    );
 
     return exercise
       ? c.json(exercise)
@@ -122,13 +137,18 @@ export const createExerciseRoutes = (db: DB) => {
     const { prevExerciseId, nextExerciseId } = parsed.data;
     const missing = exercisesRepo.missingExerciseIds(
       db,
+      c.get('userId'),
       [prevExerciseId, nextExerciseId].filter((id): id is string => !!id),
     );
     if (missing.length > 0) {
       return c.json({ error: `Unknown exercise: ${missing[0]}` }, 400);
     }
 
-    const owner = exercisesRepo.findNameOwner(db, parsed.data.name);
+    const owner = exercisesRepo.findNameOwner(
+      db,
+      c.get('userId'),
+      parsed.data.name,
+    );
     if (owner?.asAlias) {
       return c.json(
         { error: `"${parsed.data.name}" is already an alias of ${owner.name}` },
@@ -136,7 +156,10 @@ export const createExerciseRoutes = (db: DB) => {
       );
     }
 
-    return c.json(exercisesRepo.createExercise(db, parsed.data), 201);
+    return c.json(
+      exercisesRepo.createExercise(db, c.get('userId'), parsed.data),
+      201,
+    );
   });
 
   app.put('/exercises/:id', async (c) => {
@@ -151,19 +174,30 @@ export const createExerciseRoutes = (db: DB) => {
     }
     const missing = exercisesRepo.missingExerciseIds(
       db,
+      c.get('userId'),
       [prevExerciseId, nextExerciseId].filter((x): x is string => !!x),
     );
     if (missing.length > 0) {
       return c.json({ error: `Unknown exercise: ${missing[0]}` }, 400);
     }
-    const owner = exercisesRepo.findNameOwner(db, parsed.data.name, id);
+    const owner = exercisesRepo.findNameOwner(
+      db,
+      c.get('userId'),
+      parsed.data.name,
+      id,
+    );
     if (owner?.asAlias) {
       return c.json(
         { error: `"${parsed.data.name}" is already an alias of ${owner.name}` },
         409,
       );
     }
-    const exercise = exercisesRepo.updateExercise(db, id, parsed.data);
+    const exercise = exercisesRepo.updateExercise(
+      db,
+      id,
+      c.get('userId'),
+      parsed.data,
+    );
 
     return exercise
       ? c.json(exercise)
@@ -178,6 +212,7 @@ export const createExerciseRoutes = (db: DB) => {
     const result = exercisesRepo.setExerciseAliases(
       db,
       c.req.param('id'),
+      c.get('userId'),
       parsed.data.aliases,
     );
 
@@ -194,7 +229,11 @@ export const createExerciseRoutes = (db: DB) => {
   });
 
   app.delete('/exercises/:id', (c) => {
-    const result = exercisesRepo.deleteExercise(db, c.req.param('id'));
+    const result = exercisesRepo.deleteExercise(
+      db,
+      c.req.param('id'),
+      c.get('userId'),
+    );
     switch (result) {
       case 'ok':
         return c.body(null, 204);
@@ -233,11 +272,13 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
   });
 
   const validatePlan = (
+    userId: string,
     planId: string | null,
     data: Parameters<typeof plansRepo.createPlan>[2],
   ): string | null => {
     const missing = exercisesRepo.missingExerciseIds(
       db,
+      userId,
       data.days.flatMap((d) => d.exercises.map((e) => e.exerciseId)),
     );
     if (missing.length > 0) {
@@ -265,7 +306,7 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     if ('response' in parsed) {
       return parsed.response;
     }
-    const error = validatePlan(null, parsed.data);
+    const error = validatePlan(c.get('userId'), null, parsed.data);
     if (error) {
       return c.json({ error }, 400);
     }
@@ -282,7 +323,7 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
       return parsed.response;
     }
     const planId = c.req.param('planId');
-    const error = validatePlan(planId, parsed.data);
+    const error = validatePlan(c.get('userId'), planId, parsed.data);
     if (error) {
       return c.json({ error }, 400);
     }
@@ -363,11 +404,13 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
   });
 
   const validateWorkout = (
+    userId: string,
     personId: string,
     data: Parameters<typeof workoutsRepo.createWorkout>[2],
   ): string | null => {
     const missing = exercisesRepo.missingExerciseIds(
       db,
+      userId,
       data.exercises.flatMap((e) => [e.exerciseId, ...e.sequence]),
     );
     if (missing.length > 0) {
@@ -388,7 +431,11 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     if ('response' in parsed) {
       return parsed.response;
     }
-    const error = validateWorkout(c.get('personId'), parsed.data);
+    const error = validateWorkout(
+      c.get('userId'),
+      c.get('personId'),
+      parsed.data,
+    );
     if (error) {
       return c.json({ error }, 400);
     }
@@ -404,7 +451,11 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     if ('response' in parsed) {
       return parsed.response;
     }
-    const error = validateWorkout(c.get('personId'), parsed.data);
+    const error = validateWorkout(
+      c.get('userId'),
+      c.get('personId'),
+      parsed.data,
+    );
     if (error) {
       return c.json({ error }, 400);
     }

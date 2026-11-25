@@ -12,6 +12,7 @@ import type { DB } from '../db.ts';
 import { Hono } from 'hono';
 
 import * as repo from '../repository.ts';
+import { getUser } from '../users.ts';
 import { registerAiRoutes } from './ai.ts';
 import { registerAnalyticsRoutes } from './analytics.ts';
 import { registerDraftRoutes } from './drafts.ts';
@@ -49,24 +50,50 @@ const validatePersonInput = (
   return null;
 };
 
-/** REST CRUD for the app data, all scoped to one person: `/api/people/:personId/...`. */
-export const createDataRoutes = (db: DB) => {
+/**
+ * REST CRUD for the app data, all scoped to one person of the signed-in
+ * account: `/api/people/:personId/...` (404 for another account's person).
+ */
+export const createDataRoutes = (
+  db: DB,
+  options: { syncNow?: () => void } = {},
+) => {
   const app = new Hono();
 
-  app.get('/preferences', (c) => c.json(repo.getPreferences(db)));
+  app.get('/preferences', (c) =>
+    c.json(repo.getPreferences(db, c.get('userId'))),
+  );
 
   app.put('/preferences', async (c) => {
     const prefs = await c.req.json<IUserPreferences>();
     if (!prefs || typeof prefs !== 'object' || Array.isArray(prefs)) {
       return c.json({ error: 'Invalid preferences' }, 400);
     }
-    repo.savePreferences(db, prefs);
+    repo.savePreferences(db, c.get('userId'), prefs);
 
     return c.body(null, 204);
   });
 
   // People management
-  app.get('/people', (c) => c.json(repo.listPeople(db)));
+  app.get('/people', (c) => {
+    const userId = c.get('userId');
+    let people = repo.listPeople(db, userId);
+    if (people.length === 0) {
+      // A brand-new account's profile may not have reached this replica yet.
+      try {
+        options.syncNow?.();
+      } catch (err) {
+        console.error('people sync failed', err);
+      }
+      people = repo.listPeople(db, userId);
+    }
+    if (people.length === 0 && getUser(db, userId)) {
+      repo.ensureOwnerPerson(db, userId, getUser(db, userId)?.name ?? '');
+      people = repo.listPeople(db, userId);
+    }
+
+    return c.json(people);
+  });
   app.post('/people', async (c) => {
     const input = await c.req.json<IPersonInput>();
     const error = validatePersonInput(input, true);
@@ -74,14 +101,14 @@ export const createDataRoutes = (db: DB) => {
       return c.json({ error }, 400);
     }
 
-    return c.json(repo.createPerson(db, input), 201);
+    return c.json(repo.createPerson(db, c.get('userId'), input), 201);
   });
 
   const person = new Hono<{ Variables: { personId: string } }>();
 
   person.use('*', async (c, next) => {
     const personId = c.req.param('personId');
-    if (!personId || !repo.personExists(db, personId)) {
+    if (!personId || !repo.personOwnedBy(db, personId, c.get('userId'))) {
       return c.json({ error: 'Person not found' }, 404);
     }
     c.set('personId', personId);

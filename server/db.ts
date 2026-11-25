@@ -289,6 +289,8 @@ export interface IOpenedDatabase {
   applied: string[];
   /** Pull newest Turso writes if the last pull is older than DATABASE_SYNC_MIN_MS (default 2 s). */
   sync: () => void;
+  /** Pull newest Turso writes now (e.g. a session another instance just created). */
+  syncNow: () => void;
 }
 
 const openLibsql = (url: string): IOpenedDatabase => {
@@ -301,7 +303,13 @@ const openLibsql = (url: string): IOpenedDatabase => {
     const db = wrapLibsql(new Libsql(path));
     db.pragma('foreign_keys = ON');
 
-    return { db, path, applied: migrate(db), sync: () => {} };
+    return {
+      db,
+      path,
+      applied: migrate(db),
+      sync: () => {},
+      syncNow: () => {},
+    };
   }
 
   const replica =
@@ -326,6 +334,7 @@ const openLibsql = (url: string): IOpenedDatabase => {
     path: `${replica} (embedded replica of DATABASE_URL)`,
     applied: migrate(db),
     sync: syncIfStale,
+    syncNow,
   };
 };
 

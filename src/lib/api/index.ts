@@ -2,6 +2,7 @@
 
 export * from './activity-categories';
 export * from './analytics';
+export * from './auth';
 export * from './calendar';
 export * from './diary';
 export * from './drafts';

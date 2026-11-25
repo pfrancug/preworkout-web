@@ -29,6 +29,7 @@
     "settingsProfile": "Profile",
     "settingsCategories": "Activities",
     "settingsPreferences": "Preferences",
+    "settingsAccount": "Account",
     "admin": "People",
     "administration": "Management",
     "anonymous": "Anonymous",
@@ -52,6 +53,17 @@
     "password": "Password",
     "submit": "Sign in",
     "invalid": "Wrong password.",
-    "failed": "Could not sign in. Try again."
+    "failed": "Could not sign in. Try again.",
+    "descriptionApple": "Sign in to your PreWorkout account.",
+    "apple": "Sign in with Apple",
+    "or": "or",
+    "errors": {
+      "apple_cancelled": "Sign in with Apple was cancelled.",
+      "apple_failed": "Sign in with Apple failed. Try again.",
+      "apple_state": "The sign-in session expired. Try again.",
+      "apple_unavailable": "Sign in with Apple is not available yet.",
+      "apple_in_use": "This Apple ID is already used by another account.",
+      "not_signed_in": "Sign in first."
+    }
   }
 }

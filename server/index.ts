@@ -12,9 +12,9 @@ import { loadEnv } from './env.ts';
 
 loadEnv();
 
-const { db, path, applied, sync } = openDatabase();
+const { db, path, applied, sync, syncNow } = openDatabase();
 
-const app = createApp(db, { beforeRequest: sync });
+const app = createApp(db, { beforeRequest: sync, syncNow });
 
 const port = Number(process.env.API_PORT ?? 3001);
 const hostname = process.env.API_HOST ?? '127.0.0.1';

@@ -10,7 +10,10 @@ Gałąź `deploy/vercel-noai` (ta sama do produkcji i do lokalnego `npm run dev:
 - Baza: Turso (libSQL) przez pakiet `libsql` (API jak better-sqlite3, synchronicznie) jako embedded replica w `/tmp`; odczyty lokalnie, zapisy na primary, `sync()` przy starcie, po zapisie oraz najwyżej raz na 2 s przed requestem (`DATABASE_SYNC_MIN_MS`). Migracje stosują się same przy starcie funkcji.
 - Lokalny `npm run dev:all` wymaga `DATABASE_URL` + `DATABASE_TOKEN` w `.env` (te same co produkcja) i łączy się z Turso przez embedded replica, tak jak funkcja na Vercel. Historyczny plik `data/preworkout.sqlite` nie jest już używany przez aplikację.
 - Generowanie AI (czat, utworzenie planu, korekta) nie jest przerywane, gdy klient się rozłączy: praca idzie w tle, na Vercel funkcję trzyma `waitUntil` (`@vercel/functions`, w granicach `maxDuration` 300), wynik i status zadania są w tabeli `ai_jobs`. Klient po powrocie na kartę odpytuje status albo odświeża listę planów / konwersację.
-- Ochrona: `APP_PASSWORD` -> ekran logowania, podpisane ciasteczko httpOnly (180 dni). Bez `APP_PASSWORD` brak ochrony. Dodatkowo można włączyć Vercel Deployment Protection.
+- Konta: Sign in with Apple (web: przekierowanie `/api/auth/apple/start` -> Apple -> `POST /api/auth/apple/callback`; iOS: `POST /api/auth/apple/native` z identity tokenem, w odpowiedzi token Bearer). Każde konto (`users`) ma własne profile (`people.user_id`), preferencje (`user_preferences`) i własne ćwiczenia (`exercises.user_id`); biblioteka (`user_id IS NULL`) jest wspólna. Sesje to losowe tokeny (hash w tabeli `sessions`, 180 dni) w ciasteczku httpOnly `pw_session` albo w nagłówku `Authorization: Bearer`.
+- Tymczasowo: `APP_PASSWORD` loguje na konto `owner-user` (wszystkie dane sprzed kont; Piotr). Działa też stare podpisane ciasteczko z iOS 0.1.4. Po powiązaniu konta z Apple (Ustawienia -> Konto -> „Powiąż z Apple”) i wydaniu iOS z logowaniem Apple usuń `APP_PASSWORD` — sesje z hasła wygasną. Bez zmiennych `APPLE_*` przycisk Apple jest ukryty, a logowanie hasłem działa dalej.
+- Usunięcie konta: `DELETE /api/auth/account` (Ustawienia -> Konto) usuwa wszystkie dane konta i unieważnia token Apple. Konta właściciela (`is_admin`) nie można usunąć.
+- Lokalnie (bez `APP_PASSWORD`, bez `APPLE_*`, poza Vercel) logowania nie ma: każde żądanie to `owner-user`.
 - AI na serwerze: `AI_ENABLED=true` włącza `/api/**/ai/**` i `/api/system`. Na Vercel (`VERCEL=1`) provider jest zawsze xAI (`@ai-sdk/xai`) — Ollama nie jest wywoływana. Domyślny model: `grok-4.7` (aktualny Grok z tool calling i structured output), do nadpisania przez `XAI_MODEL`. Lokalnie domyślnie Ollama (`AI_PROVIDER=local`), albo xAI gdy ustawisz `AI_PROVIDER=xai` (albo `XAI_PROVIDER=xai`) przy obecnym `XAI_API_KEY`. Przełącznik w aplikacji działa tylko poza Vercel.
 - Notatki metody trenera (`docs/coach/*.md`) są kopiowane do funkcji Vercel (`includeFiles` + kopia w buildzie), bo AI czyta je w runtime.
 
@@ -35,7 +38,11 @@ Zmienne środowiskowe (Production i Preview):
 - `AI_ENABLED=true` — włącza endpointy AI w funkcji (bez tego domyślnie `false`)
 - `VITE_AI_ENABLED=true` — musi być ustawione na etapie **buildu**, żeby frontend pokazał funkcje AI
 - opcjonalnie: `XAI_MODEL` (domyślnie `grok-4.7`)
-- opcjonalnie: `SESSION_SECRET` (inaczej wyprowadzany z hasła)
+- `SESSION_SECRET` — losowy sekret (np. `openssl rand -hex 32`): podpisuje stan logowania Apple i szyfruje refresh token Apple. Ustaw przed powiązaniem z Apple (bez niego wyprowadzany z `APP_PASSWORD`)
+- `APPLE_TEAM_ID` — Team ID z Apple Developer
+- `APPLE_BUNDLE_ID` — bundle id aplikacji iOS (logowanie natywne)
+- `APPLE_SERVICES_ID` — Services ID (web), domena `preworkout.fit`, return URL `https://preworkout.fit/api/auth/apple/callback`
+- `APPLE_SIGNIN_KEY_ID`, `APPLE_SIGNIN_PRIVATE_KEY` — klucz Sign in with Apple (.p8, cała treść PEM; `\n` dozwolone)
 - opcjonalnie: `AI_PROVIDER=xai` (w chmurze i tak wymuszone)
 
 Bez `AI_ENABLED=true` i `VITE_AI_ENABLED=true` AI zostaje wyłączone (domyślne zachowanie funkcji i buildu).

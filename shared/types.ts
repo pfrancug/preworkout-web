@@ -12,7 +12,7 @@ export interface IUserSettings {
   avatarUrl?: string;
 }
 
-/** A person managed by the owner (the owner is the fixed row `id = 'owner'`). */
+/** A profile of one account (`isOwner` = the account's own profile; the original owner's is `id = 'owner'`). */
 export interface IPerson extends IUserSettings {
   id: string;
   isOwner: boolean;

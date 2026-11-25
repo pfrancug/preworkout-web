@@ -1,102 +1,584 @@
 /**
- * Optional single shared password for a deployed instance (`APP_PASSWORD`).
- * Unset (local dev) = no protection. Set = every `/api/*` call except
- * `/api/health` and `/api/auth/*` needs a signed httpOnly session cookie,
- * obtained with POST /api/auth/login { password }.
+ * Accounts and sessions.
  *
- *   GET  /api/auth/session   { required, authenticated }
- *   POST /api/auth/login     { password } -> 204 + cookie | 401
- *   POST /api/auth/logout    -> 204, cookie cleared
+ * Sign-in methods:
+ * - Sign in with Apple (web: redirect flow below; iOS: POST /auth/apple/native).
+ *   Missing APPLE_* env only hides that method.
+ * - Temporary shared password (`APP_PASSWORD`): logs into `owner-user` (all data
+ *   from before accounts) until that account is linked to an Apple ID and the
+ *   iOS app signs in with Apple. Removing APP_PASSWORD ends password sessions.
+ *
+ * Every session is an opaque token (`s1.…`, stored hashed in `sessions`), sent
+ * as the httpOnly `pw_session` cookie (web, iOS ≤ 0.1.4) or as
+ * `Authorization: Bearer` (iOS). The old signed `v1.<ts>` password cookie keeps
+ * working as `owner-user` while APP_PASSWORD is set.
+ *
+ * Local dev (no APP_PASSWORD, no Apple config, not on Vercel): no login, every
+ * request is `owner-user`.
+ *
+ *   GET    /api/auth/session        { required, authenticated, user, methods }
+ *   POST   /api/auth/login          { password } -> 204 + cookie | 401
+ *   POST   /api/auth/logout         -> 204, session deleted, cookie cleared
+ *   GET    /api/auth/apple/start    ?mode=signin|link -> redirect to Apple
+ *   POST   /api/auth/apple/callback (Apple form_post) -> 303 to the app
+ *   POST   /api/auth/apple/native   { identityToken, authorizationCode?, nonce?, fullName?, link? }
+ *                                   -> { token, expiresAt, user }
+ *   DELETE /api/auth/account        { confirm: true, authorizationCode? } -> 204
  */
-import type { Hono, MiddlewareHandler } from 'hono';
+import type { DB } from './db.ts';
+import type { Context, Hono, MiddlewareHandler } from 'hono';
 
-import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import {
+  deleteCookie,
+  getCookie,
+  getSignedCookie,
+  setCookie,
+  setSignedCookie,
+} from 'hono/cookie';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+
+import {
+  appleConfig,
+  appleKeyConfigured,
+  appleNativeEnabled,
+  appleWebEnabled,
+  decryptSecret,
+  encryptSecret,
+  exchangeAppleCode,
+  revokeAppleToken,
+  verifyAppleIdToken,
+} from './apple.ts';
+import {
+  createAppleUser,
+  createSession,
+  deleteSession,
+  deleteUserData,
+  findUserByAppleSub,
+  getUser,
+  linkAppleSub,
+  OWNER_USER_ID,
+  saveAppleRefreshToken,
+  SESSION_MAX_AGE_S,
+  sessionUser,
+  toAccount,
+  TOKEN_PREFIX,
+} from './users.ts';
+
+declare module 'hono' {
+  interface ContextVariableMap {
+    /** Signed-in account (`owner-user` in local dev). */
+    userId: string;
+  }
+}
 
 const COOKIE = 'pw_session';
-const MAX_AGE_S = 60 * 60 * 24 * 180;
+const STATE_COOKIE = 'pw_apple_state';
+const STATE_PATH = '/api/auth/apple';
 
 const password = (): string => process.env.APP_PASSWORD ?? '';
 
-/** Signing secret: `SESSION_SECRET`, or derived from the password (changing it logs everyone out). */
-const secret = (): string =>
-  process.env.SESSION_SECRET?.trim() ||
-  createHash('sha256').update(`preworkout-session:${password()}`).digest('hex');
+export const passwordLoginEnabled = (): boolean => password().length > 0;
 
-const sameText = (a: string, b: string): boolean => {
-  const x = createHash('sha256').update(a).digest();
-  const y = createHash('sha256').update(b).digest();
+const sha256hex = (value: string): string =>
+  createHash('sha256').update(value).digest('hex');
 
-  return timingSafeEqual(x, y);
-};
+const derivedSecret = (): string =>
+  passwordLoginEnabled() ? sha256hex(`preworkout-session:${password()}`) : '';
 
-const isAuthenticated = async (
-  c: Parameters<MiddlewareHandler>[0],
-): Promise<boolean> => {
-  const value = await getSignedCookie(c, secret(), COOKIE);
-  if (!value) {
-    return false;
-  }
-  const issued = Number(value.split('.')[1]);
+/** Signs the Apple state cookie and encrypts stored Apple refresh tokens. */
+const authSecret = (): string =>
+  process.env.SESSION_SECRET?.trim() || derivedSecret();
 
-  return Number.isFinite(issued) && Date.now() - issued < MAX_AGE_S * 1000;
-};
+const webAppleAvailable = (): boolean => appleWebEnabled() && !!authSecret();
 
-export const authEnabled = (): boolean => password().length > 0;
+/** Login required: on Vercel, or whenever any sign-in method is configured. */
+export const authRequired = (): boolean =>
+  passwordLoginEnabled() ||
+  appleWebEnabled() ||
+  appleNativeEnabled() ||
+  !!process.env.VERCEL;
 
-export const registerAuthRoutes = (app: Hono) => {
-  app.get('/auth/session', async (c) =>
-    c.json({
-      required: authEnabled(),
-      authenticated: !authEnabled() || (await isAuthenticated(c)),
-    }),
+const sameText = (a: string, b: string): boolean =>
+  timingSafeEqual(
+    createHash('sha256').update(a).digest(),
+    createHash('sha256').update(b).digest(),
   );
 
-  app.post('/auth/login', async (c) => {
-    if (!authEnabled()) {
-      return c.body(null, 204);
-    }
-    const body = (await c.req.json().catch(() => null)) as {
-      password?: unknown;
-    } | null;
-    const given = typeof body?.password === 'string' ? body.password : '';
-    if (!sameText(given, password())) {
-      // Slow down guessing a little.
-      await new Promise((r) => setTimeout(r, 600));
+const isHttps = (c: Context): boolean =>
+  new URL(c.req.url).protocol === 'https:';
 
-      return c.json({ error: 'Invalid password' }, 401);
-    }
-    await setSignedCookie(c, COOKIE, `v1.${Date.now()}`, secret(), {
-      httpOnly: true,
-      maxAge: MAX_AGE_S,
-      path: '/',
-      sameSite: 'Lax',
-      secure: new URL(c.req.url).protocol === 'https:',
-    });
-
-    return c.body(null, 204);
-  });
-
-  app.post('/auth/logout', (c) => {
-    deleteCookie(c, COOKIE, { path: '/' });
-
-    return c.body(null, 204);
+const setSessionCookie = (c: Context, token: string) => {
+  setCookie(c, COOKIE, token, {
+    httpOnly: true,
+    maxAge: SESSION_MAX_AGE_S,
+    path: '/',
+    sameSite: 'Lax',
+    secure: isHttps(c),
   });
 };
 
-/** Blocks `/api/*` without a valid session when `APP_PASSWORD` is set. */
-export const requireSession: MiddlewareHandler = async (c, next) => {
-  const path = c.req.path;
-  if (
-    !authEnabled() ||
-    path === '/api/health' ||
-    path.startsWith('/api/auth/')
-  ) {
-    return next();
+const bearerToken = (c: Context): string | null => {
+  const header = c.req.header('Authorization') ?? '';
+  const match = /^Bearer\s+(\S+)$/i.exec(header);
+
+  return match ? match[1] : null;
+};
+
+/** Old signed password cookie (`v1.<issued ms>`), valid while APP_PASSWORD is set. */
+const legacyCookieValid = async (c: Context): Promise<boolean> => {
+  if (!passwordLoginEnabled()) {
+    return false;
   }
-  if (!(await isAuthenticated(c))) {
-    return c.json({ error: 'Unauthorized' }, 401);
+  const secrets = [derivedSecret(), process.env.SESSION_SECRET?.trim() ?? ''];
+  for (const secret of secrets.filter(Boolean)) {
+    const value = await getSignedCookie(c, secret, COOKIE);
+    if (value && value.startsWith('v1.')) {
+      const issued = Number(value.split('.')[1]);
+
+      return (
+        Number.isFinite(issued) &&
+        Date.now() - issued < SESSION_MAX_AGE_S * 1000
+      );
+    }
   }
 
-  return next();
+  return false;
+};
+
+export interface IAuthOptions {
+  /** Pull the newest Turso writes now (a session created on another instance). */
+  syncNow?: () => void;
+}
+
+export const createAuth = (db: DB, options: IAuthOptions = {}) => {
+  let lastForcedSync = 0;
+  const forceSync = (): boolean => {
+    if (!options.syncNow || Date.now() - lastForcedSync < 1000) {
+      return false;
+    }
+    lastForcedSync = Date.now();
+    try {
+      options.syncNow();
+
+      return true;
+    } catch (err) {
+      console.error('auth sync failed', err);
+
+      return false;
+    }
+  };
+
+  const lookup = (token: string): string | null => {
+    const row = sessionUser(db, token);
+    if (!row) {
+      return null;
+    }
+    // Password sessions end when the shared password is removed.
+    if (row.method === 'password' && !passwordLoginEnabled()) {
+      return null;
+    }
+
+    return row.userId;
+  };
+
+  /** Token of the request: bearer header first, then the cookie (new tokens only). */
+  const requestToken = (c: Context): string | null => {
+    const bearer = bearerToken(c);
+    if (bearer) {
+      return bearer;
+    }
+    const cookie = getCookie(c, COOKIE);
+
+    return cookie?.startsWith(TOKEN_PREFIX) ? cookie : null;
+  };
+
+  /** Signed-in user id, or null. */
+  const resolveUser = async (c: Context): Promise<string | null> => {
+    if (!authRequired()) {
+      return OWNER_USER_ID;
+    }
+    const token = requestToken(c);
+    if (token) {
+      const userId = lookup(token);
+      if (userId) {
+        return userId;
+      }
+      // Another instance may have just created it (replica up to ~2 s behind).
+      if (forceSync()) {
+        return lookup(token);
+      }
+
+      return null;
+    }
+
+    return (await legacyCookieValid(c)) ? OWNER_USER_ID : null;
+  };
+
+  const middleware: MiddlewareHandler = async (c, next) => {
+    const path = c.req.path;
+    if (path === '/api/health' || path.startsWith('/api/auth/')) {
+      return next();
+    }
+    const userId = await resolveUser(c);
+    if (!userId) {
+      return c.json({ error: 'Unauthorized' }, 401);
+    }
+    c.set('userId', userId);
+
+    return next();
+  };
+
+  const startSession = (
+    c: Context,
+    userId: string,
+    method: 'apple' | 'password',
+  ) => {
+    const old = requestToken(c);
+    if (old) {
+      deleteSession(db, old);
+    }
+    const { token } = createSession(db, userId, 'cookie', method);
+    setSessionCookie(c, token);
+  };
+
+  const storeRefreshToken = async (
+    userId: string,
+    code: string | undefined,
+    clientId: string,
+    redirectUri?: string,
+  ) => {
+    if (!code || !appleKeyConfigured() || !authSecret()) {
+      return;
+    }
+    try {
+      const refresh = await exchangeAppleCode(code, clientId, redirectUri);
+      if (refresh) {
+        saveAppleRefreshToken(
+          db,
+          userId,
+          encryptSecret(refresh, authSecret()),
+          clientId,
+        );
+      }
+    } catch (err) {
+      // Only needed to revoke on account deletion; sign-in still succeeds.
+      console.error('Apple code exchange failed', err);
+    }
+  };
+
+  const registerRoutes = (app: Hono) => {
+    app.get('/auth/session', async (c) => {
+      const userId = await resolveUser(c);
+      const user = userId ? getUser(db, userId) : null;
+
+      return c.json({
+        required: authRequired(),
+        authenticated: !!user,
+        user: user ? toAccount(user) : null,
+        methods: {
+          apple: webAppleAvailable(),
+          password: passwordLoginEnabled(),
+        },
+      });
+    });
+
+    app.post('/auth/login', async (c) => {
+      if (!authRequired()) {
+        return c.body(null, 204);
+      }
+      if (!passwordLoginEnabled()) {
+        return c.json({ error: 'Password login is disabled' }, 401);
+      }
+      const body = (await c.req.json().catch(() => null)) as {
+        password?: unknown;
+      } | null;
+      const given = typeof body?.password === 'string' ? body.password : '';
+      if (!sameText(given, password())) {
+        // Slow down guessing a little.
+        await new Promise((r) => setTimeout(r, 600));
+
+        return c.json({ error: 'Invalid password' }, 401);
+      }
+      startSession(c, OWNER_USER_ID, 'password');
+
+      return c.body(null, 204);
+    });
+
+    app.post('/auth/logout', (c) => {
+      const token = requestToken(c);
+      if (token) {
+        deleteSession(db, token);
+      }
+      deleteCookie(c, COOKIE, { path: '/' });
+
+      return c.body(null, 204);
+    });
+
+    // Web Sign in with Apple
+
+    const redirectUri = (c: Context): string => {
+      const url = new URL(c.req.url);
+      const local = /^(localhost|127\.|\[::1\])/.test(url.hostname);
+
+      return `${local ? url.protocol : 'https:'}//${url.host}/api/auth/apple/callback`;
+    };
+
+    app.get('/auth/apple/start', async (c) => {
+      const mode = c.req.query('mode') === 'link' ? 'link' : 'signin';
+      const back = mode === 'link' ? '/settings/account' : '/';
+      if (!webAppleAvailable()) {
+        return c.redirect(`${back}?auth_error=apple_unavailable`, 303);
+      }
+      let userId: string | null = null;
+      if (mode === 'link') {
+        userId = await resolveUser(c);
+        if (!userId) {
+          return c.redirect('/?auth_error=not_signed_in', 303);
+        }
+      }
+      const state = randomBytes(16).toString('base64url');
+      const nonce = randomBytes(16).toString('base64url');
+      await setSignedCookie(
+        c,
+        STATE_COOKIE,
+        Buffer.from(JSON.stringify({ state, nonce, mode, userId })).toString(
+          'base64url',
+        ),
+        authSecret(),
+        {
+          httpOnly: true,
+          maxAge: 600,
+          path: STATE_PATH,
+          // Apple posts the result cross-site (form_post).
+          sameSite: 'None',
+          secure: true,
+        },
+      );
+      const params = new URLSearchParams({
+        client_id: appleConfig().servicesId,
+        redirect_uri: redirectUri(c),
+        response_type: 'code id_token',
+        response_mode: 'form_post',
+        scope: 'name email',
+        state,
+        nonce,
+      });
+
+      return c.redirect(
+        `https://appleid.apple.com/auth/authorize?${params.toString()}`,
+        302,
+      );
+    });
+
+    app.post('/auth/apple/callback', async (c) => {
+      const raw = authSecret()
+        ? await getSignedCookie(c, authSecret(), STATE_COOKIE)
+        : false;
+      deleteCookie(c, STATE_COOKIE, {
+        path: STATE_PATH,
+        secure: true,
+        sameSite: 'None',
+      });
+      let saved: {
+        state: string;
+        nonce: string;
+        mode: 'signin' | 'link';
+        userId: string | null;
+      } | null = null;
+      try {
+        saved = raw
+          ? JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'))
+          : null;
+      } catch {
+        saved = null;
+      }
+      const back = saved?.mode === 'link' ? '/settings/account' : '/';
+      const fail = (code: string) =>
+        c.redirect(`${back}?auth_error=${code}`, 303);
+
+      const form = await c.req.parseBody();
+      const field = (name: string): string | undefined =>
+        typeof form[name] === 'string' ? (form[name] as string) : undefined;
+
+      if (field('error')) {
+        return fail(
+          field('error') === 'user_cancelled_authorize'
+            ? 'apple_cancelled'
+            : 'apple_failed',
+        );
+      }
+      if (!saved || !webAppleAvailable() || field('state') !== saved.state) {
+        return fail('apple_state');
+      }
+      const idToken = field('id_token');
+      if (!idToken) {
+        return fail('apple_failed');
+      }
+      try {
+        const servicesId = appleConfig().servicesId;
+        const identity = await verifyAppleIdToken(
+          idToken,
+          [servicesId],
+          saved.nonce,
+        );
+        const owner = findUserByAppleSub(db, identity.sub);
+
+        let userId: string;
+        if (saved.mode === 'link') {
+          if (!saved.userId || !getUser(db, saved.userId)) {
+            return fail('not_signed_in');
+          }
+          if (owner && owner.id !== saved.userId) {
+            return fail('apple_in_use');
+          }
+          linkAppleSub(db, saved.userId, identity);
+          userId = saved.userId;
+        } else if (owner) {
+          userId = owner.id;
+        } else {
+          // Apple sends the name only on the very first authorization.
+          let name = '';
+          try {
+            const user = JSON.parse(field('user') ?? '{}') as {
+              name?: { firstName?: string; lastName?: string };
+            };
+            name = [user.name?.firstName, user.name?.lastName]
+              .filter(Boolean)
+              .join(' ');
+          } catch {
+            name = '';
+          }
+          userId = createAppleUser(db, { ...identity, name }).id;
+        }
+        await storeRefreshToken(
+          userId,
+          field('code'),
+          servicesId,
+          redirectUri(c),
+        );
+        startSession(c, userId, 'apple');
+
+        return c.redirect(
+          saved.mode === 'link' ? '/settings/account?linked=1' : '/',
+          303,
+        );
+      } catch (err) {
+        console.error('Apple sign-in failed', err);
+
+        return fail('apple_failed');
+      }
+    });
+
+    // Native Sign in with Apple (iOS)
+
+    app.post('/auth/apple/native', async (c) => {
+      if (!appleNativeEnabled()) {
+        return c.json({ error: 'Sign in with Apple is not configured' }, 503);
+      }
+      const body = (await c.req.json().catch(() => null)) as {
+        identityToken?: unknown;
+        authorizationCode?: unknown;
+        nonce?: unknown;
+        fullName?: unknown;
+        link?: unknown;
+      } | null;
+      const identityToken =
+        typeof body?.identityToken === 'string' ? body.identityToken : '';
+      if (!identityToken) {
+        return c.json({ error: 'identityToken required' }, 400);
+      }
+      const bundleId = appleConfig().bundleId;
+      let identity;
+      try {
+        identity = await verifyAppleIdToken(
+          identityToken,
+          [bundleId],
+          typeof body?.nonce === 'string' ? sha256hex(body.nonce) : undefined,
+        );
+      } catch (err) {
+        console.error('Apple native sign-in failed', err);
+
+        return c.json({ error: 'Invalid Apple identity token' }, 401);
+      }
+      const owner = findUserByAppleSub(db, identity.sub);
+      let userId: string;
+      if (body?.link === true) {
+        const current = await resolveUser(c);
+        if (!current) {
+          return c.json({ error: 'Unauthorized' }, 401);
+        }
+        if (owner && owner.id !== current) {
+          return c.json({ error: 'apple_in_use' }, 409);
+        }
+        linkAppleSub(db, current, identity);
+        userId = current;
+      } else if (owner) {
+        userId = owner.id;
+      } else {
+        const name =
+          typeof body?.fullName === 'string' ? body.fullName.trim() : '';
+        userId = createAppleUser(db, { ...identity, name }).id;
+      }
+      await storeRefreshToken(
+        userId,
+        typeof body?.authorizationCode === 'string'
+          ? body.authorizationCode
+          : undefined,
+        bundleId,
+      );
+      const session = createSession(db, userId, 'bearer', 'apple');
+
+      return c.json({
+        token: session.token,
+        expiresAt: session.expiresAt,
+        user: toAccount(getUser(db, userId)!),
+      });
+    });
+
+    // Account deletion (App Store requirement)
+
+    app.delete('/auth/account', async (c) => {
+      const userId = await resolveUser(c);
+      const user = userId ? getUser(db, userId) : null;
+      if (!user) {
+        return c.json({ error: 'Unauthorized' }, 401);
+      }
+      if (user.is_admin === 1) {
+        return c.json({ error: 'The owner account cannot be deleted' }, 403);
+      }
+      const body = (await c.req.json().catch(() => null)) as {
+        confirm?: unknown;
+        authorizationCode?: unknown;
+      } | null;
+      if (body?.confirm !== true) {
+        return c.json({ error: 'confirm: true required' }, 400);
+      }
+      if (appleKeyConfigured()) {
+        try {
+          let refresh =
+            user.apple_refresh_token && authSecret()
+              ? decryptSecret(user.apple_refresh_token, authSecret())
+              : null;
+          let clientId = user.apple_client_id ?? '';
+          if (!refresh && typeof body.authorizationCode === 'string') {
+            clientId = appleConfig().bundleId;
+            refresh = clientId
+              ? await exchangeAppleCode(body.authorizationCode, clientId)
+              : null;
+          }
+          if (refresh && clientId) {
+            await revokeAppleToken(refresh, clientId);
+          }
+        } catch (err) {
+          console.error('Apple revoke failed', err);
+        }
+      }
+      deleteUserData(db, user.id);
+      deleteCookie(c, COOKIE, { path: '/' });
+
+      return c.body(null, 204);
+    });
+  };
+
+  return { middleware, registerRoutes };
 };

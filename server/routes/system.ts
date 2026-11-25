@@ -18,6 +18,7 @@ import {
 } from '../ai/provider.ts';
 import { AI_TASK_CONFIG } from '../ai/tasks.ts';
 import { getPreferences } from '../repository.ts';
+import { isAdmin } from '../users.ts';
 
 const count = (db: DB, sql: string): number =>
   (db.prepare(sql).get() as { n: number }).n;
@@ -40,10 +41,20 @@ const usage = (db: DB): ISystemStatus['usage'] =>
 export const createSystemRoutes = (db: DB) => {
   const app = new Hono();
 
+  // AI usage across all accounts: the owner account only.
+  app.use('/system', async (c, next) => {
+    if (!isAdmin(db, c.get('userId'))) {
+      return c.json({ error: 'Forbidden' }, 403);
+    }
+    await next();
+  });
+
   app.get('/system', async (c) => {
     const xai = xaiStatus();
     const local = await localStatus();
-    const prefs = getPreferences(db) as { aiProvider?: AiProvider } | null;
+    const prefs = getPreferences(db, c.get('userId')) as {
+      aiProvider?: AiProvider;
+    } | null;
     const provider: AiProvider = effectiveProvider(
       prefs?.aiProvider ??
         (!local.available && xai.available ? 'xai' : 'local'),

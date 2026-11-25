@@ -8,6 +8,7 @@ import { DiaryPage } from '@pages/DiaryPage';
 import { MainPage } from '@pages/MainPage';
 import { MusclesPage } from '@pages/MusclesPage';
 import { ReportsPage } from '@pages/ReportsPage';
+import { AccountSettingsPage } from '@pages/settings/AccountSettingsPage';
 import { CategoriesSettingsPage } from '@pages/settings/CategoriesSettingsPage';
 import { PreferencesSettingsPage } from '@pages/settings/PreferencesSettingsPage';
 import { ProfileSettingsPage } from '@pages/settings/ProfileSettingsPage';
@@ -91,6 +92,8 @@ const PageRoutes = () => (
       element={<PreferencesSettingsPage />}
       path={'/settings/preferences'}
     />
+
+    <Route element={<AccountSettingsPage />} path={'/settings/account'} />
 
     <Route element={<AdminPage />} path={'/admin'} />
 

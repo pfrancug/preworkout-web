@@ -29,6 +29,7 @@
     "settingsProfile": "Profil",
     "settingsCategories": "Aktywności",
     "settingsPreferences": "Preferencje",
+    "settingsAccount": "Konto",
     "admin": "Osoby",
     "administration": "Zarządzanie",
     "anonymous": "Anonim",
@@ -52,6 +53,17 @@
     "password": "Hasło",
     "submit": "Zaloguj",
     "invalid": "Nieprawidłowe hasło.",
-    "failed": "Nie udało się zalogować. Spróbuj ponownie."
+    "failed": "Nie udało się zalogować. Spróbuj ponownie.",
+    "descriptionApple": "Zaloguj się do swojego konta PreWorkout.",
+    "apple": "Zaloguj przez Apple",
+    "or": "lub",
+    "errors": {
+      "apple_cancelled": "Logowanie przez Apple zostało anulowane.",
+      "apple_failed": "Logowanie przez Apple nie powiodło się. Spróbuj ponownie.",
+      "apple_state": "Sesja logowania wygasła. Spróbuj ponownie.",
+      "apple_unavailable": "Logowanie przez Apple nie jest jeszcze dostępne.",
+      "apple_in_use": "To Apple ID jest już używane przez inne konto.",
+      "not_signed_in": "Najpierw się zaloguj."
+    }
   }
 }

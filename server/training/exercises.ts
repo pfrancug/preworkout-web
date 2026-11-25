@@ -1,4 +1,7 @@
-/** SQL for the exercise library. */
+/**
+ * SQL for the exercise library. Rows with user_id NULL are the shared library;
+ * others are one account's custom exercises, visible only to that account.
+ */
 import type {
   IExercise,
   IExerciseInput,
@@ -66,25 +69,30 @@ const toExercise = (r: ExerciseRow): IExercise => ({
   deletedAt: r.deleted_at,
 });
 
-export const listExercises = (db: DB): IExercise[] =>
+/** SQL condition: the row is visible to the account bound as the next `?`. */
+const VISIBLE = '(user_id IS NULL OR user_id = ?)';
+
+export const listExercises = (db: DB, userId: string): IExercise[] =>
   (
     db
       .prepare(
-        `SELECT * FROM exercises WHERE deleted_at IS NULL
+        `SELECT * FROM exercises WHERE deleted_at IS NULL AND ${VISIBLE}
          ORDER BY name COLLATE NOCASE`,
       )
-      .all() as ExerciseRow[]
+      .all(userId) as ExerciseRow[]
   ).map(toExercise);
 
 /** Automatic library version: max(updated_at) + row count (includes soft-deleted). */
 export const libraryVersion = (
   db: DB,
+  userId: string,
 ): { etag: string; updatedAt: string; count: number } => {
   const row = db
     .prepare(
-      'SELECT COUNT(*) AS count, MAX(updated_at) AS updatedAt FROM exercises',
+      `SELECT COUNT(*) AS count, MAX(updated_at) AS updatedAt FROM exercises
+       WHERE ${VISIBLE}`,
     )
-    .get() as { count: number | bigint; updatedAt: string | null };
+    .get(userId) as { count: number | bigint; updatedAt: string | null };
   const count = Number(row.count) || 0;
   const updatedAt = row.updatedAt ?? '';
   const etag = `"${updatedAt}:${count}"`;
@@ -106,21 +114,23 @@ const etagMatches = (given: string | undefined, etag: string): boolean => {
 /** 304-style no-op or the rows changed since `since` (inclusive). */
 export const syncExercises = (
   db: DB,
+  userId: string,
   since: string | undefined,
   ifNoneMatch: string | undefined,
 ): IExerciseSync | 'not-modified' => {
-  const version = libraryVersion(db);
+  const version = libraryVersion(db, userId);
   if (etagMatches(ifNoneMatch, version.etag)) {
     return 'not-modified';
   }
   if (!since) {
-    return { ...version, changed: listExercises(db), deleted: [] };
+    return { ...version, changed: listExercises(db, userId), deleted: [] };
   }
   const rows = db
     .prepare(
-      'SELECT * FROM exercises WHERE updated_at >= ? ORDER BY updated_at, id',
+      `SELECT * FROM exercises WHERE updated_at >= ? AND ${VISIBLE}
+       ORDER BY updated_at, id`,
     )
-    .all(since) as ExerciseRow[];
+    .all(since, userId) as ExerciseRow[];
   const changed: IExercise[] = [];
   const deleted: string[] = [];
   for (const row of rows) {
@@ -134,19 +144,65 @@ export const syncExercises = (
   return { ...version, changed, deleted };
 };
 
-export const getExercise = (db: DB, id: string): IExercise | null => {
-  const row = db.prepare('SELECT * FROM exercises WHERE id = ?').get(id) as
-    | ExerciseRow
-    | undefined;
+export const getExercise = (
+  db: DB,
+  id: string,
+  userId: string,
+): IExercise | null => {
+  const row = db
+    .prepare(`SELECT * FROM exercises WHERE id = ? AND ${VISIBLE}`)
+    .get(id, userId) as ExerciseRow | undefined;
 
   return row ? toExercise(row) : null;
 };
 
-/** Ids from `ids` that are not in the exercise library. */
-export const missingExerciseIds = (db: DB, ids: string[]): string[] => {
-  const stmt = db.prepare('SELECT 1 FROM exercises WHERE id = ?');
+/** Ids of `exerciseIds` visible to the account (shared library or its own). */
+export const visibleExerciseIds = (
+  db: DB,
+  userId: string,
+  exerciseIds: string[],
+): Set<string> => {
+  const stmt = db.prepare(
+    `SELECT 1 FROM exercises WHERE id = ? AND ${VISIBLE}`,
+  );
 
-  return [...new Set(ids)].filter((id) => !stmt.get(id));
+  return new Set(exerciseIds.filter((id) => stmt.get(id, userId)));
+};
+
+/** Ids from `ids` that are not in the account's exercise library. */
+export const missingExerciseIds = (
+  db: DB,
+  userId: string,
+  ids: string[],
+): string[] => {
+  const visible = visibleExerciseIds(db, userId, [...new Set(ids)]);
+
+  return [...new Set(ids)].filter((id) => !visible.has(id));
+};
+
+/** Own custom exercise, or a shared one when the account is the admin (owner). */
+export const canEditExercise = (
+  db: DB,
+  id: string,
+  userId: string,
+): boolean => {
+  const row = db
+    .prepare('SELECT user_id FROM exercises WHERE id = ?')
+    .get(id) as { user_id: string | null } | undefined;
+  if (!row) {
+    return false;
+  }
+  if (row.user_id) {
+    return row.user_id === userId;
+  }
+
+  return (
+    (
+      db.prepare('SELECT is_admin FROM users WHERE id = ?').get(userId) as
+        | { is_admin: number }
+        | undefined
+    )?.is_admin === 1
+  );
 };
 
 const exerciseParams = (input: IExerciseInput) => {
@@ -174,24 +230,33 @@ const exerciseParams = (input: IExerciseInput) => {
   };
 };
 
-export const createExercise = (db: DB, input: IExerciseInput): IExercise => {
+export const createExercise = (
+  db: DB,
+  userId: string,
+  input: IExerciseInput,
+): IExercise => {
   const id = `custom-${randomUUID()}`;
   db.prepare(
     `INSERT INTO exercises (id, name, modality, category, muscles, muscles_primary, equipment, family,
        difficulty, measurement, description, variants, prev_exercise_id, next_exercise_id,
-       archived, source, is_custom)
+       archived, source, is_custom, user_id)
      VALUES (@id, @name, @modality, @category, @muscles, @musclesPrimary, @equipment, @family, @difficulty,
-       @measurement, @description, @variants, @prev, @next, @archived, 'custom', 1)`,
-  ).run({ id, ...exerciseParams(input) });
+       @measurement, @description, @variants, @prev, @next, @archived, 'custom', 1, @userId)`,
+  ).run({ id, userId, ...exerciseParams(input) });
 
-  return getExercise(db, id) as IExercise;
+  return getExercise(db, id, userId) as IExercise;
 };
 
+/** Null when missing or not editable by this account. */
 export const updateExercise = (
   db: DB,
   id: string,
+  userId: string,
   input: IExerciseInput,
 ): IExercise | null => {
+  if (!canEditExercise(db, id, userId)) {
+    return null;
+  }
   const result = db
     .prepare(
       `UPDATE exercises SET name = @name, modality = @modality, category = @category,
@@ -203,19 +268,26 @@ export const updateExercise = (
     )
     .run({ id, now: now(), ...exerciseParams(input) });
 
-  return result.changes ? getExercise(db, id) : null;
+  return result.changes ? getExercise(db, id, userId) : null;
 };
 
 export type DeleteExerciseResult = 'ok' | 'not_found' | 'not_custom' | 'in_use';
 
 /** Only unused custom exercises can be deleted; others can be archived. */
-export const deleteExercise = (db: DB, id: string): DeleteExerciseResult => {
-  const exercise = getExercise(db, id);
+export const deleteExercise = (
+  db: DB,
+  id: string,
+  userId: string,
+): DeleteExerciseResult => {
+  const exercise = getExercise(db, id, userId);
   if (!exercise) {
     return 'not_found';
   }
   if (!exercise.isCustom) {
     return 'not_custom';
+  }
+  if (!canEditExercise(db, id, userId)) {
+    return 'not_found';
   }
   const used =
     db.prepare('SELECT 1 FROM plan_exercises WHERE exercise_id = ?').get(id) ||
@@ -233,9 +305,10 @@ export const deleteExercise = (db: DB, id: string): DeleteExerciseResult => {
 
 // Aliases
 
-/** Exercise that already uses this name or alias (normalized), other than `exceptId`. */
+/** Visible exercise that already uses this name or alias (normalized), other than `exceptId`. */
 export const findNameOwner = (
   db: DB,
+  userId: string,
   name: string,
   exceptId?: string,
 ): { id: string; name: string; asAlias: boolean } | null => {
@@ -244,8 +317,10 @@ export const findNameOwner = (
     return null;
   }
   const rows = db
-    .prepare('SELECT id, name, aliases FROM exercises WHERE deleted_at IS NULL')
-    .all() as Pick<ExerciseRow, 'id' | 'name' | 'aliases'>[];
+    .prepare(
+      `SELECT id, name, aliases FROM exercises WHERE deleted_at IS NULL AND ${VISIBLE}`,
+    )
+    .all(userId) as Pick<ExerciseRow, 'id' | 'name' | 'aliases'>[];
   for (const r of rows) {
     if (r.id === exceptId) {
       continue;
@@ -278,10 +353,11 @@ export type SetAliasesResult =
 export const setExerciseAliases = (
   db: DB,
   id: string,
+  userId: string,
   aliases: string[],
 ): SetAliasesResult => {
-  const exercise = getExercise(db, id);
-  if (!exercise) {
+  const exercise = getExercise(db, id, userId);
+  if (!exercise || !canEditExercise(db, id, userId)) {
     return { ok: false, status: 404, error: 'Exercise not found' };
   }
   const clean = aliases.map((a) => a.replace(/\s+/g, ' ').trim());
@@ -313,7 +389,7 @@ export const setExerciseAliases = (
         alias,
       };
     }
-    const owner = findNameOwner(db, alias, id);
+    const owner = findNameOwner(db, userId, alias, id);
     if (owner) {
       return {
         ok: false,
@@ -328,5 +404,5 @@ export const setExerciseAliases = (
     'UPDATE exercises SET aliases = ?, updated_at = ? WHERE id = ?',
   ).run(JSON.stringify(clean), now(), id);
 
-  return { ok: true, exercise: getExercise(db, id) as IExercise };
+  return { ok: true, exercise: getExercise(db, id, userId) as IExercise };
 };

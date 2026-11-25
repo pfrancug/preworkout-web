@@ -15,12 +15,24 @@ import type { DB } from './db.ts';
 
 import { randomUUID } from 'node:crypto';
 
+import { OWNER_USER_ID } from './users.ts';
+
 const now = () => new Date().toISOString();
 
 // People / settings
 
 export const personExists = (db: DB, personId: string): boolean =>
   !!db.prepare('SELECT 1 FROM people WHERE id = ?').get(personId);
+
+/** The person exists and belongs to this account. */
+export const personOwnedBy = (
+  db: DB,
+  personId: string,
+  userId: string,
+): boolean =>
+  !!db
+    .prepare('SELECT 1 FROM people WHERE id = ? AND user_id = ?')
+    .get(personId, userId);
 
 interface PersonListRow {
   id: string;
@@ -47,15 +59,28 @@ const toPerson = (r: PersonListRow): IPerson => ({
 const PERSON_COLUMNS =
   'id, is_owner, name, age, height, sex, avatar_url, created_at';
 
-/** Owner first, then people in creation order. */
-export const listPeople = (db: DB): IPerson[] =>
+/** The account's own profile first, then its people in creation order. */
+export const listPeople = (db: DB, userId: string): IPerson[] =>
   (
     db
       .prepare(
-        `SELECT ${PERSON_COLUMNS} FROM people ORDER BY is_owner DESC, created_at, rowid`,
+        `SELECT ${PERSON_COLUMNS} FROM people WHERE user_id = ?
+         ORDER BY is_owner DESC, created_at, rowid`,
       )
-      .all() as PersonListRow[]
+      .all(userId) as PersonListRow[]
   ).map(toPerson);
+
+/** Creates the account's main profile if it has none (e.g. a missed insert). */
+export const ensureOwnerPerson = (
+  db: DB,
+  userId: string,
+  name: string,
+): void => {
+  db.prepare(
+    `INSERT INTO people (id, user_id, is_owner, name) VALUES (?, ?, 1, ?)
+     ON CONFLICT DO NOTHING`,
+  ).run(randomUUID(), userId, name);
+};
 
 export const getPerson = (db: DB, personId: string): IPerson | null => {
   const row = db
@@ -65,12 +90,17 @@ export const getPerson = (db: DB, personId: string): IPerson | null => {
   return row ? toPerson(row) : null;
 };
 
-export const createPerson = (db: DB, input: IPersonInput): IPerson => {
+export const createPerson = (
+  db: DB,
+  userId: string,
+  input: IPersonInput,
+): IPerson => {
   const id = randomUUID();
   db.prepare(
-    'INSERT INTO people (id, name, age, height, sex) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO people (id, user_id, name, age, height, sex) VALUES (?, ?, ?, ?, ?, ?)',
   ).run(
     id,
+    userId,
     input.name?.trim() ?? '',
     input.age ?? '',
     input.height ?? '',
@@ -160,13 +190,18 @@ export const saveSettings = (
   );
 };
 
-// App preferences (owner UI)
+// App preferences (per account UI)
 
 // Aliased: libsql (Turso) names the column `KEY` (keyword) in result rows.
-export const getPreferences = (db: DB): IUserPreferences | null => {
+export const getPreferences = (
+  db: DB,
+  userId: string,
+): IUserPreferences | null => {
   const rows = db
-    .prepare('SELECT key AS "key", value FROM app_preferences')
-    .all() as {
+    .prepare(
+      'SELECT key AS "key", value FROM user_preferences WHERE user_id = ?',
+    )
+    .all(userId) as {
     key: string;
     value: string;
   }[];
@@ -180,14 +215,18 @@ export const getPreferences = (db: DB): IUserPreferences | null => {
   ) as IUserPreferences;
 };
 
-export const savePreferences = (db: DB, prefs: IUserPreferences): void => {
+export const savePreferences = (
+  db: DB,
+  userId: string,
+  prefs: IUserPreferences,
+): void => {
   const upsert = db.prepare(
-    `INSERT INTO app_preferences (key, value) VALUES (?, ?)
-     ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+    `INSERT INTO user_preferences (user_id, key, value) VALUES (?, ?, ?)
+     ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value`,
   );
   db.transaction(() => {
     for (const [key, value] of Object.entries(prefs)) {
-      upsert.run(key, JSON.stringify(value));
+      upsert.run(userId, key, JSON.stringify(value));
     }
   })();
 };
@@ -559,7 +598,7 @@ export const importPersonData = (
       saveSettings(db, personId, data.settings);
     }
     if (data.preferences) {
-      savePreferences(db, data.preferences);
+      savePreferences(db, OWNER_USER_ID, data.preferences);
     }
     if (data.messages) {
       replaceMessages(db, personId, data.messages);

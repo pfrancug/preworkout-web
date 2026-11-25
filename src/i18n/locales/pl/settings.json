@@ -45,6 +45,30 @@
         "physiopedia": "Linki do Physiopedii są wpisane ręcznie jako odnośniki do zewnętrznej strony, bez powiązań. Ich regulamin nie pozwala kopiować artykułów."
       }
     },
+    "account": {
+      "pageTitle": "Konto",
+      "pageDescription": "Sposób logowania, wylogowanie i usunięcie konta.",
+      "linked": "Apple ID powiązane z kontem.",
+      "deleteFailed": "Nie udało się usunąć konta. Spróbuj ponownie.",
+      "signOut": "Wyloguj",
+      "signIn": {
+        "title": "Logowanie",
+        "noEmail": "Brak adresu e-mail",
+        "appleLinked": "Logowanie przez Apple.",
+        "appleNotLinked": "To konto nie jest jeszcze powiązane z Apple ID. Powiąż je, aby logować się przez Apple w przeglądarce i w aplikacji iOS.",
+        "linkApple": "Powiąż z Apple",
+        "appleUnavailable": "Logowanie przez Apple nie jest jeszcze skonfigurowane na serwerze."
+      },
+      "delete": {
+        "title": "Usuń konto",
+        "description": "Trwale usuwa konto razem ze wszystkimi profilami, wpisami i własnymi ćwiczeniami.",
+        "ownerBlocked": "Konto właściciela zawiera pierwotne dane i nie można go tu usunąć.",
+        "button": "Usuń konto",
+        "confirmTitle": "Usunąć konto?",
+        "confirmDescription": "Wszystkie Twoje dane zostaną trwale usunięte. Tej operacji nie można cofnąć.",
+        "confirm": "Usuń trwale"
+      }
+    },
     "categories": {
       "pageTitle": "Kategorie aktywności",
       "pageDescription": "Twórz i zarządzaj typami aktywności w kalendarzu.",

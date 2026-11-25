@@ -24,6 +24,7 @@ import {
   FileText,
   Globe,
   Home,
+  KeyRound,
   Library,
   MessageSquare,
   PersonStanding,
@@ -114,6 +115,11 @@ const settingsItems = [
     titleKey: 'nav.settingsPreferences',
     icon: SlidersHorizontal,
     path: '/settings/preferences',
+  },
+  {
+    titleKey: 'nav.settingsAccount',
+    icon: KeyRound,
+    path: '/settings/account',
   },
   {
     titleKey: 'nav.system',

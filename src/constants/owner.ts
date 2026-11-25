@@ -1,6 +1,7 @@
 /**
- * Single local owner of the app (no auth). Matches the fixed `people.id`
- * row seeded by `db/migrations/001_init.sql`; all owner data is keyed by it.
+ * `people.id` of the original owner's main profile (seeded by
+ * `db/migrations/001_init.sql`). Other accounts get a random id; the app uses
+ * the `isOwner` profile from `/api/people` and this only as a last resort.
  */
 export const OWNER_ID = 'owner';
 

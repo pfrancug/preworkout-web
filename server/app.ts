@@ -6,7 +6,7 @@ import type { DB } from './db.ts';
 
 import { Hono } from 'hono';
 
-import { registerAuthRoutes, requireSession } from './auth.ts';
+import { createAuth } from './auth.ts';
 import { aiEnabled, blockAiWhenDisabled } from './features.ts';
 import { createAiRoutes } from './routes/ai.ts';
 import { createDataRoutes } from './routes/data.ts';
@@ -16,12 +16,15 @@ import { createExerciseRoutes } from './routes/training.ts';
 export interface ICreateAppOptions {
   /** Runs before every request (e.g. pull the newest Turso writes). */
   beforeRequest?: () => void;
+  /** Pull the newest Turso writes now (sessions / profiles from another instance). */
+  syncNow?: () => void;
 }
 
 export const createApp = (db: DB, options: ICreateAppOptions = {}) => {
   const app = new Hono().basePath('/api');
 
-  app.use('*', requireSession);
+  const auth = createAuth(db, { syncNow: options.syncNow });
+  app.use('*', auth.middleware);
   app.use('*', blockAiWhenDisabled);
   if (options.beforeRequest) {
     const { beforeRequest } = options;
@@ -41,12 +44,12 @@ export const createApp = (db: DB, options: ICreateAppOptions = {}) => {
   }
 
   app.get('/health', (c) => c.json({ ok: true, ai: aiEnabled() }));
-  registerAuthRoutes(app);
+  auth.registerRoutes(app);
   if (aiEnabled()) {
     app.route('/', createAiRoutes());
     app.route('/', createSystemRoutes(db));
   }
-  app.route('/', createDataRoutes(db));
+  app.route('/', createDataRoutes(db, { syncNow: options.syncNow }));
   app.route('/', createExerciseRoutes(db));
 
   app.onError((err, c) => {
