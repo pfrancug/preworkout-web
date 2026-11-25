@@ -99,6 +99,7 @@ const clampInt = (n: number | null | undefined): number | null => {
 export const resolveProposedPlan = (
   db: DB,
   input: ProposePlanInput,
+  userId?: string,
 ):
   | { ok: true; proposal: IProposedTrainingPlan }
   | {
@@ -112,7 +113,7 @@ export const resolveProposedPlan = (
   for (const day of input.days) {
     const exercises: IProposedTrainingPlan['days'][number]['exercises'] = [];
     for (const ex of day.exercises) {
-      const hit = resolveExerciseName(db, ex.name, 0.5);
+      const hit = resolveExerciseName(db, ex.name, 0.5, userId);
       if (!hit) {
         unresolved.push({
           name: ex.name,

@@ -54,6 +54,14 @@ export const findUserByAppleSub = (db: DB, sub: string): IUserRow | null =>
 export const isAdmin = (db: DB, userId: string): boolean =>
   getUser(db, userId)?.is_admin === 1;
 
+/** Account that owns a given person profile, if any. */
+export const personUserId = (db: DB, personId: string): string | undefined =>
+  (
+    db.prepare('SELECT user_id FROM people WHERE id = ?').get(personId) as
+      | { user_id: string | null }
+      | undefined
+  )?.user_id ?? undefined;
+
 /** New account with its own main profile (`people` row, is_owner = 1). */
 export const createAppleUser = (
   db: DB,

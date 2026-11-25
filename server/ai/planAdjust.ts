@@ -192,8 +192,9 @@ export const adjustmentFacts = (
 const findExercise = (
   db: DB,
   name: string,
+  userId?: string,
 ): { id: string; name: string } | null => {
-  const hit = resolveExerciseName(db, name);
+  const hit = resolveExerciseName(db, name, 0, userId);
 
   return hit ? { id: hit.id, name: hit.name } : null;
 };
@@ -237,6 +238,7 @@ export const resolveProposal = (
   db: DB,
   plan: ITrainingPlan,
   output: ProposalOutput,
+  userId?: string,
 ) => {
   const refs = planRefs(plan);
   const names = exerciseInfo(db, [
@@ -276,7 +278,9 @@ export const resolveProposal = (
       : '';
     let newExercise: { id: string; name: string } | null = null;
     if (c.op === 'add' || c.op === 'replace') {
-      newExercise = c.exerciseName ? findExercise(db, c.exerciseName) : null;
+      newExercise = c.exerciseName
+        ? findExercise(db, c.exerciseName, userId)
+        : null;
       if (!newExercise) {
         drop(c, 'exercise not found in the library');
         continue;

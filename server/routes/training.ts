@@ -102,6 +102,7 @@ export const createExerciseRoutes = (db: DB) => {
       c.req.query('q') ?? '',
       undefined,
       limit,
+      c.get('userId'),
     );
     // Hide other accounts' custom exercises.
     const visible = exercisesRepo.visibleExerciseIds(

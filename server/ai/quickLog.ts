@@ -122,7 +122,7 @@ export const quickLogSchema = z.object({
 export type QuickLogOutput = z.infer<typeof quickLogSchema>;
 
 /** Compact library search for the model (canonical names + aliases). */
-export const quickLogTools = (db: DB) => ({
+export const quickLogTools = (db: DB, userId?: string) => ({
   search_exercises: tool({
     description:
       'Typo-tolerant search in the exercise library (names, aliases, muscles). Query with your best English reading of one exercise name (fix typos, expand shorthand). Returns canonical library names — use them exactly.',
@@ -130,7 +130,7 @@ export const quickLogTools = (db: DB) => ({
       query: z.string().describe('One exercise name in English'),
     }),
     execute: async ({ query }) =>
-      searchExerciseRows(db, query, undefined, 6).map((r) => ({
+      searchExerciseRows(db, query, undefined, 6, userId).map((r) => ({
         name: r.name,
         aliases: JSON.parse(r.aliases) as string[],
         modality: r.modality,
@@ -238,15 +238,26 @@ const resolveEntry = (
   db: DB,
   written: string,
   modelName: string | null,
+  userId?: string,
 ): Resolved => {
-  const candidates = searchExerciseRows(db, modelName || written, undefined, 6)
-    .concat(modelName ? searchExerciseRows(db, written, undefined, 3) : [])
+  const candidates = searchExerciseRows(
+    db,
+    modelName || written,
+    undefined,
+    6,
+    userId,
+  )
+    .concat(
+      modelName ? searchExerciseRows(db, written, undefined, 3, userId) : [],
+    )
     .filter((r, i, all) => all.findIndex((x) => x.id === r.id) === i)
     .slice(0, 6)
     .map((r) => ({ id: r.id, name: r.name }));
-  const exact = modelName ? resolveExerciseName(db, modelName, 1) : null;
+  const exact = modelName
+    ? resolveExerciseName(db, modelName, 1, userId)
+    : null;
   // The written name is itself a library name / alias: that one is meant
-  const literal = resolveExerciseName(db, written, 1);
+  const literal = resolveExerciseName(db, written, 1, userId);
   if (literal && literal.match !== 'search') {
     return {
       exerciseId: literal.id,
@@ -263,7 +274,7 @@ const resolveEntry = (
       candidates,
     };
   }
-  const guess = resolveExerciseName(db, written, 0.85);
+  const guess = resolveExerciseName(db, written, 0.85, userId);
   if (guess) {
     return {
       exerciseId: guess.id,
@@ -434,6 +445,7 @@ export const buildQuickLog = (
   today: string,
   /** The pasted notes (only to check numbers the model claims are in them) */
   text: string,
+  userId?: string,
 ): Omit<IQuickLogResult, 'sourceId'> => {
   const warnings: string[] = [];
   const date = validDate(output.date);
@@ -493,7 +505,7 @@ export const buildQuickLog = (
     const notes = (item.notes ?? '').trim().slice(0, 1000);
     const resolved = item.exercises.map((e) => ({
       written: e.written.trim().slice(0, 200),
-      ...resolveEntry(db, e.written, e.name?.trim() || null),
+      ...resolveEntry(db, e.written, e.name?.trim() || null, userId),
     }));
 
     if (item.kind === 'sequence' && resolved.length > 1) {

@@ -134,7 +134,7 @@ export const registerProposalRoutes = (person: PersonApp, db: DB) => {
             'The model answer did not match the proposal schema; try again.',
           );
         }
-        const result = resolveProposal(db, plan, output.data);
+        const result = resolveProposal(db, plan, output.data, c.get('userId'));
 
         const proposal = saveProposal(db, personId, plan, {
           provider: resolved.provider,

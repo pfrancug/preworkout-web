@@ -29,6 +29,13 @@ interface Row {
 
 const DESCRIPTION_LIMIT = 280;
 const MAX_TERMS = 6;
+
+const visibility = (alias: string, userId?: string) => ({
+  sql: userId
+    ? `(${alias}.user_id IS NULL OR ${alias}.user_id = ?)`
+    : `${alias}.user_id IS NULL`,
+  params: userId ? [userId] : [],
+});
 /** Rows fetched before the exact-name boost */
 const POOL_FACTOR = 3;
 /** bm25 weights: id (unindexed), name, aliases, family, muscles, category, equipment, description */
@@ -56,34 +63,48 @@ const ftsRows = (
   match: string,
   difficulty: string | undefined,
   limit: number,
-): Row[] =>
-  db
+  userId?: string,
+): Row[] => {
+  const vis = visibility('x', userId);
+
+  return db
     .prepare(
       `${SELECT}
        JOIN (SELECT id, ${BM25} AS rank FROM exercises_fts WHERE exercises_fts MATCH ?) f
          ON f.id = x.id
-       WHERE x.archived = 0 AND x.deleted_at IS NULL ${difficulty ? 'AND x.difficulty = ?' : ''}
+       WHERE x.archived = 0 AND x.deleted_at IS NULL AND ${vis.sql}
+         ${difficulty ? 'AND x.difficulty = ?' : ''}
        ORDER BY f.rank LIMIT ?`,
     )
-    .all(match, ...(difficulty ? [difficulty] : []), limit) as Row[];
+    .all(
+      match,
+      ...vis.params,
+      ...(difficulty ? [difficulty] : []),
+      limit,
+    ) as Row[];
+};
 
 const likeRows = (
   db: DB,
   terms: string[],
   difficulty: string | undefined,
   limit: number,
+  userId?: string,
 ): Row[] => {
   const haystack =
     "lower(x.name || ' ' || replace(replace(x.name, '-', ''), ' ', '') || ' ' || x.aliases || ' ' || COALESCE(x.family, '') || ' ' || x.muscles || ' ' || x.category)";
+  const vis = visibility('x', userId);
 
   return db
     .prepare(
       `${SELECT}
-       WHERE x.archived = 0 AND x.deleted_at IS NULL AND ${terms.map(() => `${haystack} LIKE ?`).join(' AND ')}
+       WHERE x.archived = 0 AND x.deleted_at IS NULL AND ${vis.sql}
+         AND ${terms.map(() => `${haystack} LIKE ?`).join(' AND ')}
          ${difficulty ? 'AND x.difficulty = ?' : ''}
        ORDER BY length(x.name) LIMIT ?`,
     )
     .all(
+      ...vis.params,
       ...terms.map((t) => `%${t}%`),
       ...(difficulty ? [difficulty] : []),
       limit,
@@ -130,13 +151,15 @@ const fuzzyRows = (
   query: string,
   difficulty: string | undefined,
   limit: number,
+  userId?: string,
 ): { row: Row; score: number }[] => {
+  const vis = visibility('exercises', userId);
   const candidates = db
     .prepare(
-      `SELECT id, name, aliases FROM exercises WHERE archived = 0 AND deleted_at IS NULL
+      `SELECT id, name, aliases FROM exercises WHERE archived = 0 AND deleted_at IS NULL AND ${vis.sql}
          ${difficulty ? 'AND difficulty = ?' : ''}`,
     )
-    .all(...(difficulty ? [difficulty] : [])) as Pick<
+    .all(...vis.params, ...(difficulty ? [difficulty] : [])) as Pick<
     Row,
     'id' | 'name' | 'aliases'
   >[];
@@ -182,6 +205,7 @@ export const searchExerciseRows = (
   query: string,
   difficulty?: string,
   limit = 8,
+  userId?: string,
 ): Row[] => {
   const terms = searchTerms(query);
   if (terms.length === 0) {
@@ -189,20 +213,23 @@ export const searchExerciseRows = (
   }
   const pool = limit * POOL_FACTOR;
   const quoted = terms.map((t) => `"${t}"*`);
-  const fuzzy = fuzzyRows(db, query, difficulty, pool);
+  const fuzzy = fuzzyRows(db, query, difficulty, pool, userId);
   const strong = fuzzy.filter((f) => f.score >= FUZZY_STRONG).map((f) => f.row);
   // "pull-over" / "push up" written apart: also the joined word ("pullover")
   const joined =
     terms.length > 1
-      ? ftsRows(db, `"${terms.join('')}"*`, difficulty, pool)
+      ? ftsRows(db, `"${terms.join('')}"*`, difficulty, pool, userId)
       : [];
-  const all = ftsRows(db, quoted.join(' '), difficulty, pool);
+  const all = ftsRows(db, quoted.join(' '), difficulty, pool, userId);
   if (all.length > 0 || joined.length > 0) {
     return nameBoost(uniqueRows([...strong, ...joined, ...all]), query, limit);
   }
   const any =
-    terms.length > 1 ? ftsRows(db, quoted.join(' OR '), difficulty, pool) : [];
-  const fallback = any.length > 0 ? any : likeRows(db, terms, difficulty, pool);
+    terms.length > 1
+      ? ftsRows(db, quoted.join(' OR '), difficulty, pool, userId)
+      : [];
+  const fallback =
+    any.length > 0 ? any : likeRows(db, terms, difficulty, pool, userId);
 
   return nameBoost(
     uniqueRows([...fuzzy.map((f) => f.row), ...fallback]),
@@ -217,8 +244,9 @@ export const searchExercises = (
   query: string,
   difficulty?: string,
   limit = 8,
+  userId?: string,
 ) =>
-  searchExerciseRows(db, query, difficulty, limit).map((r) => ({
+  searchExerciseRows(db, query, difficulty, limit, userId).map((r) => ({
     name: r.name,
     aliases: aliasList(r),
     category: r.category,
@@ -252,16 +280,18 @@ export const resolveExerciseName = (
   db: DB,
   input: string,
   minSimilarity = 0,
+  userId?: string,
 ): ResolvedExercise | null => {
   const key = normalizeExerciseName(input);
   if (!key) {
     return null;
   }
+  const vis = visibility('exercises', userId);
   const rows = db
     .prepare(
-      'SELECT id, name, aliases FROM exercises WHERE archived = 0 AND deleted_at IS NULL',
+      `SELECT id, name, aliases FROM exercises WHERE archived = 0 AND deleted_at IS NULL AND ${vis.sql}`,
     )
-    .all() as Pick<Row, 'id' | 'name' | 'aliases'>[];
+    .all(...vis.params) as Pick<Row, 'id' | 'name' | 'aliases'>[];
   const byName = rows.find((r) => normalizeExerciseName(r.name) === key);
   if (byName) {
     return { id: byName.id, name: byName.name, match: 'name', score: 1 };
@@ -272,7 +302,7 @@ export const resolveExerciseName = (
   if (byAlias) {
     return { id: byAlias.id, name: byAlias.name, match: 'alias', score: 1 };
   }
-  for (const hit of searchExerciseRows(db, input, undefined, 5)) {
+  for (const hit of searchExerciseRows(db, input, undefined, 5, userId)) {
     const score = Math.max(
       nameSimilarity(hit.name, input),
       fuzzyNameScore(hit.name, input),

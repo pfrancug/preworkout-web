@@ -99,7 +99,7 @@ export const registerQuickLogRoutes = (person: PersonApp, db: DB) => {
             model: resolved.model,
             system,
             messages: [notes],
-            tools: quickLogTools(db),
+            tools: quickLogTools(db, c.get('userId')),
             stopWhen: stepCountIs(config.maxSteps[body.provider]),
             temperature: config.temperature[body.provider],
             maxRetries: 0,
@@ -146,7 +146,13 @@ export const registerQuickLogRoutes = (person: PersonApp, db: DB) => {
           );
         }
 
-        const built = buildQuickLog(db, output.data, today, sourceText);
+        const built = buildQuickLog(
+          db,
+          output.data,
+          today,
+          sourceText,
+          c.get('userId'),
+        );
         if (reprocess) {
           // The stored source stays unchanged; nothing new is recorded
           const quickLog: IQuickLogResult = {

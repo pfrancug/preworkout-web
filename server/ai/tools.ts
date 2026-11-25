@@ -19,6 +19,7 @@ import {
 import { trainingSummary } from '../analytics/training.ts';
 import { getSettings } from '../repository.ts';
 import { calculateCaloriesTool } from '../tools.ts';
+import { personUserId } from '../users.ts';
 import { COACH_TOPICS, coachNote } from './coach.ts';
 import { searchExercises } from './knowledge.ts';
 import {
@@ -96,149 +97,162 @@ export const createPersonTools = (
   db: DB,
   personId: string,
   sink?: ProposePlanSink,
-) => ({
-  get_profile: tool({
-    description:
-      'Profile of the person: age, height, sex, latest weight, saved daily kcal/macro goal, today.',
-    inputSchema: z.object({}),
-    execute: async () => getProfile(db, personId),
-  }),
-  get_weight_trend: tool({
-    description:
-      'Weight trend for a date range: 7-day averages, kg/week slope, change, min/max.',
-    inputSchema: rangeInput,
-    execute: async (input) => {
-      const range = resolveRange(input);
+) => {
+  const userId = personUserId(db, personId);
 
-      return { range, ...weightTrend(db, personId, range) };
-    },
-  }),
-  get_nutrition_summary: tool({
-    description:
-      'Average kcal and macros on logged days, protein g/kg, logging adherence and % of days within ±10% of the saved goal for a date range.',
-    inputSchema: rangeInput,
-    execute: async (input) => {
-      const range = resolveRange(input);
-
-      return { range, ...nutritionSummary(db, personId, range) };
-    },
-  }),
-  get_training_summary: tool({
-    description:
-      'Calendar activities by category, logged workouts, training days and gaps for a date range.',
-    inputSchema: rangeInput,
-    execute: async (input) => {
-      const range = resolveRange(input);
-
-      return { range, ...trainingSummary(db, personId, range) };
-    },
-  }),
-  get_exercise_progress: tool({
-    description:
-      'Per-exercise progress from the workout log (max reps, max hold seconds, max added kg, volume) vs the previous period.',
-    inputSchema: rangeInput.extend({
-      exercise: z
-        .string()
-        .optional()
-        .describe('Filter by exercise name (substring)'),
+  return {
+    get_profile: tool({
+      description:
+        'Profile of the person: age, height, sex, latest weight, saved daily kcal/macro goal, today.',
+      inputSchema: z.object({}),
+      execute: async () => getProfile(db, personId),
     }),
-    execute: async ({ exercise, ...input }) => {
-      const range = resolveRange(input);
-      const all = exerciseProgress(db, personId, range);
-      const q = exercise?.trim().toLowerCase();
+    get_weight_trend: tool({
+      description:
+        'Weight trend for a date range: 7-day averages, kg/week slope, change, min/max.',
+      inputSchema: rangeInput,
+      execute: async (input) => {
+        const range = resolveRange(input);
 
-      return {
-        range,
-        exercises: q
-          ? all.filter((e) => e.name.toLowerCase().includes(q))
-          : all,
-      };
-    },
-  }),
-  get_workout_log: tool({
-    description:
-      'Logged workouts in a date range with every set (reps / hold / time, added kg, assistance, RPE, per-set notes) and exercise notes, newest first. Optional exercise name filter (substring).',
-    inputSchema: rangeInput.extend({
-      exercise: z
-        .string()
-        .optional()
-        .describe('Filter by exercise name (substring)'),
+        return { range, ...weightTrend(db, personId, range) };
+      },
     }),
-    execute: async ({ exercise, ...input }) => {
-      const range = resolveRange(input);
+    get_nutrition_summary: tool({
+      description:
+        'Average kcal and macros on logged days, protein g/kg, logging adherence and % of days within ±10% of the saved goal for a date range.',
+      inputSchema: rangeInput,
+      execute: async (input) => {
+        const range = resolveRange(input);
 
-      return {
-        range,
-        workouts: workoutLog(db, personId, range.from, range.to, exercise, 10),
-      };
-    },
-  }),
-  get_notes: tool({
-    description:
-      'Calendar notes and activity notes (newest first, shortened) for a date range.',
-    inputSchema: rangeInput,
-    execute: async (input) => {
-      const range = resolveRange(input);
-
-      return { range, notes: getNotes(db, personId, range) };
-    },
-  }),
-  get_cycle_report: tool({
-    description:
-      'Full report for a training cycle (weight, nutrition, training, exercise progress) plus the same-length previous period.',
-    inputSchema: rangeInput,
-    execute: async (input) => cycleReport(db, personId, resolveRange(input)),
-  }),
-  get_coach_notes: tool({
-    description:
-      "The coach's method notes: 'progressions' (variant choice, when to progress or step back), 'periodization' (cycles, deload, weekly volume, frequency), 'nutrition' (protein, rate of weight change, kcal adjustments).",
-    inputSchema: z.object({ topic: z.enum(COACH_TOPICS) }),
-    execute: async ({ topic }) => ({ topic, notes: coachNote(topic) }),
-  }),
-  search_exercises: tool({
-    description:
-      'Full-text search (ranked) in the exercise library (calisthenics + gym): name, aliases (e.g. "Australian Pull-Up" finds Inverted Row), family, muscles, equipment, description. Returns the canonical library `name` (always use it, never the alias), aliases, progressions (easier / harder), difficulty, muscles.',
-    inputSchema: z.object({
-      query: z.string().describe('Exercise name, muscle or skill, in English'),
-      difficulty: z
-        .enum(['beginner', 'intermediate', 'advanced', 'elite'])
-        .optional(),
+        return { range, ...nutritionSummary(db, personId, range) };
+      },
     }),
-    execute: async ({ query, difficulty }) =>
-      searchExercises(db, query, difficulty),
-  }),
-  calculate_daily_calories: calculateCaloriesTool,
-  propose_training_plan: tool({
-    description:
-      'Propose a new training plan for this person. Call after reading recent workouts (get_workout_log), the profile, and coach notes (periodization and progressions). Infer days/week, cycle length and targets from history unless the user already specified them in the message — do not ask clarifying questions. Use only library exercise names returned by search_exercises. This does not save the plan; the user confirms in the UI.',
-    inputSchema: proposePlanInputSchema,
-    execute: async (input) => {
-      const result = resolveProposedPlan(db, input);
-      if (result.ok) {
-        if (sink) {
-          sink.proposedPlan = result.proposal;
-        }
+    get_training_summary: tool({
+      description:
+        'Calendar activities by category, logged workouts, training days and gaps for a date range.',
+      inputSchema: rangeInput,
+      execute: async (input) => {
+        const range = resolveRange(input);
+
+        return { range, ...trainingSummary(db, personId, range) };
+      },
+    }),
+    get_exercise_progress: tool({
+      description:
+        'Per-exercise progress from the workout log (max reps, max hold seconds, max added kg, volume) vs the previous period.',
+      inputSchema: rangeInput.extend({
+        exercise: z
+          .string()
+          .optional()
+          .describe('Filter by exercise name (substring)'),
+      }),
+      execute: async ({ exercise, ...input }) => {
+        const range = resolveRange(input);
+        const all = exerciseProgress(db, personId, range);
+        const q = exercise?.trim().toLowerCase();
 
         return {
-          ok: true,
-          name: result.proposal.name,
-          weeks: result.proposal.weeks,
-          days: result.proposal.days.map((d) => ({
-            name: d.name,
-            week: d.week,
-            exercises: d.exercises.map((e) => ({
-              name: e.exerciseName,
-              targetSets: e.targetSets,
-              targetRepsMin: e.targetRepsMin,
-              targetRepsMax: e.targetRepsMax,
-            })),
-          })),
-          message:
-            'The plan is proposed in the UI. Tell the user briefly why it fits; they can save it with one tap. Do not claim it is already saved.',
+          range,
+          exercises: q
+            ? all.filter((e) => e.name.toLowerCase().includes(q))
+            : all,
         };
-      }
+      },
+    }),
+    get_workout_log: tool({
+      description:
+        'Logged workouts in a date range with every set (reps / hold / time, added kg, assistance, RPE, per-set notes) and exercise notes, newest first. Optional exercise name filter (substring).',
+      inputSchema: rangeInput.extend({
+        exercise: z
+          .string()
+          .optional()
+          .describe('Filter by exercise name (substring)'),
+      }),
+      execute: async ({ exercise, ...input }) => {
+        const range = resolveRange(input);
 
-      return result;
-    },
-  }),
-});
+        return {
+          range,
+          workouts: workoutLog(
+            db,
+            personId,
+            range.from,
+            range.to,
+            exercise,
+            10,
+          ),
+        };
+      },
+    }),
+    get_notes: tool({
+      description:
+        'Calendar notes and activity notes (newest first, shortened) for a date range.',
+      inputSchema: rangeInput,
+      execute: async (input) => {
+        const range = resolveRange(input);
+
+        return { range, notes: getNotes(db, personId, range) };
+      },
+    }),
+    get_cycle_report: tool({
+      description:
+        'Full report for a training cycle (weight, nutrition, training, exercise progress) plus the same-length previous period.',
+      inputSchema: rangeInput,
+      execute: async (input) => cycleReport(db, personId, resolveRange(input)),
+    }),
+    get_coach_notes: tool({
+      description:
+        "The coach's method notes: 'progressions' (variant choice, when to progress or step back), 'periodization' (cycles, deload, weekly volume, frequency), 'nutrition' (protein, rate of weight change, kcal adjustments).",
+      inputSchema: z.object({ topic: z.enum(COACH_TOPICS) }),
+      execute: async ({ topic }) => ({ topic, notes: coachNote(topic) }),
+    }),
+    search_exercises: tool({
+      description:
+        'Full-text search (ranked) in the exercise library (calisthenics + gym): name, aliases (e.g. "Australian Pull-Up" finds Inverted Row), family, muscles, equipment, description. Returns the canonical library `name` (always use it, never the alias), aliases, progressions (easier / harder), difficulty, muscles.',
+      inputSchema: z.object({
+        query: z
+          .string()
+          .describe('Exercise name, muscle or skill, in English'),
+        difficulty: z
+          .enum(['beginner', 'intermediate', 'advanced', 'elite'])
+          .optional(),
+      }),
+      execute: async ({ query, difficulty }) =>
+        searchExercises(db, query, difficulty, undefined, userId),
+    }),
+    calculate_daily_calories: calculateCaloriesTool,
+    propose_training_plan: tool({
+      description:
+        'Propose a new training plan for this person. Call after reading recent workouts (get_workout_log), the profile, and coach notes (periodization and progressions). Infer days/week, cycle length and targets from history unless the user already specified them in the message — do not ask clarifying questions. Use only library exercise names returned by search_exercises. This does not save the plan; the user confirms in the UI.',
+      inputSchema: proposePlanInputSchema,
+      execute: async (input) => {
+        const result = resolveProposedPlan(db, input, userId);
+        if (result.ok) {
+          if (sink) {
+            sink.proposedPlan = result.proposal;
+          }
+
+          return {
+            ok: true,
+            name: result.proposal.name,
+            weeks: result.proposal.weeks,
+            days: result.proposal.days.map((d) => ({
+              name: d.name,
+              week: d.week,
+              exercises: d.exercises.map((e) => ({
+                name: e.exerciseName,
+                targetSets: e.targetSets,
+                targetRepsMin: e.targetRepsMin,
+                targetRepsMax: e.targetRepsMax,
+              })),
+            })),
+            message:
+              'The plan is proposed in the UI. Tell the user briefly why it fits; they can save it with one tap. Do not claim it is already saved.',
+          };
+        }
+
+        return result;
+      },
+    }),
+  };
+};
