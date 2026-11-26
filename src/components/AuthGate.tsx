@@ -1,5 +1,5 @@
 import type { IAuthSession } from '@lib/api';
-import type { FormEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { Button } from '@components/ui/button';
 import {
@@ -9,8 +9,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@components/ui/card';
-import { Input } from '@components/ui/input';
-import { Label } from '@components/ui/label';
 import { appleSignInUrl } from '@lib/api';
 import { takeQueryParam } from '@lib/url';
 import { Dumbbell } from 'lucide-react';
@@ -20,17 +18,14 @@ import { useTranslation } from 'react-i18next';
 type GateState = 'checking' | 'open' | 'locked';
 
 /**
- * Sign-in screen of a deployed instance: Sign in with Apple and/or the
- * temporary shared password (`APP_PASSWORD`). Locally the server reports
- * `required: false` and the app renders directly.
+ * Sign-in screen of a deployed instance: Sign in with Apple. Locally the
+ * server reports `required: false` and the app renders directly.
  */
 export const AuthGate = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation();
   const [state, setState] = useState<GateState>('checking');
-  const [methods, setMethods] = useState({ apple: false, password: true });
-  const [password, setPassword] = useState('');
+  const [apple, setApple] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,7 +36,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
           return;
         }
         if (s?.methods) {
-          setMethods(s.methods);
+          setApple(s.methods.apple);
         }
         const open = !s || !s.required || s.authenticated;
         // Signed in: the page that was redirected to shows its own error.
@@ -59,29 +54,6 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
       cancelled = true;
     };
   }, [t]);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/auth/login', {
-        body: JSON.stringify({ password }),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      });
-      if (res.ok) {
-        setState('open');
-
-        return;
-      }
-      setError(res.status === 401 ? t('auth.invalid') : t('auth.failed'));
-    } catch {
-      setError(t('auth.failed'));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   if (state === 'open') {
     return children;
@@ -105,12 +77,12 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
           <CardTitle>{t('auth.title')}</CardTitle>
 
           <CardDescription>
-            {methods.apple ? t('auth.descriptionApple') : t('auth.description')}
+            {apple ? t('auth.descriptionApple') : t('auth.description')}
           </CardDescription>
         </CardHeader>
 
         <CardContent className={'flex flex-col gap-4'}>
-          {methods.apple && (
+          {apple && (
             <Button
               asChild
               className={
@@ -133,39 +105,6 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
                 {t('auth.apple')}
               </a>
             </Button>
-          )}
-
-          {methods.apple && methods.password && (
-            <div
-              className={
-                'flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border'
-              }
-            >
-              {t('auth.or')}
-            </div>
-          )}
-
-          {methods.password && (
-            <form className={'flex flex-col gap-3'} onSubmit={submit}>
-              <Label htmlFor={'app-password'}>{t('auth.password')}</Label>
-
-              <Input
-                autoComplete={'current-password'}
-                autoFocus={!methods.apple}
-                id={'app-password'}
-                onChange={(e) => setPassword(e.target.value)}
-                type={'password'}
-                value={password}
-              />
-
-              <Button
-                disabled={busy || !password}
-                type={'submit'}
-                variant={methods.apple ? 'outline' : 'default'}
-              >
-                {t('auth.submit')}
-              </Button>
-            </form>
           )}
 
           {error && <p className={'text-sm text-destructive'}>{error}</p>}

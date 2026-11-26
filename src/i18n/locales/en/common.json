@@ -49,14 +49,10 @@
   },
   "auth": {
     "title": "Sign in",
-    "description": "This PreWorkout instance is password protected.",
-    "password": "Password",
-    "submit": "Sign in",
-    "invalid": "Wrong password.",
+    "description": "Sign in to your PreWorkout account.",
     "failed": "Could not sign in. Try again.",
     "descriptionApple": "Sign in to your PreWorkout account.",
     "apple": "Sign in with Apple",
-    "or": "or",
     "errors": {
       "apple_cancelled": "Sign in with Apple was cancelled.",
       "apple_failed": "Sign in with Apple failed. Try again.",

@@ -1,23 +1,16 @@
 /**
  * Accounts and sessions.
  *
- * Sign-in methods:
- * - Sign in with Apple (web: redirect flow below; iOS: POST /auth/apple/native).
- *   Missing APPLE_* env only hides that method.
- * - Temporary shared password (`APP_PASSWORD`): logs into `owner-user` (all data
- *   from before accounts) until that account is linked to an Apple ID and the
- *   iOS app signs in with Apple. Removing APP_PASSWORD ends password sessions.
+ * Sign-in is Sign in with Apple only (web: redirect flow below; iOS:
+ * POST /auth/apple/native). Missing APPLE_* env only hides that method.
  *
  * Every session is an opaque token (`s1.…`, stored hashed in `sessions`), sent
- * as the httpOnly `pw_session` cookie (web, iOS ≤ 0.1.4) or as
- * `Authorization: Bearer` (iOS). The old signed `v1.<ts>` password cookie keeps
- * working as `owner-user` while APP_PASSWORD is set.
+ * as the httpOnly `pw_session` cookie (web) or as `Authorization: Bearer` (iOS).
  *
- * Local dev (no APP_PASSWORD, no Apple config, not on Vercel): no login, every
- * request is `owner-user`.
+ * Local dev (no Apple config, not on Vercel): no login, every request is
+ * `owner-user`.
  *
  *   GET    /api/auth/session        { required, authenticated, user, methods }
- *   POST   /api/auth/login          { password } -> 204 + cookie | 401
  *   POST   /api/auth/logout         -> 204, session deleted, cookie cleared
  *   GET    /api/auth/apple/start    ?mode=signin|link -> redirect to Apple
  *   POST   /api/auth/apple/callback (Apple form_post) -> 303 to the app
@@ -35,7 +28,7 @@ import {
   setCookie,
   setSignedCookie,
 } from 'hono/cookie';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 import {
   appleConfig,
@@ -75,34 +68,17 @@ const COOKIE = 'pw_session';
 const STATE_COOKIE = 'pw_apple_state';
 const STATE_PATH = '/api/auth/apple';
 
-const password = (): string => process.env.APP_PASSWORD ?? '';
-
-export const passwordLoginEnabled = (): boolean => password().length > 0;
-
 const sha256hex = (value: string): string =>
   createHash('sha256').update(value).digest('hex');
 
-const derivedSecret = (): string =>
-  passwordLoginEnabled() ? sha256hex(`preworkout-session:${password()}`) : '';
-
 /** Signs the Apple state cookie and encrypts stored Apple refresh tokens. */
-const authSecret = (): string =>
-  process.env.SESSION_SECRET?.trim() || derivedSecret();
+const authSecret = (): string => process.env.SESSION_SECRET?.trim() || '';
 
 const webAppleAvailable = (): boolean => appleWebEnabled() && !!authSecret();
 
-/** Login required: on Vercel, or whenever any sign-in method is configured. */
+/** Login required: on Vercel, or whenever Sign in with Apple is configured. */
 export const authRequired = (): boolean =>
-  passwordLoginEnabled() ||
-  appleWebEnabled() ||
-  appleNativeEnabled() ||
-  !!process.env.VERCEL;
-
-const sameText = (a: string, b: string): boolean =>
-  timingSafeEqual(
-    createHash('sha256').update(a).digest(),
-    createHash('sha256').update(b).digest(),
-  );
+  appleWebEnabled() || appleNativeEnabled() || !!process.env.VERCEL;
 
 const isHttps = (c: Context): boolean =>
   new URL(c.req.url).protocol === 'https:';
@@ -122,27 +98,6 @@ const bearerToken = (c: Context): string | null => {
   const match = /^Bearer\s+(\S+)$/i.exec(header);
 
   return match ? match[1] : null;
-};
-
-/** Old signed password cookie (`v1.<issued ms>`), valid while APP_PASSWORD is set. */
-const legacyCookieValid = async (c: Context): Promise<boolean> => {
-  if (!passwordLoginEnabled()) {
-    return false;
-  }
-  const secrets = [derivedSecret(), process.env.SESSION_SECRET?.trim() ?? ''];
-  for (const secret of secrets.filter(Boolean)) {
-    const value = await getSignedCookie(c, secret, COOKIE);
-    if (value && value.startsWith('v1.')) {
-      const issued = Number(value.split('.')[1]);
-
-      return (
-        Number.isFinite(issued) &&
-        Date.now() - issued < SESSION_MAX_AGE_S * 1000
-      );
-    }
-  }
-
-  return false;
 };
 
 export interface IAuthOptions {
@@ -170,11 +125,8 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
 
   const lookup = (token: string): string | null => {
     const row = sessionUser(db, token);
-    if (!row) {
-      return null;
-    }
-    // Password sessions end when the shared password is removed.
-    if (row.method === 'password' && !passwordLoginEnabled()) {
+    // Old shared-password sessions are no longer accepted.
+    if (!row || row.method === 'password') {
       return null;
     }
 
@@ -211,7 +163,7 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
       return null;
     }
 
-    return (await legacyCookieValid(c)) ? OWNER_USER_ID : null;
+    return null;
   };
 
   const middleware: MiddlewareHandler = async (c, next) => {
@@ -228,16 +180,12 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
     return next();
   };
 
-  const startSession = (
-    c: Context,
-    userId: string,
-    method: 'apple' | 'password',
-  ) => {
+  const startSession = (c: Context, userId: string) => {
     const old = requestToken(c);
     if (old) {
       deleteSession(db, old);
     }
-    const { token } = createSession(db, userId, 'cookie', method);
+    const { token } = createSession(db, userId, 'cookie', 'apple');
     setSessionCookie(c, token);
   };
 
@@ -277,31 +225,9 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
         user: user ? toAccount(user) : null,
         methods: {
           apple: webAppleAvailable(),
-          password: passwordLoginEnabled(),
+          password: false,
         },
       });
-    });
-
-    app.post('/auth/login', async (c) => {
-      if (!authRequired()) {
-        return c.body(null, 204);
-      }
-      if (!passwordLoginEnabled()) {
-        return c.json({ error: 'Password login is disabled' }, 401);
-      }
-      const body = (await c.req.json().catch(() => null)) as {
-        password?: unknown;
-      } | null;
-      const given = typeof body?.password === 'string' ? body.password : '';
-      if (!sameText(given, password())) {
-        // Slow down guessing a little.
-        await new Promise((r) => setTimeout(r, 600));
-
-        return c.json({ error: 'Invalid password' }, 401);
-      }
-      startSession(c, OWNER_USER_ID, 'password');
-
-      return c.body(null, 204);
     });
 
     app.post('/auth/logout', (c) => {
@@ -456,7 +382,7 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
           servicesId,
           redirectUri(c),
         );
-        startSession(c, userId, 'apple');
+        startSession(c, userId);
 
         return c.redirect(
           saved.mode === 'link' ? '/settings/account?linked=1' : '/',

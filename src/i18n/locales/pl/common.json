@@ -49,14 +49,10 @@
   },
   "auth": {
     "title": "Zaloguj się",
-    "description": "Ta instancja PreWorkout jest chroniona hasłem.",
-    "password": "Hasło",
-    "submit": "Zaloguj",
-    "invalid": "Nieprawidłowe hasło.",
+    "description": "Zaloguj się do swojego konta PreWorkout.",
     "failed": "Nie udało się zalogować. Spróbuj ponownie.",
     "descriptionApple": "Zaloguj się do swojego konta PreWorkout.",
     "apple": "Zaloguj przez Apple",
-    "or": "lub",
     "errors": {
       "apple_cancelled": "Logowanie przez Apple zostało anulowane.",
       "apple_failed": "Logowanie przez Apple nie powiodło się. Spróbuj ponownie.",

@@ -1,6 +1,6 @@
 # Development Environment Setup
 
-Local development is Vite + a Node API server (`server/`) on this machine, talking to the **same Turso database** as the Vercel production deploy. Put `DATABASE_URL` and `DATABASE_TOKEN` in `.env` (never commit or print them). The only local-only switch is the AI provider (Ollama vs xAI). The hosted app is password-protected (`APP_PASSWORD`).
+Local development is Vite + a Node API server (`server/`) on this machine, talking to the **same Turso database** as the Vercel production deploy. Put `DATABASE_URL` and `DATABASE_TOKEN` in `.env` (never commit or print them). The only local-only switch is the AI provider (Ollama vs xAI). The hosted app uses Sign in with Apple.
 
 ## Prerequisites
 
