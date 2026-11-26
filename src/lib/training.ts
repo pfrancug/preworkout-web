@@ -50,6 +50,7 @@ export const emptySet = (): IWorkoutSet => ({
   rir: null,
   restSeconds: null,
   notes: '',
+  attempts: null,
   steps: [],
 });
 
@@ -71,6 +72,7 @@ export const newWorkoutExercise = (exercise: IExercise): IWorkoutExercise => ({
   notes: '',
   groupId: null,
   sequence: [],
+  kind: 'sets',
   sets: [emptySet()],
 });
 
@@ -103,6 +105,7 @@ export const workoutFromPlanDay = (
     notes: '',
     groupId: null,
     sequence: [],
+    kind: 'sets',
     sets: Array.from({ length: Math.max(1, target.targetSets ?? 1) }, () =>
       setFromTarget(target),
     ),

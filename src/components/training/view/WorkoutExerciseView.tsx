@@ -1,6 +1,11 @@
 import type { WorkoutExerciseViewProps } from './types';
 
-import { commonRest, formatSeconds, isTimedSession } from '@lib/workoutView';
+import {
+  commonRest,
+  formatClock,
+  formatSeconds,
+  isSessionBlock,
+} from '@lib/workoutView';
 import { ArrowRight } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,10 +23,20 @@ export const WorkoutExerciseView = ({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const ids = item.sequence.length > 1 ? item.sequence : [item.exerciseId];
-  const timed = isTimedSession(item);
+  const session = isSessionBlock(item);
   const rest = commonRest(item);
-  const summary = timed
-    ? formatSeconds(item.sets[0]?.durationSeconds ?? 0, units)
+  const sessionParts = session
+    ? [
+        t('training.view.session'),
+        formatClock(item.sets[0]?.durationSeconds ?? 0),
+        item.sets[0]?.attempts
+          ? t('training.view.attempts', { count: item.sets[0].attempts })
+          : null,
+        (item.sets[0]?.notes ?? '').trim() || item.notes.trim() || null,
+      ].filter(Boolean)
+    : [];
+  const summary = session
+    ? sessionParts.join(' · ')
     : item.sets
         .map((set) => {
           if (set.steps?.length) {
@@ -111,7 +126,7 @@ export const WorkoutExerciseView = ({
               {t('training.view.target', { target })}
             </p>
           ) : null}
-          {!timed &&
+          {!session &&
             item.sets.some(
               (s) =>
                 s.weightKg ||

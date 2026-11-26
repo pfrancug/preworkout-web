@@ -49,7 +49,15 @@ export const workoutLines = (db: DB, workout: IWorkout): string[] => {
       .filter(Boolean)
       .join(', ');
     const rest = e.sets.find((s) => s.restSeconds !== null)?.restSeconds;
-    const line = `${name}${extra ? ` [${extra}]` : ''}: ${e.sets.map(setText).join(', ')}${rest ? `; rest ${rest}s` : ''}`;
+    const body =
+      e.kind === 'session'
+        ? `session ${e.sets[0]?.durationSeconds ?? 0}s${
+            e.sets[0]?.attempts ? `, ${e.sets[0].attempts} attempts` : ''
+          }${e.sets[0]?.notes.trim() ? ` (${e.sets[0].notes.trim()})` : ''}`
+        : e.sets.map(setText).join(', ');
+    const line = `${name}${extra ? ` [${extra}]` : ''}: ${body}${
+      e.kind === 'session' ? '' : rest ? `; rest ${rest}s` : ''
+    }`;
 
     return line.length > MAX_LINE ? `${line.slice(0, MAX_LINE - 1)}…` : line;
   });

@@ -359,7 +359,10 @@
       "target": "Plan target: {{target}}",
       "weeks_one": "{{count}} week",
       "weeks_other": "{{count}} weeks",
-      "noDays": "This plan has no days yet."
+      "noDays": "This plan has no days yet.",
+      "session": "Session",
+      "attempts_one": "{{count}} attempt",
+      "attempts_other": "{{count}} attempts"
     },
     "exerciseCard": {
       "open": "{{name}}: show exercise details",

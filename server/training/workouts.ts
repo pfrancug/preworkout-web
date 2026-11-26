@@ -36,6 +36,7 @@ interface WorkoutExerciseRow {
   notes: string;
   group_id: string | null;
   sequence: string;
+  kind: 'sets' | 'session';
 }
 
 interface WorkoutSetRow {
@@ -53,6 +54,7 @@ interface WorkoutSetRow {
   rest_seconds: number | null;
   notes: string;
   steps: string;
+  attempts: number | null;
 }
 
 export const listWorkouts = (
@@ -127,7 +129,7 @@ export const getWorkout = (
   }
   const exercises = db
     .prepare(
-      `SELECT id, exercise_id, plan_exercise_id, variant, notes, group_id, sequence FROM workout_exercises
+      `SELECT id, exercise_id, plan_exercise_id, variant, notes, group_id, sequence, kind FROM workout_exercises
        WHERE session_id = ? ORDER BY sort_index`,
     )
     .all(workoutId) as WorkoutExerciseRow[];
@@ -158,6 +160,7 @@ export const getWorkout = (
       notes: e.notes,
       groupId: e.group_id,
       sequence: parseList(e.sequence),
+      kind: e.kind === 'session' ? 'session' : 'sets',
       sets: sets
         .filter((s) => s.workout_exercise_id === e.id)
         .map((s) => ({
@@ -173,6 +176,7 @@ export const getWorkout = (
           rir: s.rir,
           restSeconds: s.rest_seconds,
           notes: s.notes,
+          attempts: s.attempts,
           steps: parseStoredSteps(s.steps),
         })),
     })),
@@ -283,6 +287,7 @@ const writeWorkoutItems = (
       ex.notes,
       ex.groupId,
       JSON.stringify(ex.sequence),
+      ex.kind === 'session' ? 'session' : 'sets',
     );
     const sets = ex.sets.map((set) => applyStepsToSet(set, ex.sequence));
     sets.forEach((set, setIndex) => {
@@ -301,6 +306,7 @@ const writeWorkoutItems = (
         set.rir,
         set.restSeconds,
         set.notes,
+        set.attempts ?? null,
         JSON.stringify(set.steps),
       );
     });
@@ -315,6 +321,7 @@ const writeWorkoutItems = (
       notes: ex.notes,
       groupId: ex.groupId,
       sequence: ex.sequence,
+      kind: ex.kind === 'session' ? 'session' : 'sets',
       sets,
     });
   });
@@ -322,16 +329,16 @@ const writeWorkoutItems = (
   insertRows(
     db,
     `INSERT INTO workout_exercises (id, session_id, exercise_id, plan_exercise_id,
-       sort_index, variant, notes, group_id, sequence)`,
-    9,
+       sort_index, variant, notes, group_id, sequence, kind)`,
+    10,
     exerciseParams,
   );
   insertRows(
     db,
     `INSERT INTO workout_sets (workout_exercise_id, sort_index, is_warmup, reps,
        hold_seconds, weight_kg, distance_m, duration_seconds, assistance, assistance_note,
-       rpe, rir, rest_seconds, notes, steps)`,
-    15,
+       rpe, rir, rest_seconds, notes, attempts, steps)`,
+    16,
     setParams,
   );
 

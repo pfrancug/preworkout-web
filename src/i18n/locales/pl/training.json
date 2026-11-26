@@ -365,7 +365,12 @@
       "weeks_few": "{{count}} tygodnie",
       "weeks_many": "{{count}} tygodni",
       "weeks_other": "{{count}} tygodnia",
-      "noDays": "Ten plan nie ma jeszcze dni."
+      "noDays": "Ten plan nie ma jeszcze dni.",
+      "session": "Sesja",
+      "attempts_one": "{{count}} próba",
+      "attempts_other": "{{count}} próby",
+      "attempts_few": "{{count}} próby",
+      "attempts_many": "{{count}} prób"
     },
     "exerciseCard": {
       "open": "{{name}}: pokaż szczegóły ćwiczenia",

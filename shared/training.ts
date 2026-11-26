@@ -235,6 +235,8 @@ export const workoutSetSchema = z.object({
   rir: z.number().int().min(0).max(10).nullable(),
   restSeconds: optInt,
   notes: text(500),
+  /** Optional attempt count for a session/block (kind = session). */
+  attempts: optInt.optional().transform((value) => value ?? null),
   /** Per-step reps/duration for a combo; omitted or [] on older clients. */
   steps: z
     .array(workoutSetStepSchema)
@@ -253,6 +255,8 @@ export const workoutExerciseSchema = z.object({
   groupId: z.string().max(64).nullable().default(null),
   /** Exercise ids done in order as one set (combo / flow); [] = single exercise */
   sequence: z.array(z.string().min(1)).max(20).default([]),
+  /** sets = normal / super / combo sets; session = one timed block. */
+  kind: z.enum(['sets', 'session']).default('sets'),
   sets: z.array(workoutSetSchema).max(50),
 });
 

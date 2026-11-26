@@ -219,6 +219,7 @@ const emptySet = (): IWorkoutSet => ({
   rir: null,
   restSeconds: null,
   notes: '',
+  attempts: null,
   steps: [],
 });
 
@@ -541,6 +542,7 @@ export const buildQuickLog = (
         notes: [counts, notes].filter(Boolean).join('; ').slice(0, 1000),
         groupId: null,
         sequence: resolved.map((r) => r.exerciseId ?? ''),
+        kind: 'sets',
         sets: finalSets.map((set, setIndex) => {
           const steps: IWorkoutSetStep[] = resolved.map((r, position) => {
             const isLast = position === resolved.length - 1;
@@ -603,6 +605,15 @@ export const buildQuickLog = (
         notes,
         groupId,
         sequence: [],
+        kind:
+          !groupId &&
+          sets.length === 1 &&
+          sets[0].reps === null &&
+          sets[0].holdSeconds === null &&
+          sets[0].distanceM === null &&
+          sets[0].durationSeconds !== null
+            ? 'session'
+            : 'sets',
         sets,
       });
     });

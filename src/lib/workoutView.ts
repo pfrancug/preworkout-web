@@ -37,12 +37,29 @@ export const setValue = (set: IWorkoutSet, units: ViewUnits): string =>
           ? `${set.distanceM} ${units.m}`
           : '–');
 
+/** m:ss, or h:mm:ss past one hour. */
+export const formatClock = (seconds: number): string => {
+  const total = Math.max(0, Math.round(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  return `${m}:${String(s).padStart(2, '0')}`;
+};
+
 /** A timed block (e.g. a 40-minute skill session): one set, time only. */
 export const isTimedSession = (item: IWorkoutExercise): boolean =>
   item.sets.length === 1 &&
   item.sets[0].reps === null &&
   item.sets[0].holdSeconds === null &&
   item.sets[0].durationSeconds !== null;
+
+/** A session/block is stored with kind = session (legacy rows are backfilled). */
+export const isSessionBlock = (item: IWorkoutExercise): boolean =>
+  item.kind === 'session';
 
 /** The rest of the exercise when every set has the same one, else null. */
 export const commonRest = (item: IWorkoutExercise): number | null => {
