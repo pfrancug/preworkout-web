@@ -106,6 +106,16 @@ const validateDiaryPatch = (input: repo.IDiaryPatch): string | null => {
   if (input.completed !== undefined && typeof input.completed !== 'boolean') {
     return 'Invalid completed';
   }
+  if (
+    input.source !== undefined &&
+    input.source !== 'app' &&
+    input.source !== 'health'
+  ) {
+    return 'Invalid source';
+  }
+  if (!isOptionalNumber(input.healthWeight)) {
+    return 'Invalid healthWeight';
+  }
 
   return null;
 };
@@ -234,6 +244,27 @@ export const createDataRoutes = (
     repo.replaceDiary(db, c.get('personId'), rows);
 
     return c.body(null, 204);
+  });
+  person.put('/diary/entries/batch', async (c) => {
+    const body = await c.req.json<
+      { entries?: repo.IDiaryPatch[] } | repo.IDiaryPatch[]
+    >();
+    const entries = Array.isArray(body) ? body : body?.entries;
+    if (!Array.isArray(entries) || entries.length === 0) {
+      return c.json({ error: 'Expected an array of entries' }, 400);
+    }
+    if (entries.length > 1000) {
+      return c.json({ error: 'Too many entries' }, 400);
+    }
+    for (const input of entries) {
+      const error = validateDiaryPatch(input);
+      if (error) {
+        return c.json({ error }, 400);
+      }
+      input.date = input.date.split('T')[0];
+    }
+
+    return c.json(repo.upsertDiaryEntries(db, c.get('personId'), entries));
   });
   person.put('/diary/entries', async (c) => {
     const input = await c.req.json<repo.IDiaryPatch>();

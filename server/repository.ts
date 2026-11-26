@@ -266,6 +266,8 @@ interface DiaryRow {
   id: number;
   date: string;
   weight: number | null;
+  source: 'app' | 'health';
+  health_weight: number | null;
   kcal: number | null;
   protein: number | null;
   fat: number | null;
@@ -278,6 +280,8 @@ const toDiary = (r: DiaryRow): IRowData => ({
   id: r.id,
   date: r.date,
   weight: r.weight,
+  source: r.source === 'health' ? 'health' : 'app',
+  healthWeight: r.health_weight,
   kcal: r.kcal,
   protein: r.protein,
   fat: r.fat,
@@ -289,7 +293,7 @@ export const getDiary = (db: DB, personId: string): IRowData[] =>
   (
     db
       .prepare(
-        `SELECT id, date, weight, kcal, protein, fat, carbs, completed
+        `SELECT id, date, weight, source, health_weight, kcal, protein, fat, carbs, completed
          FROM diary_entries WHERE person_id = ? ORDER BY date, id`,
       )
       .all(personId) as DiaryRow[]
@@ -302,7 +306,7 @@ const getDiaryRow = (
 ): DiaryRow | undefined =>
   db
     .prepare(
-      `SELECT id, date, weight, kcal, protein, fat, carbs, completed
+      `SELECT id, date, weight, source, health_weight, kcal, protein, fat, carbs, completed
        FROM diary_entries WHERE person_id = ? AND id = ?`,
     )
     .get(personId, id) as DiaryRow | undefined;
@@ -322,6 +326,8 @@ export interface IDiaryPatch {
   id?: number;
   date: string;
   weight?: number | null;
+  source?: 'app' | 'health';
+  healthWeight?: number | null;
   kcal?: number | null;
   protein?: number | null;
   fat?: number | null;
@@ -338,11 +344,11 @@ export const upsertDiaryEntry = (
   let current =
     patch.id && patch.id > 0 ? getDiaryRow(db, personId, patch.id) : undefined;
 
-  if (!current && !(patch.id && patch.id > 0) && patch.weight != null) {
+  if (!current && !(patch.id && patch.id > 0)) {
     const found = db
       .prepare(
         `SELECT id FROM diary_entries
-         WHERE person_id = ? AND date = ? AND weight IS NOT NULL
+         WHERE person_id = ? AND date = ?
          ORDER BY id DESC LIMIT 1`,
       )
       .get(personId, date) as { id: number } | undefined;
@@ -354,11 +360,59 @@ export const upsertDiaryEntry = (
   const id =
     current?.id ??
     (patch.id && patch.id > 0 ? patch.id : nextDiaryId(db, personId));
+
+  let weight =
+    patch.weight !== undefined ? patch.weight : (current?.weight ?? null);
+  let healthWeight =
+    patch.healthWeight !== undefined
+      ? patch.healthWeight
+      : (current?.health_weight ?? null);
+  let source: 'app' | 'health' =
+    current?.source === 'health' ? 'health' : 'app';
+
+  if (patch.source === 'health') {
+    // An import must not overwrite a value the user entered in the app.
+    if (source === 'app' && current?.weight != null) {
+      const incoming = patch.healthWeight ?? patch.weight;
+      if (
+        incoming != null &&
+        Math.abs((current.weight ?? 0) - incoming) < 0.05
+      ) {
+        // Same number as a previous untagged import: treat it as Health.
+        source = 'health';
+        healthWeight = incoming;
+      } else if (incoming != null) {
+        healthWeight = incoming;
+      }
+    } else {
+      source = 'health';
+      if (patch.healthWeight !== undefined) {
+        healthWeight = patch.healthWeight;
+      }
+      if (patch.weight !== undefined) {
+        weight = patch.weight;
+      } else if (weight == null && healthWeight != null) {
+        weight = healthWeight;
+      }
+    }
+  } else if (patch.source === 'app' || patch.weight !== undefined) {
+    if (patch.weight !== undefined) {
+      weight = patch.weight;
+    }
+    if (patch.weight != null) {
+      source = 'app';
+    } else if (healthWeight != null) {
+      source = 'health';
+      weight = healthWeight;
+    }
+  }
+
   const row = {
     id,
     date,
-    weight:
-      patch.weight !== undefined ? patch.weight : (current?.weight ?? null),
+    weight,
+    source,
+    healthWeight,
     kcal: patch.kcal !== undefined ? patch.kcal : (current?.kcal ?? null),
     protein:
       patch.protein !== undefined ? patch.protein : (current?.protein ?? null),
@@ -374,11 +428,13 @@ export const upsertDiaryEntry = (
 
   db.prepare(
     `INSERT INTO diary_entries
-       (person_id, id, date, weight, kcal, protein, fat, carbs, completed, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+       (person_id, id, date, weight, source, health_weight, kcal, protein, fat, carbs, completed, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
      ON CONFLICT(person_id, id) DO UPDATE SET
        date = excluded.date,
        weight = excluded.weight,
+       source = excluded.source,
+       health_weight = excluded.health_weight,
        kcal = excluded.kcal,
        protein = excluded.protein,
        fat = excluded.fat,
@@ -390,6 +446,8 @@ export const upsertDiaryEntry = (
     row.id,
     row.date,
     row.weight,
+    row.source,
+    row.healthWeight,
     row.kcal,
     row.protein,
     row.fat,
@@ -404,6 +462,16 @@ export const upsertDiaryEntry = (
 
   return toDiary(saved);
 };
+
+/** Save many diary patches in one transaction (Health import). */
+export const upsertDiaryEntries = (
+  db: DB,
+  personId: string,
+  patches: IDiaryPatch[],
+): IRowData[] =>
+  db.transaction(() =>
+    patches.map((patch) => upsertDiaryEntry(db, personId, patch)),
+  )();
 
 export const deleteDiaryEntry = (
   db: DB,
@@ -423,19 +491,46 @@ export const replaceDiary = (
   personId: string,
   rows: IRowData[],
 ): void => {
+  const previous = db
+    .prepare(
+      `SELECT id, date, source, health_weight FROM diary_entries WHERE person_id = ?`,
+    )
+    .all(personId) as {
+    id: number;
+    date: string;
+    source: string;
+    health_weight: number | null;
+  }[];
+  const previousById = new Map(previous.map((row) => [row.id, row]));
+  const previousByDate = new Map(previous.map((row) => [row.date, row]));
+
   const insert = db.prepare(
     `INSERT INTO diary_entries
-       (person_id, id, date, weight, kcal, protein, fat, carbs, completed, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+       (person_id, id, date, weight, source, health_weight, kcal, protein, fat, carbs, completed, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
   );
   db.transaction(() => {
     db.prepare('DELETE FROM diary_entries WHERE person_id = ?').run(personId);
     for (const r of rows) {
+      const date = r.date.split('T')[0];
+      const prev = previousById.get(r.id) ?? previousByDate.get(date);
+      const source =
+        r.source === 'health' || r.source === 'app'
+          ? r.source
+          : prev?.source === 'health'
+            ? 'health'
+            : 'app';
+      const healthWeight =
+        r.healthWeight !== undefined
+          ? r.healthWeight
+          : (prev?.health_weight ?? null);
       insert.run(
         personId,
         r.id,
-        r.date.split('T')[0],
+        date,
         r.weight ?? null,
+        source,
+        healthWeight,
         r.kcal ?? null,
         r.protein ?? null,
         r.fat ?? null,

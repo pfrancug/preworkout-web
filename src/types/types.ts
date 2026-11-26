@@ -8,6 +8,8 @@ export interface IRow {
   id: number;
   date: Date;
   weight: number | null;
+  source?: 'app' | 'health';
+  healthWeight?: number | null;
   kcal: number | null;
   protein: number | null;
   fat: number | null;

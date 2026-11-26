@@ -78,6 +78,10 @@ export interface IRowData {
   id: number;
   date: string;
   weight: number | null;
+  /** Origin of `weight`: entered in PreWorkout, or imported from Apple Health. */
+  source?: 'app' | 'health';
+  /** Imported Health weight when it should be shown beside the app value. */
+  healthWeight?: number | null;
   kcal: number | null;
   protein: number | null;
   fat: number | null;
