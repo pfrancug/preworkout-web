@@ -5,6 +5,8 @@
  */
 import { z } from 'zod';
 
+import { LIMITS } from './limits.ts';
+
 export const EXERCISE_MODALITIES = [
   'calisthenics',
   'gym',
@@ -43,8 +45,11 @@ export type AssistanceType = (typeof ASSISTANCE_TYPES)[number];
 
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const text = (max: number) => z.string().trim().max(max);
-const optNumber = z.number().finite().nonnegative().nullable();
-const optInt = z.number().int().nonnegative().nullable();
+/** Non-negative finite number up to `max`, or null. */
+const optNumber = (max: number) =>
+  z.number().finite().min(0).max(max).nullable();
+/** Non-negative whole number up to `max`, or null. */
+const optInt = (max: number) => z.number().int().min(0).max(max).nullable();
 
 // Exercise library
 
@@ -106,14 +111,14 @@ export const planExerciseSchema = z.object({
   id: z.string().min(1).max(64),
   exerciseId: z.string().min(1),
   variant: text(200).nullable(),
-  targetSets: optInt,
-  targetRepsMin: optInt,
-  targetRepsMax: optInt,
-  targetHoldMin: optNumber,
-  targetHoldMax: optNumber,
-  targetWeightKg: optNumber,
+  targetSets: optInt(LIMITS.plannedSets.max),
+  targetRepsMin: optInt(LIMITS.reps.max),
+  targetRepsMax: optInt(LIMITS.reps.max),
+  targetHoldMin: optNumber(LIMITS.durationSeconds.max),
+  targetHoldMax: optNumber(LIMITS.durationSeconds.max),
+  targetWeightKg: optNumber(LIMITS.loadKg.max),
   targetRpe: z.number().min(0).max(10).nullable(),
-  restSeconds: optInt,
+  restSeconds: optInt(LIMITS.restSeconds.max),
   progressionTarget: text(500),
   notes: text(1000),
 });
@@ -217,26 +222,26 @@ export interface ITrainingPlanSummary {
 /** Per-movement values inside a combo set; [] = single-value / legacy set. */
 export const workoutSetStepSchema = z.object({
   exerciseId: z.string().min(1),
-  reps: optInt,
-  holdSeconds: optNumber,
-  durationSeconds: optInt,
+  reps: optInt(LIMITS.reps.max),
+  holdSeconds: optNumber(LIMITS.durationSeconds.max),
+  durationSeconds: optInt(LIMITS.durationSeconds.max),
 });
 
 export const workoutSetSchema = z.object({
   isWarmup: z.boolean(),
-  reps: optInt,
-  holdSeconds: optNumber,
-  weightKg: optNumber,
-  distanceM: optNumber,
-  durationSeconds: optInt,
+  reps: optInt(LIMITS.reps.max),
+  holdSeconds: optNumber(LIMITS.durationSeconds.max),
+  weightKg: optNumber(LIMITS.loadKg.max),
+  distanceM: optNumber(LIMITS.distanceM.max),
+  durationSeconds: optInt(LIMITS.durationSeconds.max),
   assistance: z.enum(ASSISTANCE_TYPES),
   assistanceNote: text(200),
   rpe: z.number().min(0).max(10).nullable(),
   rir: z.number().int().min(0).max(10).nullable(),
-  restSeconds: optInt,
+  restSeconds: optInt(LIMITS.restSeconds.max),
   notes: text(500),
   /** Optional attempt count for a session/block (kind = session). */
-  attempts: optInt.optional().transform((value) => value ?? null),
+  attempts: optInt(LIMITS.attempts.max).optional().transform((value) => value ?? null),
   /** Per-step reps/duration for a combo; omitted or [] on older clients. */
   steps: z
     .array(workoutSetStepSchema)

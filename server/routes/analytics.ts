@@ -12,6 +12,7 @@ import type { Context, Hono } from 'hono';
 
 import { z } from 'zod';
 
+import { LIMITS } from '../../shared/limits.ts';
 import { EXERCISE_MODALITIES } from '../../shared/training.ts';
 import { getGoal, goalHistory, saveGoal } from '../analytics/goals.ts';
 import {
@@ -23,13 +24,18 @@ import {
 } from '../analytics/index.ts';
 import { goalHistoryStamp, goalStamp, jsonWithEtag } from '../http/etag.ts';
 
-const goalValue = z.number().positive().max(20_000).nullable();
+const goalValue = z.number().positive().max(LIMITS.goalKcal.max).nullable();
+const macroValue = z
+  .number()
+  .positive()
+  .max(LIMITS.goalMacroGrams.max)
+  .nullable();
 
 const goalSchema = z.object({
   kcal: goalValue,
-  protein: goalValue,
-  fat: goalValue,
-  carbs: goalValue,
+  protein: macroValue,
+  fat: macroValue,
+  carbs: macroValue,
 });
 
 type PersonApp = Hono<{ Variables: { personId: string } }>;

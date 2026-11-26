@@ -12,6 +12,7 @@ import type { DB } from '../db.ts';
 import { Hono } from 'hono';
 
 import { birthDateError } from '../../shared/age.ts';
+import { inRange, LIMITS, parseDecimalText } from '../../shared/limits.ts';
 import {
   categoriesStamp,
   diaryStamp,
@@ -76,6 +77,10 @@ const validatePersonInput = (
   if (birthDateIssue) {
     return birthDateIssue;
   }
+  const textIssue = validatePersonNumbers(input);
+  if (textIssue) {
+    return textIssue;
+  }
   if (
     input.activity !== undefined &&
     input.activity !== null &&
@@ -90,10 +95,62 @@ const validatePersonInput = (
   return null;
 };
 
+/** Numbers kept as text on a person (empty = not set) must be sane. */
+const validatePersonNumbers = (input: IPersonInput): string | null => {
+  for (const field of ['name', 'lastName'] as const) {
+    if ((input[field]?.length ?? 0) > 200) {
+      return `${field} is too long`;
+    }
+  }
+  const age = input.age?.trim();
+  if (age) {
+    const value = Number(age);
+    if (
+      !Number.isInteger(value) ||
+      !inRange(value, LIMITS.ageYears.min, LIMITS.ageYears.max)
+    ) {
+      return `Age must be between ${LIMITS.ageYears.min} and ${LIMITS.ageYears.max}`;
+    }
+  }
+  const height = input.height?.trim();
+  if (height) {
+    const value = parseDecimalText(height);
+    if (
+      value === null ||
+      !inRange(value, LIMITS.heightCm.min, LIMITS.heightCm.max)
+    ) {
+      return `Height must be between ${LIMITS.heightCm.min} and ${LIMITS.heightCm.max} cm`;
+    }
+  }
+  const weight = input.weight?.trim();
+  if (weight) {
+    const value = parseDecimalText(weight);
+    if (
+      value === null ||
+      !inRange(value, LIMITS.bodyWeightKg.min, LIMITS.bodyWeightKg.max)
+    ) {
+      return `Weight must be between ${LIMITS.bodyWeightKg.min} and ${LIMITS.bodyWeightKg.max} kg`;
+    }
+  }
+
+  return null;
+};
+
 const isOptionalNumber = (value: unknown): boolean =>
   value === undefined ||
   value === null ||
   (typeof value === 'number' && Number.isFinite(value));
+
+/** null / undefined / 0 (cleared) or a plausible body weight. */
+const isBodyWeightOrNull = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  value === 0 ||
+  inRange(value, LIMITS.bodyWeightKg.min, LIMITS.bodyWeightKg.max);
+
+/** null / undefined or a number in [0, max]. */
+const isCapped = (value: unknown, max: number): boolean =>
+  value === undefined || value === null || inRange(value, 0, max);
 
 /** Returns an error message, or null when the diary patch is valid. */
 const validateDiaryPatch = (input: repo.IDiaryPatch): string | null => {
@@ -118,6 +175,17 @@ const validateDiaryPatch = (input: repo.IDiaryPatch): string | null => {
       return `Invalid ${field}`;
     }
   }
+  if (!isBodyWeightOrNull(input.weight)) {
+    return `Weight must be between ${LIMITS.bodyWeightKg.min} and ${LIMITS.bodyWeightKg.max} kg`;
+  }
+  if (!isCapped(input.kcal, LIMITS.diaryKcal.max)) {
+    return `kcal must be between 0 and ${LIMITS.diaryKcal.max}`;
+  }
+  for (const field of ['protein', 'fat', 'carbs'] as const) {
+    if (!isCapped(input[field], LIMITS.diaryMacroGrams.max)) {
+      return `${field} must be between 0 and ${LIMITS.diaryMacroGrams.max}`;
+    }
+  }
   if (input.completed !== undefined && typeof input.completed !== 'boolean') {
     return 'Invalid completed';
   }
@@ -130,6 +198,9 @@ const validateDiaryPatch = (input: repo.IDiaryPatch): string | null => {
   }
   if (!isOptionalNumber(input.healthWeight)) {
     return 'Invalid healthWeight';
+  }
+  if (!isBodyWeightOrNull(input.healthWeight)) {
+    return `healthWeight must be between ${LIMITS.bodyWeightKg.min} and ${LIMITS.bodyWeightKg.max} kg`;
   }
 
   return null;
