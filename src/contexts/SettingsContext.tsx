@@ -17,9 +17,12 @@ export interface SettingsContextValue {
 
 export const defaultSettings: IUserSettings = {
   name: '',
+  lastName: '',
   age: '',
   height: '',
   sex: '',
+  activity: null,
+  weight: '',
 };
 
 export const defaultPreferences: IUserPreferences = {

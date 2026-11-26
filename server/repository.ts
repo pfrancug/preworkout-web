@@ -38,10 +38,13 @@ interface PersonListRow {
   id: string;
   is_owner: number;
   name: string;
+  last_name: string;
   age: string;
   height: string;
   sex: IUserSettings['sex'];
   avatar_url: string | null;
+  activity: number | null;
+  weight: string;
   created_at: string;
 }
 
@@ -49,15 +52,18 @@ const toPerson = (r: PersonListRow): IPerson => ({
   id: r.id,
   isOwner: r.is_owner === 1,
   name: r.name,
+  lastName: r.last_name ?? '',
   age: r.age,
   height: r.height,
   sex: r.sex,
+  activity: r.activity ?? null,
+  weight: r.weight ?? '',
   createdAt: r.created_at,
   ...(r.avatar_url ? { avatarUrl: r.avatar_url } : {}),
 });
 
 const PERSON_COLUMNS =
-  'id, is_owner, name, age, height, sex, avatar_url, created_at';
+  'id, is_owner, name, last_name, age, height, sex, avatar_url, activity, weight, created_at';
 
 /** The account's own profile first, then its people in creation order. */
 export const listPeople = (db: DB, userId: string): IPerson[] =>
@@ -97,14 +103,18 @@ export const createPerson = (
 ): IPerson => {
   const id = randomUUID();
   db.prepare(
-    'INSERT INTO people (id, user_id, name, age, height, sex) VALUES (?, ?, ?, ?, ?, ?)',
+    `INSERT INTO people (id, user_id, name, last_name, age, height, sex, activity, weight)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     userId,
     input.name?.trim() ?? '',
+    input.lastName?.trim() ?? '',
     input.age ?? '',
     input.height ?? '',
     input.sex ?? '',
+    input.activity ?? null,
+    input.weight ?? '',
   );
 
   return getPerson(db, id)!;
@@ -116,17 +126,26 @@ export const updatePerson = (
   input: IPersonInput,
 ): IPerson | null => {
   const sets: string[] = [];
-  const values: string[] = [];
+  const values: Array<string | number | null> = [];
   for (const [field, value] of [
-    ['name', input.name?.trim()],
+    ['name', input.name !== undefined ? input.name.trim() : undefined],
+    [
+      'last_name',
+      input.lastName !== undefined ? input.lastName.trim() : undefined,
+    ],
     ['age', input.age],
     ['height', input.height],
     ['sex', input.sex],
+    ['weight', input.weight],
   ] as const) {
     if (value !== undefined) {
       sets.push(`${field} = ?`);
       values.push(value);
     }
+  }
+  if (input.activity !== undefined) {
+    sets.push('activity = ?');
+    values.push(input.activity);
   }
   if (sets.length > 0) {
     db.prepare(
@@ -144,16 +163,19 @@ export const deletePerson = (db: DB, personId: string): void => {
 
 interface PersonRow {
   name: string;
+  last_name: string;
   age: string;
   height: string;
   sex: IUserSettings['sex'];
   avatar_url: string | null;
+  activity: number | null;
+  weight: string;
 }
 
 export const getSettings = (db: DB, personId: string): IUserSettings | null => {
   const row = db
     .prepare(
-      'SELECT name, age, height, sex, avatar_url FROM people WHERE id = ?',
+      'SELECT name, last_name, age, height, sex, avatar_url, activity, weight FROM people WHERE id = ?',
     )
     .get(personId) as PersonRow | undefined;
 
@@ -163,9 +185,12 @@ export const getSettings = (db: DB, personId: string): IUserSettings | null => {
 
   return {
     name: row.name,
+    lastName: row.last_name ?? '',
     age: row.age,
     height: row.height,
     sex: row.sex,
+    activity: row.activity ?? null,
+    weight: row.weight ?? '',
     ...(row.avatar_url ? { avatarUrl: row.avatar_url } : {}),
   };
 };
@@ -177,14 +202,18 @@ export const saveSettings = (
 ): void => {
   db.prepare(
     `UPDATE people
-     SET name = ?, age = ?, height = ?, sex = ?, avatar_url = ?, updated_at = ?
+     SET name = ?, last_name = ?, age = ?, height = ?, sex = ?, avatar_url = ?,
+         activity = ?, weight = ?, updated_at = ?
      WHERE id = ?`,
   ).run(
     settings.name ?? '',
+    settings.lastName ?? '',
     settings.age ?? '',
     settings.height ?? '',
     settings.sex ?? '',
     settings.avatarUrl ?? null,
+    settings.activity ?? null,
+    settings.weight ?? '',
     now(),
     personId,
   );

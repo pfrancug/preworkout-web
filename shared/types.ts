@@ -6,10 +6,16 @@ import type { IProposedTrainingPlan } from './training.ts';
 
 export interface IUserSettings {
   name: string;
+  /** Optional family name. */
+  lastName: string;
   age: string;
   height: string;
   sex: 'male' | 'female' | '';
   avatarUrl?: string;
+  /** TDEE activity factor, or null when not set. */
+  activity: number | null;
+  /** Current calculator weight (kg), or empty. Diary keeps the history. */
+  weight: string;
 }
 
 /** A profile of one account (`isOwner` = the account's own profile; the original owner's is `id = 'owner'`). */

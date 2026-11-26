@@ -46,13 +46,30 @@ const validatePersonInput = (
   if (input.name !== undefined && !input.name.trim()) {
     return 'Name cannot be empty';
   }
-  for (const field of ['name', 'age', 'height', 'sex'] as const) {
+  for (const field of [
+    'name',
+    'lastName',
+    'age',
+    'height',
+    'sex',
+    'weight',
+  ] as const) {
     if (input[field] !== undefined && typeof input[field] !== 'string') {
       return `Invalid ${field}`;
     }
   }
   if (input.sex !== undefined && !SEXES.includes(input.sex)) {
     return 'Invalid sex';
+  }
+  if (
+    input.activity !== undefined &&
+    input.activity !== null &&
+    (typeof input.activity !== 'number' ||
+      Number.isNaN(input.activity) ||
+      input.activity < 1 ||
+      input.activity > 3)
+  ) {
+    return 'Invalid activity';
   }
 
   return null;

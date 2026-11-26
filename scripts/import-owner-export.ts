@@ -135,11 +135,19 @@ const parseProfile = (): IUserSettings | null => {
   }
   const sex = s.sex === 'male' || s.sex === 'female' ? s.sex : '';
 
+  const activity =
+    typeof s.activity === 'number' && Number.isFinite(s.activity)
+      ? s.activity
+      : null;
+
   return {
     name: typeof s.name === 'string' ? s.name : '',
+    lastName: typeof s.lastName === 'string' ? s.lastName : '',
     age: s.age != null ? String(s.age) : '',
     height: s.height != null ? String(s.height) : '',
     sex,
+    activity,
+    weight: s.weight != null && s.weight !== '' ? String(s.weight) : '',
     ...(strOrUndef(s.avatarUrl) ? { avatarUrl: s.avatarUrl as string } : {}),
   };
 };
