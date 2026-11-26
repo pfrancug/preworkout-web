@@ -15,6 +15,7 @@ import type { DB } from './db.ts';
 
 import { randomUUID } from 'node:crypto';
 
+import { resolveAge, saneLegacyAge } from '../shared/age.ts';
 import { OWNER_USER_ID } from './users.ts';
 
 const now = () => new Date().toISOString();
@@ -40,6 +41,7 @@ interface PersonListRow {
   name: string;
   last_name: string;
   age: string;
+  birth_date: string | null;
   height: string;
   sex: IUserSettings['sex'];
   avatar_url: string | null;
@@ -53,7 +55,8 @@ const toPerson = (r: PersonListRow): IPerson => ({
   isOwner: r.is_owner === 1,
   name: r.name,
   lastName: r.last_name ?? '',
-  age: r.age,
+  age: resolveAge(r.birth_date, r.age),
+  birthDate: r.birth_date ?? null,
   height: r.height,
   sex: r.sex,
   activity: r.activity ?? null,
@@ -63,7 +66,7 @@ const toPerson = (r: PersonListRow): IPerson => ({
 });
 
 const PERSON_COLUMNS =
-  'id, is_owner, name, last_name, age, height, sex, avatar_url, activity, weight, created_at';
+  'id, is_owner, name, last_name, age, birth_date, height, sex, avatar_url, activity, weight, created_at';
 
 /** The account's own profile first, then its people in creation order. */
 export const listPeople = (db: DB, userId: string): IPerson[] =>
@@ -103,14 +106,15 @@ export const createPerson = (
 ): IPerson => {
   const id = randomUUID();
   db.prepare(
-    `INSERT INTO people (id, user_id, name, last_name, age, height, sex, activity, weight)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO people (id, user_id, name, last_name, age, birth_date, height, sex, activity, weight)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     userId,
     input.name?.trim() ?? '',
     input.lastName?.trim() ?? '',
-    input.age ?? '',
+    input.birthDate ? '' : (input.age ?? ''),
+    input.birthDate || null,
     input.height ?? '',
     input.sex ?? '',
     input.activity ?? null,
@@ -118,6 +122,52 @@ export const createPerson = (
   );
 
   return getPerson(db, id)!;
+};
+
+/**
+ * Column updates for a profile write. `birthDate` (string or null) is
+ * authoritative when sent. Older app builds only send `age`: a changed sane
+ * age replaces the birth date (legacy age wins), an unchanged echo keeps it.
+ */
+const ageUpdate = (
+  db: DB,
+  personId: string,
+  birthDate: string | null | undefined,
+  age: string | undefined,
+): Array<[string, string | null]> => {
+  if (birthDate !== undefined) {
+    if (birthDate) {
+      return [['birth_date', birthDate]];
+    }
+
+    return age === undefined
+      ? [['birth_date', null]]
+      : [
+          ['birth_date', null],
+          ['age', saneLegacyAge(age) === null ? '' : age.trim()],
+        ];
+  }
+  if (age === undefined) {
+    return [];
+  }
+  const row = db
+    .prepare('SELECT age, birth_date FROM people WHERE id = ?')
+    .get(personId) as { age: string; birth_date: string | null } | undefined;
+  if (!row) {
+    return [];
+  }
+  const incoming = saneLegacyAge(age);
+  if (
+    incoming === null ||
+    String(incoming) === resolveAge(row.birth_date, row.age)
+  ) {
+    return [];
+  }
+
+  return [
+    ['birth_date', null],
+    ['age', String(incoming)],
+  ];
 };
 
 export const updatePerson = (
@@ -133,7 +183,6 @@ export const updatePerson = (
       'last_name',
       input.lastName !== undefined ? input.lastName.trim() : undefined,
     ],
-    ['age', input.age],
     ['height', input.height],
     ['sex', input.sex],
     ['weight', input.weight],
@@ -142,6 +191,11 @@ export const updatePerson = (
       sets.push(`${field} = ?`);
       values.push(value);
     }
+  }
+  const ageFields = ageUpdate(db, personId, input.birthDate, input.age);
+  for (const [field, value] of ageFields) {
+    sets.push(`${field} = ?`);
+    values.push(value);
   }
   if (input.activity !== undefined) {
     sets.push('activity = ?');
@@ -165,6 +219,7 @@ interface PersonRow {
   name: string;
   last_name: string;
   age: string;
+  birth_date: string | null;
   height: string;
   sex: IUserSettings['sex'];
   avatar_url: string | null;
@@ -175,7 +230,7 @@ interface PersonRow {
 export const getSettings = (db: DB, personId: string): IUserSettings | null => {
   const row = db
     .prepare(
-      'SELECT name, last_name, age, height, sex, avatar_url, activity, weight FROM people WHERE id = ?',
+      'SELECT name, last_name, age, birth_date, height, sex, avatar_url, activity, weight FROM people WHERE id = ?',
     )
     .get(personId) as PersonRow | undefined;
 
@@ -186,7 +241,8 @@ export const getSettings = (db: DB, personId: string): IUserSettings | null => {
   return {
     name: row.name,
     lastName: row.last_name ?? '',
-    age: row.age,
+    age: resolveAge(row.birth_date, row.age),
+    birthDate: row.birth_date ?? null,
     height: row.height,
     sex: row.sex,
     activity: row.activity ?? null,
@@ -200,21 +256,24 @@ export const saveSettings = (
   personId: string,
   settings: IUserSettings,
 ): void => {
+  const ageFields = ageUpdate(db, personId, settings.birthDate, settings.age);
   db.prepare(
     `UPDATE people
-     SET name = ?, last_name = ?, age = ?, height = ?, sex = ?, avatar_url = ?,
-         activity = ?, weight = ?, updated_at = ?
+     SET name = ?, last_name = ?, height = ?, sex = ?, avatar_url = ?,
+         activity = ?, weight = ?, updated_at = ?${ageFields
+           .map(([field]) => `, ${field} = ?`)
+           .join('')}
      WHERE id = ?`,
   ).run(
     settings.name ?? '',
     settings.lastName ?? '',
-    settings.age ?? '',
     settings.height ?? '',
     settings.sex ?? '',
     settings.avatarUrl ?? null,
     settings.activity ?? null,
     settings.weight ?? '',
     now(),
+    ...ageFields.map(([, value]) => value),
     personId,
   );
 };

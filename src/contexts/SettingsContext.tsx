@@ -19,6 +19,7 @@ export const defaultSettings: IUserSettings = {
   name: '',
   lastName: '',
   age: '',
+  birthDate: null,
   height: '',
   sex: '',
   activity: null,

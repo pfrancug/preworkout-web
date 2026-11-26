@@ -51,8 +51,17 @@ export const AdminPage = () => {
 
   const handleSubmit = async (values: PersonFormValues) => {
     try {
+      const { birthDate, ...profile } = values;
       if (formState?.mode === 'edit') {
-        await updatePerson(formState.person.id, values);
+        // Only touch the birth date when it changed (a legacy age stays as is).
+        const birthDateChanged =
+          birthDate !== (formState.person.birthDate ?? '');
+        await updatePerson(
+          formState.person.id,
+          birthDateChanged
+            ? { ...profile, birthDate: birthDate || null }
+            : profile,
+        );
         await refreshPeople();
         if (formState.person.id === activePersonId) {
           // Reload settings of the active person (profile, calculator, chat)
@@ -60,7 +69,7 @@ export const AdminPage = () => {
         }
         toast.success(t('admin.updated'));
       } else {
-        await createPerson(values);
+        await createPerson({ ...profile, birthDate: birthDate || null });
         await refreshPeople();
         toast.success(t('admin.created'));
       }

@@ -8,7 +8,10 @@ export interface IUserSettings {
   name: string;
   /** Optional family name. */
   lastName: string;
+  /** Computed from `birthDate` (legacy stored age as a fallback); read-only for clients. */
   age: string;
+  /** ISO yyyy-mm-dd, or null when not set. */
+  birthDate: string | null;
   height: string;
   sex: 'male' | 'female' | '';
   avatarUrl?: string;

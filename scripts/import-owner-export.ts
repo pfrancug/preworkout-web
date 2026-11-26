@@ -144,6 +144,7 @@ const parseProfile = (): IUserSettings | null => {
     name: typeof s.name === 'string' ? s.name : '',
     lastName: typeof s.lastName === 'string' ? s.lastName : '',
     age: s.age != null ? String(s.age) : '',
+    birthDate: null,
     height: s.height != null ? String(s.height) : '',
     sex,
     activity,

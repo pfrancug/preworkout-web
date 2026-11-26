@@ -2,7 +2,8 @@ import type { IPerson, IUserSettings } from '@lib/api';
 
 export interface PersonFormValues {
   name: string;
-  age: string;
+  /** ISO yyyy-mm-dd, or '' when not set. */
+  birthDate: string;
   height: string;
   sex: IUserSettings['sex'];
 }

@@ -104,7 +104,9 @@
       "male": "Mężczyzna",
       "female": "Kobieta",
       "age": "Wiek",
-      "agePlaceholder": "Wpisz swój wiek",
+      "birthDate": "Data urodzenia",
+      "birthDateAge": "Wiek: {{age}}",
+      "birthDateInvalid": "Wiek musi mieścić się w przedziale 10–100 lat.",
       "height": "Wzrost (cm)",
       "heightPlaceholder": "Wpisz swój wzrost"
     },

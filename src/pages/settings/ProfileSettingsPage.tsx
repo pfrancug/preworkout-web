@@ -22,6 +22,12 @@ import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
+import {
+  ageFromBirthDate,
+  birthDateError,
+  isoToday,
+} from '../../../shared/age';
+
 export const ProfileSettingsPage = () => {
   const { t } = useTranslation();
   const { settings, saveSettings } = useSettings();
@@ -40,7 +46,7 @@ export const ProfileSettingsPage = () => {
   const hasChanges = useMemo(
     () =>
       formData.name !== settings.name ||
-      formData.age !== settings.age ||
+      formData.birthDate !== settings.birthDate ||
       formData.height !== settings.height ||
       formData.sex !== settings.sex,
     [formData, settings],
@@ -48,6 +54,26 @@ export const ProfileSettingsPage = () => {
 
   const handleChange = (field: keyof IUserSettings, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const today = isoToday();
+  const birthDateIssue = formData.birthDate
+    ? birthDateError(formData.birthDate)
+    : null;
+  const computedAge = formData.birthDate
+    ? ageFromBirthDate(formData.birthDate)
+    : null;
+
+  const handleBirthDateChange = (value: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      birthDate: value || null,
+      age: value
+        ? String(ageFromBirthDate(value) ?? '')
+        : settings.birthDate
+          ? ''
+          : settings.age,
+    }));
   };
 
   const handleAvatarUpload = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -226,19 +252,34 @@ export const ProfileSettingsPage = () => {
 
           <div className={'grid gap-4 sm:grid-cols-2'}>
             <div className={'space-y-2'}>
-              <Label htmlFor={'age'}>{t('settings.fields.age')}</Label>
+              <Label htmlFor={'birthDate'}>
+                {t('settings.fields.birthDate')}
+              </Label>
 
               <Input
-                id={'age'}
-                max={'150'}
-                min={'1'}
-                placeholder={t('settings.fields.agePlaceholder')}
-                type={'number'}
-                value={formData.age}
+                id={'birthDate'}
+                max={today}
+                min={'1900-01-01'}
+                type={'date'}
+                value={formData.birthDate ?? ''}
                 onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                  handleChange('age', e.target.value)
+                  handleBirthDateChange(e.target.value)
                 }
               />
+
+              {birthDateIssue ? (
+                <p className={'text-destructive text-sm'}>
+                  {t('settings.fields.birthDateInvalid')}
+                </p>
+              ) : computedAge !== null ? (
+                <p className={'text-muted-foreground text-sm'}>
+                  {t('settings.fields.birthDateAge', { age: computedAge })}
+                </p>
+              ) : formData.age ? (
+                <p className={'text-muted-foreground text-sm'}>
+                  {t('settings.fields.birthDateAge', { age: formData.age })}
+                </p>
+              ) : null}
             </div>
 
             <div className={'space-y-2'}>
@@ -259,7 +300,10 @@ export const ProfileSettingsPage = () => {
           </div>
 
           <div className={'pt-4'}>
-            <Button disabled={!hasChanges} onClick={handleSave}>
+            <Button
+              disabled={!hasChanges || !!birthDateIssue}
+              onClick={handleSave}
+            >
               <Save className={'mr-2 h-4 w-4'} />
 
               {t('settings.saveChanges')}

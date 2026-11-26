@@ -11,6 +11,7 @@ import type { DB } from '../db.ts';
 
 import { Hono } from 'hono';
 
+import { birthDateError } from '../../shared/age.ts';
 import {
   categoriesStamp,
   diaryStamp,
@@ -31,6 +32,15 @@ import { registerReportRoutes } from './reports.ts';
 import { registerTrainingRoutes } from './training.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Error message for an invalid `birthDate` (undefined / null / '' clear it), else null. */
+const validateBirthDate = (birthDate: unknown): string | null => {
+  if (birthDate === undefined || birthDate === null || birthDate === '') {
+    return null;
+  }
+
+  return birthDateError(birthDate);
+};
 const SEXES = ['', 'male', 'female'];
 
 /** Returns an error message, or null when the person input is valid. */
@@ -61,6 +71,10 @@ const validatePersonInput = (
   }
   if (input.sex !== undefined && !SEXES.includes(input.sex)) {
     return 'Invalid sex';
+  }
+  const birthDateIssue = validateBirthDate(input.birthDate);
+  if (birthDateIssue) {
+    return birthDateIssue;
   }
   if (
     input.activity !== undefined &&
@@ -224,7 +238,12 @@ export const createDataRoutes = (
     );
   });
   person.put('/settings', async (c) => {
-    repo.saveSettings(db, c.get('personId'), await c.req.json<IUserSettings>());
+    const settings = await c.req.json<IUserSettings>();
+    const birthDateIssue = validateBirthDate(settings?.birthDate);
+    if (birthDateIssue) {
+      return c.json({ error: birthDateIssue }, 400);
+    }
+    repo.saveSettings(db, c.get('personId'), settings);
 
     return c.body(null, 204);
   });

@@ -17,14 +17,20 @@ import { Loader2, Save } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import {
+  ageFromBirthDate,
+  birthDateError,
+  isoToday,
+} from '../../../shared/age';
+
 const emptyValues: PersonFormValues = {
   name: '',
-  age: '',
+  birthDate: '',
   height: '',
   sex: '',
 };
 
-/** Create / edit a person's profile (name, sex, age, height). */
+/** Create / edit a person's profile (name, sex, birth date, height). */
 export const PersonFormDialog = ({
   open,
   person,
@@ -36,7 +42,7 @@ export const PersonFormDialog = ({
     person
       ? {
           name: person.name,
-          age: person.age,
+          birthDate: person.birthDate ?? '',
           height: person.height,
           sex: person.sex,
         }
@@ -45,7 +51,14 @@ export const PersonFormDialog = ({
   const [isSaving, setIsSaving] = useState(false);
 
   const isEdit = !!person;
-  const canSave = values.name.trim().length > 0 && !isSaving;
+  const birthDateIssue = values.birthDate
+    ? birthDateError(values.birthDate)
+    : null;
+  const canSave =
+    values.name.trim().length > 0 && !isSaving && birthDateIssue === null;
+  const computedAge = values.birthDate
+    ? ageFromBirthDate(values.birthDate)
+    : null;
 
   const handleChange = (field: keyof PersonFormValues, value: string) => {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -124,19 +137,30 @@ export const PersonFormDialog = ({
 
           <div className={'grid gap-4 sm:grid-cols-2'}>
             <div className={'space-y-2'}>
-              <Label htmlFor={'person-age'}>{t('settings.fields.age')}</Label>
+              <Label htmlFor={'person-birth-date'}>
+                {t('settings.fields.birthDate')}
+              </Label>
 
               <Input
-                id={'person-age'}
-                max={'150'}
-                min={'1'}
-                placeholder={t('settings.fields.agePlaceholder')}
-                type={'number'}
-                value={values.age}
+                id={'person-birth-date'}
+                max={isoToday()}
+                min={'1900-01-01'}
+                type={'date'}
+                value={values.birthDate}
                 onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                  handleChange('age', e.target.value)
+                  handleChange('birthDate', e.target.value)
                 }
               />
+
+              {birthDateIssue ? (
+                <p className={'text-destructive text-sm'}>
+                  {t('settings.fields.birthDateInvalid')}
+                </p>
+              ) : computedAge !== null ? (
+                <p className={'text-muted-foreground text-sm'}>
+                  {t('settings.fields.birthDateAge', { age: computedAge })}
+                </p>
+              ) : null}
             </div>
 
             <div className={'space-y-2'}>
