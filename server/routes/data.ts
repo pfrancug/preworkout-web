@@ -20,6 +20,7 @@ import {
   preferencesStamp,
 } from '../http/etag.ts';
 import * as repo from '../repository.ts';
+import { isSqliteBusy, retryIfBusy } from '../sqliteErrors.ts';
 import { getUser } from '../users.ts';
 import { registerAiRoutes } from './ai.ts';
 import { registerAnalyticsRoutes } from './analytics.ts';
@@ -264,7 +265,20 @@ export const createDataRoutes = (
       input.date = input.date.split('T')[0];
     }
 
-    return c.json(repo.upsertDiaryEntries(db, c.get('personId'), entries));
+    try {
+      const rows = await retryIfBusy(() =>
+        repo.upsertDiaryEntries(db, c.get('personId'), entries),
+      );
+
+      return c.json(rows);
+    } catch (error) {
+      if (isSqliteBusy(error)) {
+        c.header('Retry-After', '1');
+
+        return c.json({ error: 'Database is busy, try again shortly' }, 503);
+      }
+      throw error;
+    }
   });
   person.put('/diary/entries', async (c) => {
     const input = await c.req.json<repo.IDiaryPatch>();

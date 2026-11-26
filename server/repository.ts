@@ -335,32 +335,13 @@ export interface IDiaryPatch {
   completed?: boolean;
 }
 
-export const upsertDiaryEntry = (
-  db: DB,
-  personId: string,
+/** Merge a patch onto an existing diary row (or a new id) in memory. */
+const applyDiaryPatch = (
+  current: DiaryRow | undefined,
   patch: IDiaryPatch,
-): IRowData => {
+  id: number,
+): DiaryRow => {
   const date = patch.date.split('T')[0];
-  let current =
-    patch.id && patch.id > 0 ? getDiaryRow(db, personId, patch.id) : undefined;
-
-  if (!current && !(patch.id && patch.id > 0)) {
-    const found = db
-      .prepare(
-        `SELECT id FROM diary_entries
-         WHERE person_id = ? AND date = ?
-         ORDER BY id DESC LIMIT 1`,
-      )
-      .get(personId, date) as { id: number } | undefined;
-    if (found) {
-      current = getDiaryRow(db, personId, found.id);
-    }
-  }
-
-  const id =
-    current?.id ??
-    (patch.id && patch.id > 0 ? patch.id : nextDiaryId(db, personId));
-
   let weight =
     patch.weight !== undefined ? patch.weight : (current?.weight ?? null);
   let healthWeight =
@@ -408,12 +389,12 @@ export const upsertDiaryEntry = (
     }
   }
 
-  const row = {
+  return {
     id,
     date,
     weight,
     source,
-    healthWeight,
+    health_weight: healthWeight,
     kcal: patch.kcal !== undefined ? patch.kcal : (current?.kcal ?? null),
     protein:
       patch.protein !== undefined ? patch.protein : (current?.protein ?? null),
@@ -426,7 +407,9 @@ export const upsertDiaryEntry = (
           : 0
         : (current?.completed ?? 0),
   };
+};
 
+const writeDiaryRow = (db: DB, personId: string, row: DiaryRow): void => {
   db.prepare(
     `INSERT INTO diary_entries
        (person_id, id, date, weight, source, health_weight, kcal, protein, fat, carbs, completed, updated_at)
@@ -448,13 +431,42 @@ export const upsertDiaryEntry = (
     row.date,
     row.weight,
     row.source,
-    row.healthWeight,
+    row.health_weight,
     row.kcal,
     row.protein,
     row.fat,
     row.carbs,
     row.completed,
   );
+};
+
+export const upsertDiaryEntry = (
+  db: DB,
+  personId: string,
+  patch: IDiaryPatch,
+): IRowData => {
+  const date = patch.date.split('T')[0];
+  let current =
+    patch.id && patch.id > 0 ? getDiaryRow(db, personId, patch.id) : undefined;
+
+  if (!current && !(patch.id && patch.id > 0)) {
+    const found = db
+      .prepare(
+        `SELECT id FROM diary_entries
+         WHERE person_id = ? AND date = ?
+         ORDER BY id DESC LIMIT 1`,
+      )
+      .get(personId, date) as { id: number } | undefined;
+    if (found) {
+      current = getDiaryRow(db, personId, found.id);
+    }
+  }
+
+  const id =
+    current?.id ??
+    (patch.id && patch.id > 0 ? patch.id : nextDiaryId(db, personId));
+
+  writeDiaryRow(db, personId, applyDiaryPatch(current, patch, id));
 
   const saved = getDiaryRow(db, personId, id);
   if (!saved) {
@@ -464,15 +476,48 @@ export const upsertDiaryEntry = (
   return toDiary(saved);
 };
 
-/** Save many diary patches in one transaction (Health import). */
+/** Save many diary patches in one transaction (Health import). Idempotent by date. */
 export const upsertDiaryEntries = (
   db: DB,
   personId: string,
   patches: IDiaryPatch[],
 ): IRowData[] =>
-  db.transaction(() =>
-    patches.map((patch) => upsertDiaryEntry(db, personId, patch)),
-  )();
+  db.transaction(() => {
+    const existing = db
+      .prepare(
+        `SELECT id, date, weight, source, health_weight, kcal, protein, fat, carbs, completed
+         FROM diary_entries WHERE person_id = ?`,
+      )
+      .all(personId) as DiaryRow[];
+    const byId = new Map(existing.map((row) => [row.id, row]));
+    const byDate = new Map<string, DiaryRow>();
+    for (const row of existing) {
+      const previous = byDate.get(row.date);
+      if (!previous || previous.id < row.id) {
+        byDate.set(row.date, row);
+      }
+    }
+
+    let nextId = nextDiaryId(db, personId);
+    const written: IRowData[] = [];
+    for (const patch of patches) {
+      const date = patch.date.split('T')[0];
+      const current =
+        patch.id && patch.id > 0 ? byId.get(patch.id) : byDate.get(date);
+      const id =
+        current?.id ?? (patch.id && patch.id > 0 ? patch.id : nextId++);
+      const row = applyDiaryPatch(current, { ...patch, date }, id);
+      writeDiaryRow(db, personId, row);
+      byId.set(id, row);
+      const previous = byDate.get(row.date);
+      if (!previous || previous.id <= id) {
+        byDate.set(row.date, row);
+      }
+      written.push(toDiary(row));
+    }
+
+    return written;
+  })();
 
 export const deleteDiaryEntry = (
   db: DB,
