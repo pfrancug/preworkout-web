@@ -95,7 +95,7 @@ export const categoriesStamp = (db: DB, personId: string): string =>
 export const diaryStamp = (db: DB, personId: string): string =>
   countStamp(
     db,
-    `SELECT COUNT(*) AS count, MAX(date) || ':' || MAX(id) AS updatedAt
+    `SELECT COUNT(*) AS count, MAX(updated_at) AS updatedAt
      FROM diary_entries WHERE person_id = ?`,
     [personId],
   );

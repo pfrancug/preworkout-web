@@ -271,7 +271,19 @@ interface DiaryRow {
   fat: number | null;
   carbs: number | null;
   completed: number;
+  updated_at?: string;
 }
+
+const toDiary = (r: DiaryRow): IRowData => ({
+  id: r.id,
+  date: r.date,
+  weight: r.weight,
+  kcal: r.kcal,
+  protein: r.protein,
+  fat: r.fat,
+  carbs: r.carbs,
+  completed: r.completed === 1,
+});
 
 export const getDiary = (db: DB, personId: string): IRowData[] =>
   (
@@ -281,7 +293,129 @@ export const getDiary = (db: DB, personId: string): IRowData[] =>
          FROM diary_entries WHERE person_id = ? ORDER BY date, id`,
       )
       .all(personId) as DiaryRow[]
-  ).map((r) => ({ ...r, completed: r.completed === 1 }));
+  ).map(toDiary);
+
+const getDiaryRow = (
+  db: DB,
+  personId: string,
+  id: number,
+): DiaryRow | undefined =>
+  db
+    .prepare(
+      `SELECT id, date, weight, kcal, protein, fat, carbs, completed
+       FROM diary_entries WHERE person_id = ? AND id = ?`,
+    )
+    .get(personId, id) as DiaryRow | undefined;
+
+const nextDiaryId = (db: DB, personId: string): number => {
+  const row = db
+    .prepare(
+      'SELECT COALESCE(MAX(id), 0) AS maxId FROM diary_entries WHERE person_id = ?',
+    )
+    .get(personId) as { maxId: number | bigint };
+
+  return Number(row.maxId) + 1;
+};
+
+/** Fields omitted on an existing row are left unchanged. */
+export interface IDiaryPatch {
+  id?: number;
+  date: string;
+  weight?: number | null;
+  kcal?: number | null;
+  protein?: number | null;
+  fat?: number | null;
+  carbs?: number | null;
+  completed?: boolean;
+}
+
+export const upsertDiaryEntry = (
+  db: DB,
+  personId: string,
+  patch: IDiaryPatch,
+): IRowData => {
+  const date = patch.date.split('T')[0];
+  let current =
+    patch.id && patch.id > 0 ? getDiaryRow(db, personId, patch.id) : undefined;
+
+  if (!current && !(patch.id && patch.id > 0) && patch.weight != null) {
+    const found = db
+      .prepare(
+        `SELECT id FROM diary_entries
+         WHERE person_id = ? AND date = ? AND weight IS NOT NULL
+         ORDER BY id DESC LIMIT 1`,
+      )
+      .get(personId, date) as { id: number } | undefined;
+    if (found) {
+      current = getDiaryRow(db, personId, found.id);
+    }
+  }
+
+  const id =
+    current?.id ??
+    (patch.id && patch.id > 0 ? patch.id : nextDiaryId(db, personId));
+  const row = {
+    id,
+    date,
+    weight:
+      patch.weight !== undefined ? patch.weight : (current?.weight ?? null),
+    kcal: patch.kcal !== undefined ? patch.kcal : (current?.kcal ?? null),
+    protein:
+      patch.protein !== undefined ? patch.protein : (current?.protein ?? null),
+    fat: patch.fat !== undefined ? patch.fat : (current?.fat ?? null),
+    carbs: patch.carbs !== undefined ? patch.carbs : (current?.carbs ?? null),
+    completed:
+      patch.completed !== undefined
+        ? patch.completed
+          ? 1
+          : 0
+        : (current?.completed ?? 0),
+  };
+
+  db.prepare(
+    `INSERT INTO diary_entries
+       (person_id, id, date, weight, kcal, protein, fat, carbs, completed, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+     ON CONFLICT(person_id, id) DO UPDATE SET
+       date = excluded.date,
+       weight = excluded.weight,
+       kcal = excluded.kcal,
+       protein = excluded.protein,
+       fat = excluded.fat,
+       carbs = excluded.carbs,
+       completed = excluded.completed,
+       updated_at = excluded.updated_at`,
+  ).run(
+    personId,
+    row.id,
+    row.date,
+    row.weight,
+    row.kcal,
+    row.protein,
+    row.fat,
+    row.carbs,
+    row.completed,
+  );
+
+  const saved = getDiaryRow(db, personId, id);
+  if (!saved) {
+    throw new Error('Failed to save diary entry');
+  }
+
+  return toDiary(saved);
+};
+
+export const deleteDiaryEntry = (
+  db: DB,
+  personId: string,
+  id: number,
+): boolean => {
+  const result = db
+    .prepare('DELETE FROM diary_entries WHERE person_id = ? AND id = ?')
+    .run(personId, id);
+
+  return result.changes > 0;
+};
 
 /** Replace the whole diary of a person (the client saves the full table). */
 export const replaceDiary = (
@@ -291,8 +425,8 @@ export const replaceDiary = (
 ): void => {
   const insert = db.prepare(
     `INSERT INTO diary_entries
-       (person_id, id, date, weight, kcal, protein, fat, carbs, completed)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (person_id, id, date, weight, kcal, protein, fat, carbs, completed, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
   );
   db.transaction(() => {
     db.prepare('DELETE FROM diary_entries WHERE person_id = ?').run(personId);

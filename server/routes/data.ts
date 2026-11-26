@@ -75,6 +75,41 @@ const validatePersonInput = (
   return null;
 };
 
+const isOptionalNumber = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  (typeof value === 'number' && Number.isFinite(value));
+
+/** Returns an error message, or null when the diary patch is valid. */
+const validateDiaryPatch = (input: repo.IDiaryPatch): string | null => {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return 'Invalid entry';
+  }
+  const date = input.date?.split('T')[0];
+  if (!DATE_RE.test(date ?? '')) {
+    return 'Invalid date';
+  }
+  if (
+    input.id !== undefined &&
+    input.id !== null &&
+    (typeof input.id !== 'number' ||
+      !Number.isInteger(input.id) ||
+      input.id < 0)
+  ) {
+    return 'Invalid id';
+  }
+  for (const field of ['weight', 'kcal', 'protein', 'fat', 'carbs'] as const) {
+    if (!isOptionalNumber(input[field])) {
+      return `Invalid ${field}`;
+    }
+  }
+  if (input.completed !== undefined && typeof input.completed !== 'boolean') {
+    return 'Invalid completed';
+  }
+
+  return null;
+};
+
 /**
  * REST CRUD for the app data, all scoped to one person of the signed-in
  * account: `/api/people/:personId/...` (404 for another account's person).
@@ -197,6 +232,27 @@ export const createDataRoutes = (
       return c.json({ error: 'Expected an array of rows' }, 400);
     }
     repo.replaceDiary(db, c.get('personId'), rows);
+
+    return c.body(null, 204);
+  });
+  person.put('/diary/entries', async (c) => {
+    const input = await c.req.json<repo.IDiaryPatch>();
+    const error = validateDiaryPatch(input);
+    if (error) {
+      return c.json({ error }, 400);
+    }
+    input.date = input.date.split('T')[0];
+
+    return c.json(repo.upsertDiaryEntry(db, c.get('personId'), input));
+  });
+  person.delete('/diary/entries/:entryId', (c) => {
+    const id = Number(c.req.param('entryId'));
+    if (!Number.isInteger(id) || id < 1) {
+      return c.json({ error: 'Invalid id' }, 400);
+    }
+    if (!repo.deleteDiaryEntry(db, c.get('personId'), id)) {
+      return c.json({ error: 'Not found' }, 404);
+    }
 
     return c.body(null, 204);
   });

@@ -2,6 +2,8 @@ import { AuthGate } from '@components/AuthGate';
 import { Toaster } from '@components/ui/sonner';
 import { ActivePersonProvider } from '@contexts/ActivePersonProvider';
 import { PersonScope } from '@contexts/PersonScope';
+import { PrivacyPage } from '@pages/legal/PrivacyPage';
+import { SupportPage } from '@pages/legal/SupportPage';
 import { useEffect } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 
@@ -20,7 +22,18 @@ const Root = () => (
   </>
 );
 
-const router = createBrowserRouter([{ path: '*', element: <Root /> }]);
+const router = createBrowserRouter([
+  { path: '/privacy', element: <PrivacyPage /> },
+  { path: '/support', element: <SupportPage /> },
+  {
+    path: '*',
+    element: (
+      <AuthGate>
+        <Root />
+      </AuthGate>
+    ),
+  },
+]);
 
 export const App = () => {
   useEffect(() => {
@@ -34,9 +47,5 @@ export const App = () => {
     }
   }, []);
 
-  return (
-    <AuthGate>
-      <RouterProvider router={router} />
-    </AuthGate>
-  );
+  return <RouterProvider router={router} />;
 };
