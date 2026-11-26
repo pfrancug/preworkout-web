@@ -2,8 +2,9 @@
  * Snapshot every Turso data table to backups/ before a schema change.
  * Uses DATABASE_URL + DATABASE_TOKEN from .env (never printed). Pending
  * migrations are NOT applied here (empty MIGRATIONS_DIR), so the snapshot is
- * the state before the next deploy migrates. The embedded replica file
- * (`replica-tmp.db`) in the same folder is a full copy of the database too.
+ * the state before the next deploy migrates. Tables are read over a direct
+ * Turso connection and written as JSON (no embedded replica, so a backup
+ * does not count against the monthly sync quota).
  *
  *   npx tsx scripts/backup-data.ts
  */
@@ -23,7 +24,6 @@ const stamp = new Date()
 const dir = join(projectRoot, 'backups', `turso-${stamp}`);
 mkdirSync(dir, { recursive: true });
 
-process.env.DATABASE_REPLICA_PATH = join(dir, 'replica-tmp.db');
 process.env.MIGRATIONS_DIR = mkdtempSync(join(tmpdir(), 'no-migrations-'));
 
 const { db } = openDatabase();

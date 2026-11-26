@@ -2,18 +2,21 @@ import type Database from 'better-sqlite3';
 
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, resolve } from 'node:path';
 
 import { projectRoot } from './env.ts';
 
 /**
  * The app talks to SQLite through a better-sqlite3-compatible API provided by
  * `libsql`. Local dev and Vercel both use Turso (`DATABASE_URL` +
- * `DATABASE_TOKEN`): remote URLs (`libsql://`, `https://`, `http://`) open an
- * embedded replica — reads come from a local copy, writes go to the Turso
- * primary. `file:` URLs open a plain local libSQL file (scripts only).
- * The URL and token are never logged.
+ * `DATABASE_TOKEN`). Remote URLs (`libsql://`, `https://`, `http://`) open a
+ * direct connection to the Turso primary by default. That avoids Turso
+ * "Embedded Syncs" (page-level replica traffic, billed in GB / month): on
+ * Vercel the replica lived in /tmp, so every cold start downloaded the whole
+ * database, and `scripts/backup-data.ts` did the same for each snapshot.
+ * Set `DATABASE_EMBEDDED_REPLICA=1` to opt back into a local replica
+ * (keep `DATABASE_REPLICA_PATH` on a persistent file). `file:` URLs open a
+ * plain local libSQL file (scripts only). The URL and token are never logged.
  */
 export type DB = Database.Database;
 
@@ -149,12 +152,18 @@ const isNamedParams = (
 const syncMinIntervalMs = (): number => {
   const raw = process.env.DATABASE_SYNC_MIN_MS?.trim();
   if (raw === undefined || raw === '') {
-    return 2000;
+    // Opt-in replicas only. 30 s is enough to see writes from another
+    // instance without pulling pages on every request.
+    return 30_000;
   }
   const n = Number(raw);
 
-  return Number.isFinite(n) && n >= 0 ? n : 2000;
+  return Number.isFinite(n) && n >= 0 ? n : 30_000;
 };
+
+/** Off by default: a serverless or one-shot replica is a full database download, counted as sync usage. */
+const wantsEmbeddedReplica = (): boolean =>
+  process.env.DATABASE_EMBEDDED_REPLICA?.trim() === '1';
 
 const createSync = (raw: {
   sync: () => unknown;
@@ -287,7 +296,7 @@ export interface IOpenedDatabase {
   /** Local file, or the replica file for an embedded replica (never the URL). */
   path: string;
   applied: string[];
-  /** Pull newest Turso writes if the last pull is older than DATABASE_SYNC_MIN_MS (default 2 s). */
+  /** Pull newest Turso writes if the last pull is older than DATABASE_SYNC_MIN_MS (default 30 s, replica mode only). */
   sync: () => void;
   /** Pull newest Turso writes now (e.g. a session another instance just created). */
   syncNow: () => void;
@@ -312,12 +321,29 @@ const openLibsql = (url: string): IOpenedDatabase => {
     };
   }
 
+  const authToken = process.env.DATABASE_TOKEN?.trim() ?? '';
+
+  if (!wantsEmbeddedReplica()) {
+    // Direct primary: reads and writes go to Turso over HTTP, no sync bytes.
+    const raw = new Libsql(url, { authToken });
+    const db = wrapLibsql(raw);
+    db.pragma('foreign_keys = ON');
+
+    return {
+      db,
+      path: 'remote DATABASE_URL',
+      applied: migrate(db),
+      sync: () => {},
+      syncNow: () => {},
+    };
+  }
+
   const replica =
     process.env.DATABASE_REPLICA_PATH?.trim() ||
-    join(tmpdir(), 'preworkout-replica.db');
+    resolve(projectRoot, 'data', 'preworkout-replica.db');
   mkdirSync(dirname(replica), { recursive: true });
   const raw = new Libsql(replica, {
-    authToken: process.env.DATABASE_TOKEN?.trim() ?? '',
+    authToken,
     syncUrl: url,
   });
   const { syncNow, syncIfStale } = createSync(

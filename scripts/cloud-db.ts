@@ -37,14 +37,7 @@ if (!process.env.DATABASE_URL?.trim()) {
   fail('DATABASE_URL is not set (.env)');
 }
 
-const openCloud = () => {
-  process.env.DATABASE_REPLICA_PATH ??= join(
-    mkdtempSync(join(tmpdir(), 'preworkout-cloud-')),
-    'replica.db',
-  );
-
-  return openDatabase();
-};
+const openCloud = () => openDatabase();
 
 /** Data tables (no sqlite_*, schema_migrations, FTS tables + their shadow tables). */
 const dataTables = (db: DB): string[] => {
