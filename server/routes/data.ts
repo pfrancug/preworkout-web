@@ -11,6 +11,14 @@ import type { DB } from '../db.ts';
 
 import { Hono } from 'hono';
 
+import {
+  categoriesStamp,
+  diaryStamp,
+  jsonWithEtag,
+  peopleStamp,
+  personStamp,
+  preferencesStamp,
+} from '../http/etag.ts';
 import * as repo from '../repository.ts';
 import { getUser } from '../users.ts';
 import { registerAiRoutes } from './ai.ts';
@@ -60,9 +68,13 @@ export const createDataRoutes = (
 ) => {
   const app = new Hono();
 
-  app.get('/preferences', (c) =>
-    c.json(repo.getPreferences(db, c.get('userId'))),
-  );
+  app.get('/preferences', (c) => {
+    const userId = c.get('userId');
+
+    return jsonWithEtag(c, preferencesStamp(db, userId), () =>
+      repo.getPreferences(db, userId),
+    );
+  });
 
   app.put('/preferences', async (c) => {
     const prefs = await c.req.json<IUserPreferences>();
@@ -92,7 +104,7 @@ export const createDataRoutes = (
       people = repo.listPeople(db, userId);
     }
 
-    return c.json(people);
+    return jsonWithEtag(c, peopleStamp(db, userId), people);
   });
   app.post('/people', async (c) => {
     const input = await c.req.json<IPersonInput>();
@@ -115,7 +127,13 @@ export const createDataRoutes = (
     await next();
   });
 
-  person.get('/', (c) => c.json(repo.getPerson(db, c.get('personId'))));
+  person.get('/', (c) => {
+    const personId = c.get('personId');
+
+    return jsonWithEtag(c, personStamp(db, personId), () =>
+      repo.getPerson(db, personId),
+    );
+  });
   person.patch('/', async (c) => {
     const input = await c.req.json<IPersonInput>();
     const error = validatePersonInput(input, false);
@@ -135,9 +153,13 @@ export const createDataRoutes = (
   });
 
   // Settings (profile)
-  person.get('/settings', (c) =>
-    c.json(repo.getSettings(db, c.get('personId'))),
-  );
+  person.get('/settings', (c) => {
+    const personId = c.get('personId');
+
+    return jsonWithEtag(c, personStamp(db, personId), () =>
+      repo.getSettings(db, personId),
+    );
+  });
   person.put('/settings', async (c) => {
     repo.saveSettings(db, c.get('personId'), await c.req.json<IUserSettings>());
 
@@ -145,7 +167,13 @@ export const createDataRoutes = (
   });
 
   // Diary
-  person.get('/diary', (c) => c.json(repo.getDiary(db, c.get('personId'))));
+  person.get('/diary', (c) => {
+    const personId = c.get('personId');
+
+    return jsonWithEtag(c, diaryStamp(db, personId), () =>
+      repo.getDiary(db, personId),
+    );
+  });
   person.put('/diary', async (c) => {
     const rows = await c.req.json<IRowData[]>();
     if (!Array.isArray(rows)) {
@@ -157,9 +185,13 @@ export const createDataRoutes = (
   });
 
   // Activity categories
-  person.get('/categories', (c) =>
-    c.json(repo.getCategories(db, c.get('personId'))),
-  );
+  person.get('/categories', (c) => {
+    const personId = c.get('personId');
+
+    return jsonWithEtag(c, categoriesStamp(db, personId), () =>
+      repo.getCategories(db, personId),
+    );
+  });
   person.put('/categories', async (c) => {
     const categories = await c.req.json<IActivityCategory[]>();
     if (!Array.isArray(categories)) {

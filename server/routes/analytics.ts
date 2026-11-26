@@ -21,6 +21,7 @@ import {
   muscleBalance,
   resolveRange,
 } from '../analytics/index.ts';
+import { goalHistoryStamp, goalStamp, jsonWithEtag } from '../http/etag.ts';
 
 const goalValue = z.number().positive().max(20_000).nullable();
 
@@ -83,11 +84,21 @@ export const registerAnalyticsRoutes = (person: PersonApp, db: DB) => {
     );
   });
 
-  person.get('/goals', (c) => c.json(getGoal(db, c.get('personId'))));
+  person.get('/goals', (c) => {
+    const personId = c.get('personId');
 
-  person.get('/goals/history', (c) =>
-    c.json(goalHistory(db, c.get('personId'))),
-  );
+    return jsonWithEtag(c, goalStamp(db, personId), () =>
+      getGoal(db, personId),
+    );
+  });
+
+  person.get('/goals/history', (c) => {
+    const personId = c.get('personId');
+
+    return jsonWithEtag(c, goalHistoryStamp(db, personId), () =>
+      goalHistory(db, personId),
+    );
+  });
 
   person.put('/goals', async (c) => {
     const parsed = goalSchema.safeParse(await c.req.json().catch(() => null));

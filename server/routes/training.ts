@@ -19,6 +19,12 @@ import {
   workoutInputSchema,
 } from '../../shared/training.ts';
 import { searchExerciseRows } from '../ai/knowledge.ts';
+import {
+  ifFresh,
+  jsonWithEtag,
+  workoutsStamp,
+  workoutStamp,
+} from '../http/etag.ts';
 import * as exercisesRepo from '../training/exercises.ts';
 import * as plansRepo from '../training/plans.ts';
 import * as sourcesRepo from '../training/sources.ts';
@@ -367,15 +373,25 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
       return c.json({ error: 'Invalid date range' }, 400);
     }
 
-    return c.json(workoutsRepo.listWorkouts(db, c.get('personId'), from, to));
+    const personId = c.get('personId');
+
+    return jsonWithEtag(c, workoutsStamp(db, personId, from, to), () =>
+      workoutsRepo.listWorkouts(db, personId, from, to),
+    );
   });
 
   person.get('/workouts/:workoutId', (c) => {
-    const workout = workoutsRepo.getWorkout(
-      db,
-      c.get('personId'),
-      c.req.param('workoutId'),
-    );
+    const personId = c.get('personId');
+    const workoutId = c.req.param('workoutId');
+    const etag = workoutStamp(db, personId, workoutId);
+    if (!etag) {
+      return c.json({ error: 'Workout not found' }, 404);
+    }
+    const fresh = ifFresh(c, etag);
+    if (fresh) {
+      return fresh;
+    }
+    const workout = workoutsRepo.getWorkout(db, personId, workoutId);
 
     return workout
       ? c.json(workout)
@@ -466,6 +482,14 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
       c.req.param('workoutId'),
       parsed.data,
     );
+
+    const etag = workoutStamp(db, c.get('personId'), c.req.param('workoutId'));
+    if (etag) {
+      const fresh = ifFresh(c, etag);
+      if (fresh) {
+        return fresh;
+      }
+    }
 
     return workout
       ? c.json(workout)
