@@ -376,6 +376,7 @@ export const upsertDiaryEntry = (
       const incoming = patch.healthWeight ?? patch.weight;
       if (
         incoming != null &&
+        current.health_weight == null &&
         Math.abs((current.weight ?? 0) - incoming) < 0.05
       ) {
         // Same number as a previous untagged import: treat it as Health.
