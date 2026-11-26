@@ -32,3 +32,6 @@ data/
 
 # Local Turso / SQLite data backups
 backups/
+
+# Generated Turso usage reports
+reports/

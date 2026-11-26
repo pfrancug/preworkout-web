@@ -9,6 +9,7 @@
     "build:vercel": "node scripts/build-vercel.mjs",
     "compare:models": "tsx scripts/compare-models.ts",
     "db:cloud": "tsx scripts/cloud-db.ts",
+    "db:usage": "tsx scripts/turso-usage.ts",
     "dev": "vite",
     "dev:all": "concurrently -k -n web,api -c cyan,magenta \"npm:dev\" \"npm:dev:server\"",
     "dev:server": "tsx watch server/index.ts",
