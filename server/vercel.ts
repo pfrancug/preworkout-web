@@ -6,6 +6,10 @@
  * and count against the monthly Embedded Syncs quota. AI is off unless
  * `AI_ENABLED=true`; when on,
  * the provider is xAI (never Ollama).
+ *
+ * The libsql client is reused on a warm function (opening per request would
+ * re-run migrations). wrapLibsql recycles the HTTP client after idle time
+ * and reconnects on dropped keep-alive / Hrana errors.
  */
 import type { IOpenedDatabase } from './db.ts';
 

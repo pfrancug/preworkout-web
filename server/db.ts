@@ -5,6 +5,11 @@ import { createRequire } from 'node:module';
 import { dirname, isAbsolute, resolve } from 'node:path';
 
 import { projectRoot } from './env.ts';
+import {
+  isConnectionError,
+  isSqliteBusy,
+  retryIfTransientSync,
+} from './sqliteErrors.ts';
 
 /**
  * The app talks to SQLite through a better-sqlite3-compatible API provided by
@@ -38,8 +43,8 @@ export const resolveDbPath = (): string => {
 /** Apply pending `db/migrations/*.sql` files in name order, each in a transaction. */
 const migrate = (db: DB): string[] => {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
-    name TEXT PRIMARY KEY,
-    applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    name TEXTihRIMARY KEY,
+    applied_at TEXTiNOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
   )`);
 
   const applied = new Set(
@@ -165,12 +170,29 @@ const syncMinIntervalMs = (): number => {
 const wantsEmbeddedReplica = (): boolean =>
   process.env.DATABASE_EMBEDDED_REPLICA?.trim() === '1';
 
-const createSync = (raw: {
-  sync: () => unknown;
-}): { syncNow: () => void; syncIfStale: () => void } => {
+/**
+ * Recycle a reused Turso HTTP client after this idle time. A warm Vercel
+ * function otherwise keeps a keep-alive socket that Turso may already have
+ * closed, which surfaces as Hrana "connection closed before message completed".
+ */
+const idleReconnectMs = (): number => {
+  const raw = process.env.DATABASE_IDLE_RECONNECT_MS?.trim();
+  if (raw === undefined || raw === '') {
+    return 45_000;
+  }
+  const n = Number(raw);
+
+  return Number.isFinite(n) && n >= 0 ? n : 45_000;
+};
+
+const createSync = (
+  getRaw: () => {
+    sync: () => unknown;
+  },
+): { syncNow: () => void; syncIfStale: () => void } => {
   let last = 0;
   const syncNow = () => {
-    raw.sync();
+    getRaw().sync();
     last = Date.now();
   };
   const syncIfStale = () => {
@@ -183,6 +205,8 @@ const createSync = (raw: {
   return { syncNow, syncIfStale };
 };
 
+type Connection = { raw: DB };
+
 /**
  * Make a libsql connection behave like better-sqlite3 for this app:
  * - a fresh native statement per execution: libsql 0.5 returns wrong rows when
@@ -192,14 +216,59 @@ const createSync = (raw: {
  * - embedded replica (`sync` given): after a write outside a transaction the
  *   next read first pulls from the primary, so a request reads its own writes
  *   (e.g. INSERT then SELECT the new row). Inside a transaction libsql already
- *   runs everything on the primary.
+ *   runs everything on the primary;
+ * - retry transient Turso errors (dropped Hrana/HTTP connections, SQLITE_BUSY)
+ *   with a short backoff. Reads and `prepare` always retry; writes retry a
+ *   lock, and retry a connection error only when it failed before the
+ *   statement ran (safe). A remaining failure is mapped to 503 by the app.
+ * - on a connection error, replace the underlying client so the retry does
+ *   not reuse a dead keep-alive socket. The returned object stays stable
+ *   across reconnects (Vercel reuses one client per warm function).
  */
-const wrapLibsql = (db: DB, sync?: () => void): DB => {
+const wrapLibsql = (
+  conn: Connection,
+  options?: {
+    sync?: () => void;
+    reconnect?: () => void;
+  },
+): DB => {
+  const sync = options?.sync;
+  const reconnect = options?.reconnect;
   let dirty = false;
+  let lastUsed = Date.now();
+
+  const touch = () => {
+    lastUsed = Date.now();
+  };
+
+  const recycleIfIdle = () => {
+    const limit = idleReconnectMs();
+    if (!reconnect || limit === 0) {
+      return;
+    }
+    if (Date.now() - lastUsed < limit) {
+      return;
+    }
+    if (conn.raw.inTransaction) {
+      return;
+    }
+    reconnect();
+    touch();
+  };
+
+  const onConnectionRetry = (error: unknown) => {
+    if (!reconnect || !isConnectionError(error) || conn.raw.inTransaction) {
+      return;
+    }
+    console.warn('libsql: reconnecting after a transient connection error');
+    reconnect();
+    touch();
+  };
+
   const fresh = () => {
-    if (sync && dirty && !db.inTransaction) {
+    if (sync && dirty && !conn.raw.inTransaction) {
       dirty = false;
-      sync();
+      retryIfTransientSync(() => sync(), { onRetry: onConnectionRetry });
     }
   };
   const written = () => {
@@ -208,16 +277,18 @@ const wrapLibsql = (db: DB, sync?: () => void): DB => {
     }
   };
 
-  const exec = db.exec.bind(db);
-  db.exec = ((source: string) => {
-    const result = exec(source);
+  const exec = (source: string) => {
+    recycleIfIdle();
+    const result = retryIfTransientSync(() => conn.raw.exec(source), {
+      shouldRetry: (error) => isSqliteBusy(error),
+    });
     written();
+    touch();
 
     return result;
-  }) as typeof db.exec;
+  };
 
-  const prepare = db.prepare.bind(db);
-  db.prepare = ((source: string) => {
+  const prepare = (source: string) => {
     // libsql panics (crashing the process) on named parameters in writes sent
     // to the primary, so named parameters are rewritten to positional ones.
     const positional = toPositional(source);
@@ -225,34 +296,53 @@ const wrapLibsql = (db: DB, sync?: () => void): DB => {
       positional.names.length > 0 && isNamedParams(params)
         ? positional.names.map((name) => params[0][name] ?? null)
         : params;
-    // Fail fast on SQL errors, like better-sqlite3.
-    prepare(positional.sql);
     let pluck = false;
-    let raw = false;
+    let rawMode = false;
     const native = (): RawStatement => {
-      const stmt = prepare(positional.sql);
-      if (pluck) {
-        stmt.pluck(true);
-      }
-      if (raw) {
-        stmt.raw(true);
-      }
+      recycleIfIdle();
+      const stmt = retryIfTransientSync(
+        () => {
+          const created = conn.raw.prepare(positional.sql) as RawStatement;
+          if (pluck) {
+            created.pluck(true);
+          }
+          if (rawMode) {
+            created.raw(true);
+          }
+
+          return created;
+        },
+        { onRetry: onConnectionRetry },
+      );
+      touch();
 
       return stmt;
     };
+    // Fail fast on SQL errors, like better-sqlite3.
+    native();
     const facade = {
       source,
       run: (...params: unknown[]) => {
-        const result = native().run(...bind(params));
+        // prepare is retried (including reconnect); run itself only retries a
+        // busy lock, so a mid-flight write is not applied twice.
+        const stmt = native();
+        const result = retryIfTransientSync(() => stmt.run(...bind(params)), {
+          shouldRetry: (error) => isSqliteBusy(error),
+        });
         written();
+        touch();
 
         return result;
       },
       get: (...params: unknown[]) => {
         fresh();
-        const row = native().get(...bind(params)) as
-          | Record<string, unknown>
-          | undefined;
+        const row = retryIfTransientSync(
+          () =>
+            native().get(...bind(params)) as
+              | Record<string, unknown>
+              | undefined,
+          { onRetry: onConnectionRetry },
+        );
         if (row === null || row === undefined) {
           return undefined;
         }
@@ -266,12 +356,16 @@ const wrapLibsql = (db: DB, sync?: () => void): DB => {
       all: (...params: unknown[]) => {
         fresh();
 
-        return native().all(...bind(params));
+        return retryIfTransientSync(() => native().all(...bind(params)), {
+          onRetry: onConnectionRetry,
+        });
       },
       iterate: (...params: unknown[]) => {
         fresh();
 
-        return native().iterate(...bind(params));
+        return retryIfTransientSync(() => native().iterate(...bind(params)), {
+          onRetry: onConnectionRetry,
+        });
       },
       pluck: (toggle = true) => {
         pluck = toggle;
@@ -279,16 +373,68 @@ const wrapLibsql = (db: DB, sync?: () => void): DB => {
         return facade;
       },
       raw: (toggle = true) => {
-        raw = toggle;
+        rawMode = toggle;
 
         return facade;
       },
     };
 
     return facade as unknown as RawStatement;
-  }) as typeof db.prepare;
+  };
 
-  return db;
+  const close = () => {
+    const raw = conn.raw as DB & { close?: () => void };
+    raw.close?.();
+  };
+
+  const pragma = (...args: unknown[]) => {
+    recycleIfIdle();
+    const result = retryIfTransientSync(
+      () => (conn.raw.pragma as (...pragmaArgs: unknown[]) => unknown)(...args),
+      { onRetry: onConnectionRetry },
+    );
+    touch();
+
+    return result;
+  };
+
+  const transaction = (fn: (...fnArgs: never[]) => unknown) =>
+    conn.raw.transaction(fn);
+
+  return new Proxy(conn.raw, {
+    get(_target, prop) {
+      switch (prop) {
+        case 'prepare':
+          return prepare;
+        case 'exec':
+          return exec;
+        case 'pragma':
+          return pragma;
+        case 'transaction':
+          return transaction;
+        case 'close':
+          return close;
+        case 'inTransaction':
+          return conn.raw.inTransaction;
+        default: {
+          const value = Reflect.get(conn.raw, prop, conn.raw);
+
+          return typeof value === 'function'
+            ? (value as (...fnArgs: unknown[]) => unknown).bind(conn.raw)
+            : value;
+        }
+      }
+    },
+  }) as DB;
+};
+
+const closeQuietly = (db: DB): void => {
+  try {
+    const raw = db as DB & { close?: () => void };
+    raw.close?.();
+  } catch {
+    // The previous client may already be dead.
+  }
 };
 
 export interface IOpenedDatabase {
@@ -309,7 +455,15 @@ const openLibsql = (url: string): IOpenedDatabase => {
     const file = url.slice('file:'.length);
     const path = isAbsolute(file) ? file : resolve(projectRoot, file);
     mkdirSync(dirname(path), { recursive: true });
-    const db = wrapLibsql(new Libsql(path));
+    const openRaw = () => new Libsql(path);
+    const conn: Connection = { raw: openRaw() };
+    const db = wrapLibsql(conn, {
+      reconnect: () => {
+        closeQuietly(conn.raw);
+        conn.raw = openRaw();
+        conn.raw.pragma('foreign_keys = ON');
+      },
+    });
     db.pragma('foreign_keys = ON');
 
     return {
@@ -325,14 +479,23 @@ const openLibsql = (url: string): IOpenedDatabase => {
 
   if (!wantsEmbeddedReplica()) {
     // Direct primary: reads and writes go to Turso over HTTP, no sync bytes.
-    const raw = new Libsql(url, { authToken });
-    const db = wrapLibsql(raw);
+    // The client is reused on a warm Vercel function; wrapLibsql reconnects
+    // when a keep-alive socket is dropped or has sat idle too long.
+    const openRaw = () => new Libsql(url, { authToken });
+    const conn: Connection = { raw: openRaw() };
+    const db = wrapLibsql(conn, {
+      reconnect: () => {
+        closeQuietly(conn.raw);
+        conn.raw = openRaw();
+        conn.raw.pragma('foreign_keys = ON');
+      },
+    });
     db.pragma('foreign_keys = ON');
 
     return {
       db,
       path: 'remote DATABASE_URL',
-      applied: migrate(db),
+      applied: retryIfTransientSync(() => migrate(db)),
       sync: () => {},
       syncNow: () => {},
     };
@@ -342,25 +505,37 @@ const openLibsql = (url: string): IOpenedDatabase => {
     process.env.DATABASE_REPLICA_PATH?.trim() ||
     resolve(projectRoot, 'data', 'preworkout-replica.db');
   mkdirSync(dirname(replica), { recursive: true });
-  const raw = new Libsql(replica, {
-    authToken,
-    syncUrl: url,
-  });
+  const openRaw = () =>
+    new Libsql(replica, {
+      authToken,
+      syncUrl: url,
+    });
+  const conn: Connection = { raw: openRaw() };
   const { syncNow, syncIfStale } = createSync(
-    raw as unknown as { sync: () => unknown },
+    () => conn.raw as unknown as { sync: () => unknown },
   );
   // After a local write, the next read must pull from the primary so the
   // request sees its own change. beforeRequest uses the throttled variant.
-  const db = wrapLibsql(raw, syncNow);
+  const db = wrapLibsql(conn, {
+    sync: syncNow,
+    reconnect: () => {
+      closeQuietly(conn.raw);
+      conn.raw = openRaw();
+      retryIfTransientSync(() =>
+        (conn.raw as unknown as { sync: () => unknown }).sync(),
+      );
+      conn.raw.pragma('foreign_keys = ON');
+    },
+  });
   syncNow();
   db.pragma('foreign_keys = ON');
 
   return {
     db,
     path: `${replica} (embedded replica of DATABASE_URL)`,
-    applied: migrate(db),
-    sync: syncIfStale,
-    syncNow,
+    applied: retryIfTransientSync(() => migrate(db)),
+    sync: () => retryIfTransientSync(() => syncIfStale()),
+    syncNow: () => retryIfTransientSync(() => syncNow()),
   };
 };
 

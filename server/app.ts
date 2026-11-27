@@ -12,6 +12,11 @@ import { createAiRoutes } from './routes/ai.ts';
 import { createDataRoutes } from './routes/data.ts';
 import { createSystemRoutes } from './routes/system.ts';
 import { createExerciseRoutes } from './routes/training.ts';
+import {
+  isDbDriverError,
+  isTransientDbError,
+  TRANSIENT_DB_MESSAGE,
+} from './sqliteErrors.ts';
 
 export interface ICreateAppOptions {
   /** Runs before every request (e.g. pull the newest Turso writes). */
@@ -54,6 +59,14 @@ export const createApp = (db: DB, options: ICreateAppOptions = {}) => {
 
   app.onError((err, c) => {
     console.error(err);
+    if (isTransientDbError(err)) {
+      c.header('Retry-After', '1');
+
+      return c.json({ error: TRANSIENT_DB_MESSAGE }, 503);
+    }
+    if (isDbDriverError(err)) {
+      return c.json({ error: 'Internal server error' }, 500);
+    }
 
     return c.json({ error: err.message || 'Internal server error' }, 500);
   });

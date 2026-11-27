@@ -22,7 +22,11 @@ import {
   preferencesStamp,
 } from '../http/etag.ts';
 import * as repo from '../repository.ts';
-import { isSqliteBusy, retryIfBusy } from '../sqliteErrors.ts';
+import {
+  isTransientDbError,
+  retryIfBusy,
+  TRANSIENT_DB_MESSAGE,
+} from '../sqliteErrors.ts';
 import { getUser } from '../users.ts';
 import { registerAiRoutes } from './ai.ts';
 import { registerAnalyticsRoutes } from './analytics.ts';
@@ -362,10 +366,10 @@ export const createDataRoutes = (
 
       return c.json(rows);
     } catch (error) {
-      if (isSqliteBusy(error)) {
+      if (isTransientDbError(error)) {
         c.header('Retry-After', '1');
 
-        return c.json({ error: 'Database is busy, try again shortly' }, 503);
+        return c.json({ error: TRANSIENT_DB_MESSAGE }, 503);
       }
       throw error;
     }
