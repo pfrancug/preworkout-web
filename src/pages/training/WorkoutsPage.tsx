@@ -143,6 +143,15 @@ export const WorkoutsPage = () => {
         }
       />
 
+      <a
+        href={`/api/people/${encodeURIComponent(activePersonId)}/workouts/export`}
+        className={
+          'text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
+        }
+      >
+        {t('training.workouts.export')}
+      </a>
+
       {!loading && workouts.length === 0 && (
         <p className={'text-sm text-muted-foreground'}>
           {t('training.workouts.empty')}

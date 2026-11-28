@@ -172,6 +172,7 @@
       "title": "Workouts",
       "description": "Training log of the active person: sessions, exercises and sets.",
       "log": "Log workout",
+      "export": "Export workouts (.md)",
       "fromPlan": "From plan",
       "fromPlanEmpty": "No active plan — activate a plan first.",
       "empty": "No workouts logged yet.",

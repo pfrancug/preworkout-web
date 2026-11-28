@@ -172,6 +172,7 @@
       "title": "Treningi",
       "description": "Dziennik treningowy aktywnej osoby: sesje, ćwiczenia i serie.",
       "log": "Zapisz trening",
+      "export": "Eksportuj treningi (.md)",
       "fromPlan": "Z planu",
       "fromPlanEmpty": "Brak aktywnego planu — najpierw aktywuj plan.",
       "empty": "Brak zapisanych treningów.",
