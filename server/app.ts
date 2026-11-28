@@ -9,6 +9,7 @@ import { Hono } from 'hono';
 import { createAuth } from './auth.ts';
 import { aiEnabled, blockAiWhenDisabled } from './features.ts';
 import { createAiRoutes } from './routes/ai.ts';
+import { createMcpRoutes } from './mcp.ts';
 import { createDataRoutes } from './routes/data.ts';
 import { createSystemRoutes } from './routes/system.ts';
 import { createExerciseRoutes } from './routes/training.ts';
@@ -27,6 +28,9 @@ export interface ICreateAppOptions {
 
 export const createApp = (db: DB, options: ICreateAppOptions = {}) => {
   const app = new Hono().basePath('/api');
+
+  // Remote MCP has its own bearer-token auth, so it is mounted before the session auth.
+  app.route('/', createMcpRoutes(db));
 
   const auth = createAuth(db, { syncNow: options.syncNow });
   app.use('*', auth.middleware);

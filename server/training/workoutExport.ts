@@ -199,8 +199,10 @@ export const exportWorkoutsMarkdown = (
   personId: string,
   from: string | null,
   to: string | null,
+  limit: number | null = null,
 ): string => {
-  const summaries = listWorkouts(db, personId, from, to);
+  const all = listWorkouts(db, personId, from, to);
+  const summaries = limit ? all.slice(0, limit) : all;
   const workouts = summaries
     .map((row) => getWorkout(db, personId, row.id))
     .filter((workout): workout is IWorkout => workout !== null);
