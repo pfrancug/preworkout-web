@@ -1,5 +1,6 @@
 import type { IWorkout } from '@lib/api';
 
+import { DisabledAiControl } from '@components/DisabledAiControl';
 import { PageContainer } from '@components/PageContainer';
 import { WorkoutSourceCard } from '@components/quicklog/WorkoutSourceCard';
 import { PageHeader } from '@components/training/PageHeader';
@@ -142,15 +143,23 @@ const WorkoutView = ({ workoutId }: { workoutId: string }) => {
               {t('training.workouts.title')}
             </Button>
 
-            {AI_ENABLED && source && (
-              <Button
-                onClick={() => navigate(`/workouts/${workoutId}/reprocess`)}
-                variant={'outline'}
-              >
-                <RefreshCw className={'mr-2 h-4 w-4'} />
-                {t('training.reprocess.button')}
-              </Button>
-            )}
+            {source &&
+              (AI_ENABLED ? (
+                <Button
+                  onClick={() => navigate(`/workouts/${workoutId}/reprocess`)}
+                  variant={'outline'}
+                >
+                  <RefreshCw className={'mr-2 h-4 w-4'} />
+                  {t('training.reprocess.button')}
+                </Button>
+              ) : (
+                <DisabledAiControl>
+                  <Button disabled variant={'outline'}>
+                    <RefreshCw className={'mr-2 h-4 w-4'} />
+                    {t('training.reprocess.button')}
+                  </Button>
+                </DisabledAiControl>
+              ))}
 
             <Button className={'h-9'} onClick={edit} size={'sm'}>
               <Pencil className={'mr-1.5 h-4 w-4'} />

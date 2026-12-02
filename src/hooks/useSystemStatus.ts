@@ -1,5 +1,6 @@
 import type { ISystemStatus } from '@lib/api';
 
+import { AI_ENABLED } from '@constants/features';
 import { loadSystemStatus } from '@lib/api';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -11,6 +12,9 @@ export const useSystemStatus = () => {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
+    if (!AI_ENABLED) {
+      return;
+    }
     try {
       setStatus(await loadSystemStatus());
       setError(null);
@@ -20,6 +24,9 @@ export const useSystemStatus = () => {
   }, []);
 
   useEffect(() => {
+    if (!AI_ENABLED) {
+      return;
+    }
     let cancelled = false;
     const tick = () => {
       if (document.visibilityState !== 'visible') {

@@ -27,6 +27,7 @@ import {
   Home,
   KeyRound,
   Library,
+  Lock,
   MessageSquare,
   PersonStanding,
   Plug,
@@ -39,7 +40,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 
-const menuItems = [
+const trackingItems = [
   {
     titleKey: 'nav.dashboard',
     icon: Home,
@@ -60,19 +61,29 @@ const menuItems = [
     icon: Calculator,
     path: '/calculator',
   },
+];
+
+const aiItems = [
   {
     titleKey: 'nav.chat',
     icon: MessageSquare,
     path: '/chat',
-    ai: true,
   },
   {
     titleKey: 'nav.reports',
     icon: FileText,
     path: '/reports',
-    ai: true,
   },
-].filter((item) => AI_ENABLED || !item.ai);
+  {
+    titleKey: 'nav.system',
+    icon: Cpu,
+    path: '/system',
+  },
+];
+
+const menuItems = AI_ENABLED
+  ? [...trackingItems, aiItems[0], aiItems[1]]
+  : trackingItems;
 
 const trainingItems = [
   {
@@ -128,13 +139,18 @@ const settingsItems = [
     icon: Plug,
     path: '/settings/mcp',
   },
-  {
-    titleKey: 'nav.system',
-    icon: Cpu,
-    path: '/system',
-    ai: true,
-  },
-].filter((item) => AI_ENABLED || !item.ai);
+];
+
+const settingsMenuItems = AI_ENABLED
+  ? [
+      ...settingsItems,
+      {
+        titleKey: 'nav.system',
+        icon: Cpu,
+        path: '/system',
+      },
+    ]
+  : settingsItems;
 
 export const AppSidebar = () => {
   const { t, i18n } = useTranslation();
@@ -213,15 +229,6 @@ export const AppSidebar = () => {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
-              {!AI_ENABLED && (
-                <SidebarMenuItem>
-                  <AiDisabledNotice
-                    className={
-                      'px-2 py-1.5 group-data-[collapsible=icon]:hidden'
-                    }
-                  />
-                </SidebarMenuItem>
-              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -253,12 +260,48 @@ export const AppSidebar = () => {
           </SidebarGroupContent>
         </SidebarGroup>
 
+        {!AI_ENABLED && (
+          <SidebarGroup>
+            <SidebarGroupLabel>{t('nav.ai')}</SidebarGroupLabel>
+            <AiDisabledNotice
+              className={'px-2 pb-1 group-data-[collapsible=icon]:hidden'}
+            />
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {aiItems.map((item) => (
+                  <SidebarMenuItem key={item.titleKey}>
+                    <SidebarMenuButton
+                      asChild
+                      className={'text-muted-foreground'}
+                      isActive={isActive(item.path)}
+                      tooltip={t(item.titleKey)}
+                    >
+                      <Link
+                        onClick={() => isMobile && setOpenMobile(false)}
+                        to={item.path}
+                      >
+                        <item.icon />
+                        <span>{t(item.titleKey)}</span>
+                        <Lock
+                          className={
+                            'ml-auto size-3.5 opacity-70 group-data-[collapsible=icon]:hidden'
+                          }
+                        />
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
+
         <SidebarGroup>
           <SidebarGroupLabel>{t('nav.settings')}</SidebarGroupLabel>
 
           <SidebarGroupContent>
             <SidebarMenu>
-              {settingsItems.map((item) => (
+              {settingsMenuItems.map((item) => (
                 <SidebarMenuItem key={item.titleKey}>
                   <SidebarMenuButton
                     asChild

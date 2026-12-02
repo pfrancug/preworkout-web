@@ -1,5 +1,6 @@
 import type { ITrainingPlan } from '@lib/api';
 
+import { DisabledAiControl } from '@components/DisabledAiControl';
 import { PageContainer } from '@components/PageContainer';
 import { PageHeader } from '@components/training/PageHeader';
 import { PlanDayView } from '@components/training/view/PlanDayView';
@@ -89,7 +90,7 @@ const PlanView = ({ planId }: { planId: string }) => {
               {t('training.plans.title')}
             </Button>
 
-            {AI_ENABLED && (
+            {AI_ENABLED ? (
               <Button
                 className={'h-9'}
                 onClick={() => navigate(`/plans/${planId}/adjust`)}
@@ -99,6 +100,18 @@ const PlanView = ({ planId }: { planId: string }) => {
                 <Sparkles className={'mr-1.5 h-4 w-4'} />
                 {t('training.adjust.open')}
               </Button>
+            ) : (
+              <DisabledAiControl>
+                <Button
+                  disabled
+                  className={'h-9'}
+                  size={'sm'}
+                  variant={'outline'}
+                >
+                  <Sparkles className={'mr-1.5 h-4 w-4'} />
+                  {t('training.adjust.open')}
+                </Button>
+              </DisabledAiControl>
             )}
 
             <Button className={'h-9'} onClick={edit} size={'sm'}>

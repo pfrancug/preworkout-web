@@ -1,5 +1,6 @@
 import type { ITrainingPlan } from '@lib/api';
 
+import { DisabledAiControl } from '@components/DisabledAiControl';
 import { PageContainer } from '@components/PageContainer';
 import { PageHeader } from '@components/training/PageHeader';
 import { Button } from '@components/ui/button';
@@ -103,7 +104,7 @@ export const WorkoutsPage = () => {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {AI_ENABLED && (
+            {AI_ENABLED ? (
               <Button
                 aria-label={t('training.quickLog.button')}
                 className={'h-9'}
@@ -116,6 +117,21 @@ export const WorkoutsPage = () => {
                   {t('training.quickLog.button')}
                 </span>
               </Button>
+            ) : (
+              <DisabledAiControl>
+                <Button
+                  disabled
+                  aria-label={t('training.quickLog.button')}
+                  className={'h-9'}
+                  size={'sm'}
+                  variant={'outline'}
+                >
+                  <Zap className={'h-4 w-4 sm:mr-1.5'} />
+                  <span className={'hidden sm:inline'}>
+                    {t('training.quickLog.button')}
+                  </span>
+                </Button>
+              </DisabledAiControl>
             )}
 
             <Button

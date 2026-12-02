@@ -8,6 +8,7 @@ import type { ChangeEvent, KeyboardEvent } from 'react';
 
 import { AiProviderSelect } from '@components/ai/AiProviderSelect';
 import { BackgroundBanner } from '@components/ai/BackgroundBanner';
+import { AiDisabledBanner } from '@components/AiDisabledBanner';
 import { ProposedPlanCard } from '@components/chat/ProposedPlanCard';
 import { ExerciseMarkdown } from '@components/training/ExerciseMarkdown';
 import { Alert, AlertDescription, AlertTitle } from '@components/ui/alert';
@@ -20,6 +21,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@components/ui/tooltip';
+import { AI_ENABLED } from '@constants/features';
 import { CHAT_ROLES } from '@constants/storage';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useSettings } from '@contexts/useSettings';
@@ -70,6 +72,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
   const navigate = useNavigate();
 
   const isPage = variant === 'page';
+  const aiLocked = !AI_ENABLED;
 
   const hasAllSettings = !!(
     settings.name &&
@@ -210,6 +213,9 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
   }, [messages]);
 
   const sendTurn = async (newUserMessage: Message, history: Message[]) => {
+    if (aiLocked) {
+      return;
+    }
     const userMessageContent =
       newUserMessage.parts[0].text +
       (newUserMessage.attachedDataset
@@ -334,7 +340,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
 
   const handleSubmit = () => {
     const trimmedText = input.trim();
-    if (!trimmedText || isStreaming || showSettingsAlert) {
+    if (aiLocked || !trimmedText || isStreaming || showSettingsAlert) {
       return;
     }
     const newUserMessage: Message = {
@@ -351,7 +357,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
   };
 
   const handleRetry = () => {
-    if (isStreaming || showSettingsAlert) {
+    if (aiLocked || isStreaming || showSettingsAlert) {
       return;
     }
     let history = messages;
@@ -370,6 +376,9 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
   };
 
   const handleSaveProposedPlan = async (index: number) => {
+    if (aiLocked) {
+      return;
+    }
     const current = messages[index]?.proposedPlan;
     if (!current || current.savedPlanId) {
       return;
@@ -437,6 +446,12 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
             />
           </div>
         </header>
+      )}
+
+      {aiLocked && (
+        <div className={'shrink-0 px-4 pt-3'}>
+          <AiDisabledBanner />
+        </div>
       )}
 
       {/* Messages */}
@@ -641,7 +656,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
           )}
         >
           <Textarea
-            disabled={showSettingsAlert}
+            disabled={aiLocked || showSettingsAlert}
             placeholder={t('chat.placeholder')}
             rows={1}
             value={input}
@@ -656,6 +671,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
             }
             onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => {
               if (
+                !aiLocked &&
                 input.trim() &&
                 e.key === 'Enter' &&
                 !e.shiftKey &&
@@ -673,7 +689,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <button
-                      disabled={!dataset || showSettingsAlert}
+                      disabled={aiLocked || !dataset || showSettingsAlert}
                       onClick={() => setIsAttached(!isAttached)}
                       type={'button'}
                       className={cn(
@@ -703,7 +719,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <button
-                      disabled={showSettingsAlert}
+                      disabled={aiLocked || showSettingsAlert}
                       type={'button'}
                       className={cn(
                         'flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50',
@@ -712,6 +728,9 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
                           : 'text-sidebar-foreground/60 hover:bg-destructive/20 hover:text-destructive',
                       )}
                       onClick={() => {
+                        if (aiLocked) {
+                          return;
+                        }
                         setMessages((prev) => [prev[0]]);
                         clearUserMessages(activePersonId).catch(() => {
                           toast.error(t('common.saveError'));
@@ -726,6 +745,7 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
               </TooltipProvider>
 
               <AiProviderSelect
+                disabled={aiLocked}
                 status={aiStatus}
                 value={preferences.aiProvider}
                 className={
@@ -740,7 +760,6 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
             </div>
 
             <Button
-              disabled={!input.trim() || isStreaming || showSettingsAlert}
               onClick={handleSubmit}
               size={'sm'}
               className={cn(
@@ -749,6 +768,9 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
                   ? 'bg-primary text-primary-foreground hover:bg-primary/90'
                   : 'bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90',
               )}
+              disabled={
+                aiLocked || !input.trim() || isStreaming || showSettingsAlert
+              }
             >
               <Send className={'mr-1.5 h-3.5 w-3.5'} />
               {t('chat.send')}

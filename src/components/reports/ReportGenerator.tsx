@@ -20,6 +20,7 @@ import {
 } from '@components/ui/select';
 import { Textarea } from '@components/ui/textarea';
 import { REPORT_RANGE_DAYS, REPORT_TYPES } from '@constants/ai';
+import { AI_ENABLED } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useSettings } from '@contexts/useSettings';
 import { useAiStatus } from '@hooks/useAiStatus';
@@ -58,6 +59,9 @@ export const ReportGenerator = ({ onGenerated }: ReportGeneratedProps) => {
       : (status?.xai.model ?? '');
 
   const generate = async () => {
+    if (!AI_ENABLED) {
+      return;
+    }
     setRunning(true);
     setText('');
     setError(null);
@@ -102,6 +106,7 @@ export const ReportGenerator = ({ onGenerated }: ReportGeneratedProps) => {
       </CardHeader>
 
       <CardContent className={'space-y-4'}>
+        <fieldset className={'space-y-4'} disabled={!AI_ENABLED}>
         <div className={'grid gap-4 sm:grid-cols-3'}>
           <div className={'space-y-1'}>
             <Label>{t('reports.new.type')}</Label>
@@ -177,7 +182,7 @@ export const ReportGenerator = ({ onGenerated }: ReportGeneratedProps) => {
           />
         </div>
 
-        <Button disabled={running} onClick={() => void generate()}>
+        <Button disabled={!AI_ENABLED || running} onClick={() => void generate()}>
           {running ? (
             <Loader2 className={'mr-2 h-4 w-4 animate-spin'} />
           ) : (
@@ -201,6 +206,7 @@ export const ReportGenerator = ({ onGenerated }: ReportGeneratedProps) => {
         {text && <Markdown streaming={running} text={text} />}
 
         {error && <p className={'text-sm text-destructive'}>{error}</p>}
+        </fieldset>
       </CardContent>
     </Card>
   );

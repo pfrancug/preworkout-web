@@ -1,11 +1,13 @@
 import type { ITrainingPlan } from '@lib/api';
 
+import { AiDisabledBanner } from '@components/AiDisabledBanner';
 import { PageContainer } from '@components/PageContainer';
 import { AdjustGenerator } from '@components/proposals/AdjustGenerator';
 import { ProposalCard } from '@components/proposals/ProposalCard';
 import { PageHeader } from '@components/training/PageHeader';
 import { Button } from '@components/ui/button';
 import { Skeleton } from '@components/ui/skeleton';
+import { AI_ENABLED } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useProposals } from '@hooks/useProposals';
 import { loadPlan } from '@lib/api';
@@ -50,6 +52,8 @@ export const PlanAdjustPage = () => {
           </Button>
         }
       />
+
+      {!AI_ENABLED && <AiDisabledBanner />}
 
       <AdjustGenerator planId={planId} />
 

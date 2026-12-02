@@ -1,5 +1,6 @@
 import type { IAiJob, IAiJobKind, IAiJobStatus } from '@lib/api';
 
+import { AI_ENABLED } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { loadAiJobs } from '@lib/api';
 import { useCallback, useEffect, useState } from 'react';
@@ -12,6 +13,9 @@ export const useAiJobs = (kind?: IAiJobKind) => {
   const [jobs, setJobs] = useState<IAiJob[]>([]);
 
   const refresh = useCallback(async () => {
+    if (!AI_ENABLED) {
+      return;
+    }
     const status: IAiJobStatus[] = ['pending', 'running', 'done', 'error'];
     const list = await loadAiJobs(activePersonId, {
       kind,
@@ -36,6 +40,9 @@ export const useAiJobs = (kind?: IAiJobKind) => {
   );
 
   useEffect(() => {
+    if (!AI_ENABLED) {
+      return;
+    }
     const start = window.setTimeout(() => void refresh(), 0);
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
@@ -67,5 +74,9 @@ export const useAiJobs = (kind?: IAiJobKind) => {
     (job) => job.status === 'pending' || job.status === 'running',
   );
 
-  return { jobs, active, refresh };
+  return {
+    jobs: AI_ENABLED ? jobs : [],
+    active: AI_ENABLED ? active : [],
+    refresh,
+  };
 };

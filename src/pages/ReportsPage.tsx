@@ -1,7 +1,9 @@
+import { AiDisabledBanner } from '@components/AiDisabledBanner';
 import { PageContainer } from '@components/PageContainer';
 import { ReportGenerator } from '@components/reports/ReportGenerator';
 import { ReportItem } from '@components/reports/ReportItem';
 import { Skeleton } from '@components/ui/skeleton';
+import { AI_ENABLED } from '@constants/features';
 import { useReports } from '@hooks/useReports';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +23,8 @@ export const ReportsPage = () => {
 
         <p className={'text-muted-foreground'}>{t('reports.description')}</p>
       </div>
+
+      {!AI_ENABLED && <AiDisabledBanner />}
 
       <ReportGenerator onGenerated={(r) => setLastId(r.id)} />
 

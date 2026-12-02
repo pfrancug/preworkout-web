@@ -1,5 +1,6 @@
 import type { IAiStatus } from '@lib/api';
 
+import { AI_ENABLED } from '@constants/features';
 import { loadAiStatus } from '@lib/api';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -9,6 +10,9 @@ export const useAiStatus = () => {
   const [checking, setChecking] = useState(true);
 
   const refresh = useCallback(async () => {
+    if (!AI_ENABLED) {
+      return;
+    }
     setChecking(true);
     try {
       setStatus(await loadAiStatus());
@@ -20,6 +24,9 @@ export const useAiStatus = () => {
   }, []);
 
   useEffect(() => {
+    if (!AI_ENABLED) {
+      return;
+    }
     let cancelled = false;
     loadAiStatus()
       .then((s) => !cancelled && setStatus(s))
@@ -31,5 +38,9 @@ export const useAiStatus = () => {
     };
   }, []);
 
-  return { status, checking, refresh };
+  return {
+    status: AI_ENABLED ? status : null,
+    checking: AI_ENABLED && checking,
+    refresh,
+  };
 };

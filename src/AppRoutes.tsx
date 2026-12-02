@@ -1,7 +1,5 @@
 import { AppLayout } from '@components/AppLayout';
-import { AI_ENABLED } from '@constants/features';
 import { AdminPage } from '@pages/AdminPage';
-import { AiDisabledPage } from '@pages/AiDisabledPage';
 import { CalculatorPage } from '@pages/Calculator';
 import { CalendarPage } from '@pages/CalendarPage';
 import { ChatPage } from '@pages/ChatPage';
@@ -40,17 +38,15 @@ const PageRoutes = () => (
 
     <Route element={<CalculatorPage />} path={'/calculator'} />
 
-    {AI_ENABLED && <Route element={<ReportsPage />} path={'/reports'} />}
+    <Route element={<ReportsPage />} path={'/reports'} />
 
-    {AI_ENABLED && <Route element={<SystemPage />} path={'/system'} />}
+    <Route element={<SystemPage />} path={'/system'} />
 
     <Route element={<WorkoutsPage />} path={'/workouts'} />
 
     <Route element={<LiveWorkoutPage />} path={'/live'} />
 
-    {AI_ENABLED && (
-      <Route element={<QuickLogPage />} path={'/workouts/quick'} />
-    )}
+    <Route element={<QuickLogPage />} path={'/workouts/quick'} />
 
     <Route element={<WorkoutEditorPage />} path={'/workouts/new'} />
 
@@ -58,12 +54,10 @@ const PageRoutes = () => (
 
     <Route element={<WorkoutEditorPage />} path={'/workouts/:workoutId/edit'} />
 
-    {AI_ENABLED && (
-      <Route
-        element={<WorkoutReprocessPage />}
-        path={'/workouts/:workoutId/reprocess'}
-      />
-    )}
+    <Route
+      element={<WorkoutReprocessPage />}
+      path={'/workouts/:workoutId/reprocess'}
+    />
 
     <Route element={<PlansPage />} path={'/plans'} />
 
@@ -73,9 +67,7 @@ const PageRoutes = () => (
 
     <Route element={<PlanEditorPage />} path={'/plans/:planId/edit'} />
 
-    {AI_ENABLED && (
-      <Route element={<PlanAdjustPage />} path={'/plans/:planId/adjust'} />
-    )}
+    <Route element={<PlanAdjustPage />} path={'/plans/:planId/adjust'} />
 
     <Route element={<ExercisesPage />} path={'/exercises'} />
 
@@ -101,8 +93,6 @@ const PageRoutes = () => (
 
     <Route element={<AdminPage />} path={'/admin'} />
 
-    {!AI_ENABLED && <Route element={<AiDisabledPage />} path={'/chat'} />}
-
     <Route element={<Navigate replace to={'/'} />} path={'*'} />
   </Routes>
 );
@@ -110,11 +100,9 @@ const PageRoutes = () => (
 export const AppRoutes = () => (
   <AppLayout
     chatContent={
-      AI_ENABLED ? (
-        <Routes>
-          <Route element={<ChatPage />} path={'/chat'} />
-        </Routes>
-      ) : null
+      <Routes>
+        <Route element={<ChatPage />} path={'/chat'} />
+      </Routes>
     }
   >
     <PageRoutes />

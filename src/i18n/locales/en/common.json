@@ -46,7 +46,8 @@
     "exercises": "Exercises",
     "reports": "Reports",
     "system": "System",
-    "muscles": "Muscles"
+    "muscles": "Muscles",
+    "ai": "AI"
   },
   "auth": {
     "title": "Sign in",
@@ -69,6 +70,7 @@
     }
   },
   "ai": {
-    "temporarilyDisabled": "AI features are temporarily disabled."
+    "temporarilyDisabled": "AI features are temporarily disabled.",
+    "disabledBanner": "AI features are temporarily disabled. We're working on them — they'll be back soon."
   }
 }

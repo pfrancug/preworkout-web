@@ -22,6 +22,7 @@ export const AiProviderSelect = ({
   status,
   onChange,
   className,
+  disabled,
 }: AiProviderSelectProps) => {
   const { t } = useTranslation();
 
@@ -60,7 +61,11 @@ export const AiProviderSelect = ({
   };
 
   return (
-    <Select onValueChange={(v) => onChange(v as AiProvider)} value={value}>
+    <Select
+      disabled={disabled}
+      onValueChange={(v) => onChange(v as AiProvider)}
+      value={value}
+    >
       <SelectTrigger
         aria-label={t('chat.provider.label')}
         className={cn('h-7 w-auto gap-1 px-2 text-xs', className)}

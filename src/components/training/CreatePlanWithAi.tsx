@@ -1,6 +1,8 @@
 import type { IAiJob, ITrainingPlan } from '@lib/api';
 
+import { DisabledAiControl } from '@components/DisabledAiControl';
 import { Button } from '@components/ui/button';
+import { AI_ENABLED } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useSettings } from '@contexts/useSettings';
 import { AiChatError, streamCreatePlan } from '@lib/ai';
@@ -49,6 +51,9 @@ export const CreatePlanWithAi = () => {
   };
 
   const run = async () => {
+    if (!AI_ENABLED) {
+      return;
+    }
     setOpen(true);
     setBusy(true);
     setError(null);
@@ -107,10 +112,19 @@ export const CreatePlanWithAi = () => {
 
   return (
     <>
-      <Button onClick={() => void run()} variant={'outline'}>
-        <Sparkles className={'mr-2 h-4 w-4'} />
-        {t('training.plans.createWithAi')}
-      </Button>
+      {AI_ENABLED ? (
+        <Button onClick={() => void run()} variant={'outline'}>
+          <Sparkles className={'mr-2 h-4 w-4'} />
+          {t('training.plans.createWithAi')}
+        </Button>
+      ) : (
+        <DisabledAiControl>
+          <Button disabled variant={'outline'}>
+            <Sparkles className={'mr-2 h-4 w-4'} />
+            {t('training.plans.createWithAi')}
+          </Button>
+        </DisabledAiControl>
+      )}
 
       {open && (
         <div

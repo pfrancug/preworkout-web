@@ -1,5 +1,6 @@
 import type { IAiReportSummary } from '@lib/api';
 
+import { AI_ENABLED } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { subscribeToReports } from '@lib/api';
 import { useEffect, useState } from 'react';
@@ -14,15 +15,21 @@ export const useReports = () => {
   const { activePersonId } = useActivePerson();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
-  useEffect(
-    () =>
-      subscribeToReports(activePersonId, (reports) =>
-        setLoaded({ personId: activePersonId, reports }),
-      ),
-    [activePersonId],
-  );
+  useEffect(() => {
+    if (!AI_ENABLED) {
+      return;
+    }
 
-  const current = loaded?.personId === activePersonId ? loaded : null;
+    return subscribeToReports(activePersonId, (reports) =>
+      setLoaded({ personId: activePersonId, reports }),
+    );
+  }, [activePersonId]);
 
-  return { reports: current?.reports ?? [], loading: current === null };
+  const current =
+    AI_ENABLED && loaded?.personId === activePersonId ? loaded : null;
+
+  return {
+    reports: current?.reports ?? [],
+    loading: AI_ENABLED && current === null,
+  };
 };

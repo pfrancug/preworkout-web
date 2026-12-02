@@ -1,3 +1,4 @@
+import { AiDisabledBanner } from '@components/AiDisabledBanner';
 import { PageContainer } from '@components/PageContainer';
 import { ModelList } from '@components/system/ModelList';
 import { PipelineSteps } from '@components/system/PipelineSteps';
@@ -7,6 +8,7 @@ import { TaskTable } from '@components/system/TaskTable';
 import { Alert, AlertDescription } from '@components/ui/alert';
 import { Button } from '@components/ui/button';
 import { Skeleton } from '@components/ui/skeleton';
+import { AI_ENABLED } from '@constants/features';
 import { useSystemStatus } from '@hooks/useSystemStatus';
 import { warmupLocalModel } from '@lib/api';
 import { Loader2, Zap } from 'lucide-react';
@@ -21,6 +23,9 @@ export const SystemPage = () => {
   const [warming, setWarming] = useState(false);
 
   const warmup = async () => {
+    if (!AI_ENABLED) {
+      return;
+    }
     setWarming(true);
     try {
       const r = await warmupLocalModel();
@@ -74,15 +79,19 @@ export const SystemPage = () => {
         )}
       </div>
 
-      {error && (
+      {!AI_ENABLED && <AiDisabledBanner />}
+
+      {AI_ENABLED && error && (
         <Alert variant={'destructive'}>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
-      {!status && !error && <Skeleton className={'h-96 w-full'} />}
+      {AI_ENABLED && !status && !error && (
+        <Skeleton className={'h-96 w-full'} />
+      )}
 
-      {status && (
+      {AI_ENABLED && status && (
         <div
           className={'grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6'}
         >

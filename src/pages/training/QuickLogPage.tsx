@@ -2,6 +2,7 @@ import type { IQuickLogResult } from '@lib/api';
 import type { QuickLogPick } from '@lib/quickLog';
 
 import { AiProviderSelect } from '@components/ai/AiProviderSelect';
+import { AiDisabledBanner } from '@components/AiDisabledBanner';
 import { PageContainer } from '@components/PageContainer';
 import { QuickLogReview } from '@components/quicklog/QuickLogReview';
 import { PageHeader } from '@components/training/PageHeader';
@@ -9,6 +10,7 @@ import { Button } from '@components/ui/button';
 import { Card, CardContent } from '@components/ui/card';
 import { Label } from '@components/ui/label';
 import { Textarea } from '@components/ui/textarea';
+import { AI_ENABLED } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useSettings } from '@contexts/useSettings';
 import { useAiStatus } from '@hooks/useAiStatus';
@@ -80,6 +82,9 @@ export const QuickLogPage = () => {
       : (status?.xai.model ?? '');
 
   const parse = async () => {
+    if (!AI_ENABLED) {
+      return;
+    }
     setRunning(true);
     setError(null);
     try {
@@ -152,6 +157,8 @@ export const QuickLogPage = () => {
         }
       />
 
+      {!AI_ENABLED && <AiDisabledBanner />}
+
       <Card>
         <CardContent className={'space-y-4'}>
           <div className={'space-y-1'}>
@@ -160,6 +167,7 @@ export const QuickLogPage = () => {
             </Label>
             <Textarea
               className={'font-mono text-sm'}
+              disabled={!AI_ENABLED}
               id={'quick-log-text'}
               maxLength={4000}
               placeholder={t('training.quickLog.placeholder')}
@@ -179,6 +187,7 @@ export const QuickLogPage = () => {
               <Label>{t('chat.provider.label')}</Label>
               <AiProviderSelect
                 className={'w-56'}
+                disabled={!AI_ENABLED}
                 onChange={(p) => updatePreference('aiProvider', p)}
                 status={status}
                 value={provider}
@@ -186,7 +195,7 @@ export const QuickLogPage = () => {
             </div>
 
             <Button
-              disabled={running || !state.text.trim()}
+              disabled={!AI_ENABLED || running || !state.text.trim()}
               onClick={() => void parse()}
             >
               {running ? (

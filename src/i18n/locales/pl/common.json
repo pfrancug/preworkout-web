@@ -46,7 +46,8 @@
     "exercises": "Ćwiczenia",
     "reports": "Raporty",
     "system": "System",
-    "muscles": "Mięśnie"
+    "muscles": "Mięśnie",
+    "ai": "AI"
   },
   "auth": {
     "title": "Zaloguj się",
@@ -69,6 +70,7 @@
     }
   },
   "ai": {
-    "temporarilyDisabled": "Funkcje AI są tymczasowo wyłączone."
+    "temporarilyDisabled": "Funkcje AI są tymczasowo wyłączone.",
+    "disabledBanner": "Funkcje AI są tymczasowo wyłączone. Pracujemy nad nimi — wrócą wkrótce."
   }
 }

@@ -6,6 +6,7 @@ import { Button } from '@components/ui/button';
 import { Card, CardContent } from '@components/ui/card';
 import { Label } from '@components/ui/label';
 import { Textarea } from '@components/ui/textarea';
+import { AI_ENABLED } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useSettings } from '@contexts/useSettings';
 import { useAiJobs } from '@hooks/useAiJobs';
@@ -33,6 +34,9 @@ export const AdjustGenerator = ({ planId }: AdjustGeneratorProps) => {
   );
 
   useEffect(() => {
+    if (!AI_ENABLED) {
+      return;
+    }
     if (!generatingInBackground) {
       void refreshProposals(activePersonId);
     }
@@ -45,6 +49,9 @@ export const AdjustGenerator = ({ planId }: AdjustGeneratorProps) => {
       : (status?.xai.model ?? '');
 
   const generate = async () => {
+    if (!AI_ENABLED) {
+      return;
+    }
     setRunning(true);
     setChars(0);
     setError(null);
@@ -89,6 +96,7 @@ export const AdjustGenerator = ({ planId }: AdjustGeneratorProps) => {
             </Label>
 
             <Textarea
+              disabled={!AI_ENABLED}
               id={'adjust-instructions'}
               maxLength={1000}
               onChange={(e) => setInstructions(e.target.value)}
@@ -103,6 +111,7 @@ export const AdjustGenerator = ({ planId }: AdjustGeneratorProps) => {
 
             <AiProviderSelect
               className={'w-56'}
+              disabled={!AI_ENABLED}
               onChange={(p) => updatePreference('aiProvider', p)}
               status={status}
               value={provider}
@@ -110,7 +119,10 @@ export const AdjustGenerator = ({ planId }: AdjustGeneratorProps) => {
           </div>
         </div>
 
-        <Button disabled={running} onClick={() => void generate()}>
+        <Button
+          disabled={!AI_ENABLED || running}
+          onClick={() => void generate()}
+        >
           {running ? (
             <Loader2 className={'mr-2 h-4 w-4 animate-spin'} />
           ) : (

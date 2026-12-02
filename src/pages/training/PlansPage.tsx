@@ -1,14 +1,12 @@
 import type { ITrainingPlanSummary } from '@lib/api';
 
 import { BackgroundBanner } from '@components/ai/BackgroundBanner';
-import { AiDisabledNotice } from '@components/AiDisabledNotice';
 import { PageContainer } from '@components/PageContainer';
 import { ConfirmDeleteDialog } from '@components/training/ConfirmDeleteDialog';
 import { CreatePlanWithAi } from '@components/training/CreatePlanWithAi';
 import { PageHeader } from '@components/training/PageHeader';
 import { Button } from '@components/ui/button';
 import { EN_DASH } from '@constants/display';
-import { AI_ENABLED } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useAiJobs } from '@hooks/useAiJobs';
 import { usePlans } from '@hooks/usePlans';
@@ -66,11 +64,7 @@ export const PlansPage = () => {
         title={t('training.plans.title')}
         actions={
           <>
-            {AI_ENABLED ? (
-              <CreatePlanWithAi />
-            ) : (
-              <AiDisabledNotice className={'max-w-[16rem]'} />
-            )}
+            <CreatePlanWithAi />
             <Button
               className={'h-9'}
               onClick={() => navigate('/plans/new')}

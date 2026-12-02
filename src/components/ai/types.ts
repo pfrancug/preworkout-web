@@ -5,6 +5,7 @@ export interface AiProviderSelectProps {
   status: IAiStatus | null;
   onChange: (provider: AiProvider) => void;
   className?: string;
+  disabled?: boolean;
 }
 
 export interface AiStatusDetailsProps {
