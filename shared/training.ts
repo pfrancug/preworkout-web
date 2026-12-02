@@ -77,6 +77,11 @@ export const exerciseAliasesSchema = z.object({
   aliases: z.array(text(80).min(1)).max(30),
 });
 
+/** PUT /api/exercises/:id/hidden (hide / unhide an exercise for the account). */
+export const exerciseHiddenSchema = z.object({
+  hidden: z.boolean(),
+});
+
 export interface IExerciseLink {
   source: string;
   type: string;
@@ -241,7 +246,9 @@ export const workoutSetSchema = z.object({
   restSeconds: optInt(LIMITS.restSeconds.max),
   notes: text(500),
   /** Optional attempt count for a session/block (kind = session). */
-  attempts: optInt(LIMITS.attempts.max).optional().transform((value) => value ?? null),
+  attempts: optInt(LIMITS.attempts.max)
+    .optional()
+    .transform((value) => value ?? null),
   /** Per-step reps/duration for a combo; omitted or [] on older clients. */
   steps: z
     .array(workoutSetStepSchema)

@@ -406,3 +406,41 @@ export const setExerciseAliases = (
 
   return { ok: true, exercise: getExercise(db, id, userId) as IExercise };
 };
+
+// Hidden exercises (per account)
+
+/** Ids the account hid, newest first. Only exercises it can still see. */
+export const listHiddenExerciseIds = (db: DB, userId: string): string[] =>
+  (
+    db
+      .prepare(
+        `SELECT h.exercise_id AS id FROM user_hidden_exercises h
+         JOIN exercises e ON e.id = h.exercise_id
+         WHERE h.user_id = ? AND e.deleted_at IS NULL
+         ORDER BY h.created_at DESC, h.exercise_id`,
+      )
+      .all(userId) as { id: string }[]
+  ).map((r) => r.id);
+
+/** False when the exercise is unknown or not visible to the account. */
+export const setExerciseHidden = (
+  db: DB,
+  id: string,
+  userId: string,
+  hidden: boolean,
+): boolean => {
+  if (!getExercise(db, id, userId)) {
+    return false;
+  }
+  if (hidden) {
+    db.prepare(
+      'INSERT OR IGNORE INTO user_hidden_exercises (user_id, exercise_id) VALUES (?, ?)',
+    ).run(userId, id);
+  } else {
+    db.prepare(
+      'DELETE FROM user_hidden_exercises WHERE user_id = ? AND exercise_id = ?',
+    ).run(userId, id);
+  }
+
+  return true;
+};

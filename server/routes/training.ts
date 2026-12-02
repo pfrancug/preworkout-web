@@ -2,6 +2,8 @@
  * Training REST API:
  *   /api/exercises                       exercise library (shared library + the account's own)
  *   /api/exercises/:id/aliases           PUT alternative names (validated, no collisions)
+ *   /api/exercises/hidden                GET ids the account hid from the live picker
+ *   /api/exercises/:id/hidden            PUT { hidden } hide / unhide for the account
  *   /api/people/:personId/plans          training plans
  *   /api/people/:personId/workouts       workout logs
  *   .../workouts/export                    compact Markdown download (temporary)
@@ -15,6 +17,7 @@ import { Hono as HonoApp } from 'hono';
 
 import {
   exerciseAliasesSchema,
+  exerciseHiddenSchema,
   exerciseInputSchema,
   planInputSchema,
   workoutInputSchema,
@@ -126,6 +129,11 @@ export const createExerciseRoutes = (db: DB) => {
     );
   });
 
+  /** Exercises this account hid from the live workout picker. */
+  app.get('/exercises/hidden', (c) =>
+    c.json({ ids: exercisesRepo.listHiddenExerciseIds(db, c.get('userId')) }),
+  );
+
   app.get('/exercises/:id', (c) => {
     const exercise = exercisesRepo.getExercise(
       db,
@@ -235,6 +243,23 @@ export const createExerciseRoutes = (db: DB) => {
           },
           result.status,
         );
+  });
+
+  app.put('/exercises/:id/hidden', async (c) => {
+    const parsed = await parseBody(c, exerciseHiddenSchema);
+    if ('response' in parsed) {
+      return parsed.response;
+    }
+    const ok = exercisesRepo.setExerciseHidden(
+      db,
+      c.req.param('id'),
+      c.get('userId'),
+      parsed.data.hidden,
+    );
+
+    return ok
+      ? c.json({ id: c.req.param('id'), hidden: parsed.data.hidden })
+      : c.json({ error: 'Exercise not found' }, 404);
   });
 
   app.delete('/exercises/:id', (c) => {
