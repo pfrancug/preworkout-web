@@ -13,6 +13,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from '@components/ui/chart';
+import { recentCalendarDays, toDateKey } from '@lib/diary';
 import { dateFormatter } from '@lib/utils';
 import { TrendingDown, TrendingUp } from 'lucide-react';
 import { memo, useMemo, useState } from 'react';
@@ -60,54 +61,62 @@ export const SparkChart = memo(function SparkChart({
     [value, t],
   );
 
-  const sortedData = useMemo(() => {
-    if (!data || data.length === 0) {
-      return [];
+  const windowDays = useMemo(() => recentCalendarDays(days), [days]);
+
+  const rowsByDate = useMemo(() => {
+    const map = new Map<string, IRow>();
+    if (!data) {
+      return map;
+    }
+    const sorted = [...data].sort(
+      (a, b) => a.date.getTime() - b.date.getTime(),
+    );
+    for (const row of sorted) {
+      map.set(toDateKey(row.date), row);
     }
 
-    return [...data]
-      .filter((row) => row.completed)
-      .sort((a, b) => a.date.getTime() - b.date.getTime());
+    return map;
   }, [data]);
 
-  const chartData = useMemo(() => {
-    if (sortedData.length === 0) {
-      return [];
-    }
+  const windowRows = useMemo(
+    () => windowDays.map((date) => rowsByDate.get(toDateKey(date)) ?? null),
+    [windowDays, rowsByDate],
+  );
 
-    return sortedData.slice(-days).map((row) => ({
-      date: dateFormatter.format(row.date),
-      [value]: row[value] ?? 0,
-    }));
-  }, [sortedData, days, value]);
+  const chartData = useMemo(
+    () =>
+      windowDays.map((date, index) => {
+        const raw = windowRows[index]?.[value];
 
-  const slicedData = useMemo(() => {
-    if (sortedData.length === 0) {
-      return [];
-    }
+        return {
+          date: dateFormatter.format(date),
+          [value]: raw ?? null,
+        };
+      }),
+    [windowDays, windowRows, value],
+  );
 
-    return sortedData.slice(-days);
-  }, [sortedData, days]);
+  const valuesInWindow = useMemo(
+    () =>
+      windowRows
+        .map((row) => (row ? row[value] : null))
+        .filter((v): v is number => v !== null),
+    [windowRows, value],
+  );
 
   const { minValue, maxValue } = useMemo(() => {
-    if (slicedData.length === 0) {
+    if (valuesInWindow.length === 0) {
       return { minValue: 0, maxValue: 0 };
     }
-    const validValues = slicedData
-      .map((row) => row[value])
-      .filter((v) => v !== null) as number[];
-    if (validValues.length === 0) {
-      return { minValue: 0, maxValue: 0 };
-    }
-    const min = Math.min(...validValues);
-    const max = Math.max(...validValues);
+    const min = Math.min(...valuesInWindow);
+    const max = Math.max(...valuesInWindow);
     const padding = value === 'weight' ? 1 : 50;
 
     return {
       minValue: min * 0.99 - padding,
       maxValue: max * 1.01 + padding,
     };
-  }, [slicedData, value]);
+  }, [valuesInWindow, value]);
 
   const isWeight = value === 'weight';
 
@@ -115,22 +124,21 @@ export const SparkChart = memo(function SparkChart({
     if (!data) {
       return '0.0';
     }
-    const validValues = slicedData.filter((row) => row[value] !== null);
-    const sum = validValues.reduce((acc, row) => acc + (row[value] ?? 0), 0);
-    const avg = validValues.length > 0 ? sum / validValues.length : 0;
+    const sum = valuesInWindow.reduce((acc, v) => acc + v, 0);
+    const avg = valuesInWindow.length > 0 ? sum / valuesInWindow.length : 0;
     const formatted = avg.toFixed(1);
 
     return formatted.endsWith('.0') ? formatted.slice(0, -2) : formatted;
-  }, [data, slicedData, value]);
+  }, [data, valuesInWindow]);
 
   const weightRange = useMemo(() => {
     if (!isWeight) {
       return null;
     }
-    const firstValid = slicedData.find((row) => row.weight !== null)?.weight;
-    const lastValid = [...slicedData]
+    const firstValid = windowRows.find((row) => row?.weight != null)?.weight;
+    const lastValid = [...windowRows]
       .reverse()
-      .find((row) => row.weight !== null)?.weight;
+      .find((row) => row?.weight != null)?.weight;
     const fmt = (v: number) => {
       const s = v.toFixed(1);
 
@@ -141,23 +149,23 @@ export const SparkChart = memo(function SparkChart({
       first: firstValid != null ? fmt(firstValid) : '0',
       last: lastValid != null ? fmt(lastValid) : '0',
     };
-  }, [slicedData, isWeight]);
+  }, [windowRows, isWeight]);
 
   const valueDifference = useMemo(() => {
-    if (slicedData.length === 0) {
+    if (valuesInWindow.length === 0) {
       return 0;
     }
-    const firstValidValue = slicedData.find((row) => row[value] !== null)?.[
+    const firstValidValue = windowRows.find((row) => row?.[value] != null)?.[
       value
     ];
-    const lastValidValue = [...slicedData]
+    const lastValidValue = [...windowRows]
       .reverse()
-      .find((row) => row[value] !== null)?.[value];
+      .find((row) => row?.[value] != null)?.[value];
 
-    return firstValidValue && lastValidValue
+    return firstValidValue != null && lastValidValue != null
       ? lastValidValue - firstValidValue
       : 0;
-  }, [slicedData, value]);
+  }, [windowRows, valuesInWindow.length, value]);
 
   const text = textMap[value];
   const gradientId = `fill-${value}`;
@@ -254,11 +262,17 @@ export const SparkChart = memo(function SparkChart({
             />
 
             <Area
+              connectNulls={false}
               dataKey={value}
               fill={`url(#${gradientId})`}
               stroke={colorMap[value]}
               strokeWidth={2}
               type={'monotone'}
+              dot={
+                isWeight
+                  ? { fill: colorMap[value], r: 2, strokeWidth: 0 }
+                  : false
+              }
             />
           </AreaChart>
         </ChartContainer>

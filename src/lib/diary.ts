@@ -1,9 +1,12 @@
 import type { IRow } from '@app-types/types';
 
-const toDateKey = (date: Date) =>
+export const toDateKey = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
-const emptyRow = (date: Date, id: number): IRow => ({
+export const localMidnight = (date: Date) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+export const emptyDiaryRow = (date: Date, id: number): IRow => ({
   id,
   date,
   weight: null,
@@ -14,44 +17,91 @@ const emptyRow = (date: Date, id: number): IRow => ({
   completed: false,
 });
 
-const localMidnight = (date: Date) =>
-  new Date(date.getFullYear(), date.getMonth(), date.getDate());
+/** Rows that should be sent to the server — not display-only gap placeholders. */
+export const isPersistableDiaryRow = (
+  row: IRow,
+  knownIds?: Set<number>,
+): boolean =>
+  (knownIds?.has(row.id) ?? false) ||
+  row.completed ||
+  row.weight != null ||
+  row.kcal != null ||
+  row.protein != null ||
+  row.fat != null ||
+  row.carbs != null ||
+  row.healthWeight != null;
+
+export const persistableDiaryRows = (
+  rows: IRow[],
+  knownIds?: Set<number>,
+): IRow[] => rows.filter((row) => isPersistableDiaryRow(row, knownIds));
 
 /**
- * Ensure today's row exists and fill any gap days between the last
- * existing entry and today with empty rows. Returns the rows sorted
- * by date ascending.
+ * Ensure today's row exists and fill every missing day from the earliest
+ * existing entry through today. Placeholders are display-only and must not
+ * be written to the database unless the user edits them.
  */
 export const ensureTodayAndFillGaps = (rows: IRow[]): IRow[] => {
   const today = localMidnight(new Date());
-  const todayKey = toDateKey(today);
 
   if (rows.length === 0) {
-    return [emptyRow(today, Date.now())];
+    return [emptyDiaryRow(today, Date.now())];
   }
 
   const sorted = [...rows].sort((a, b) => a.date.getTime() - b.date.getTime());
-  const existingKeys = new Set(sorted.map((r) => toDateKey(r.date)));
+  const byKey = new Map<string, IRow[]>();
+  for (const row of sorted) {
+    const key = toDateKey(row.date);
+    const group = byKey.get(key);
+    if (group) {
+      group.push(row);
+    } else {
+      byKey.set(key, [row]);
+    }
+  }
 
-  const lastDate = localMidnight(sorted[sorted.length - 1].date);
-  const newRows: IRow[] = [];
+  const firstDate = localMidnight(sorted[0].date);
+  const start = firstDate.getTime() <= today.getTime() ? firstDate : today;
+  const result: IRow[] = [];
+  const cursor = new Date(start);
+  let added = 0;
 
-  // Walk from the day after the last entry up to and including today
-  const cursor = new Date(lastDate);
-  cursor.setDate(cursor.getDate() + 1);
-
-  while (cursor <= today) {
+  while (cursor.getTime() <= today.getTime()) {
     const key = toDateKey(cursor);
-    if (!existingKeys.has(key)) {
-      newRows.push(emptyRow(new Date(cursor), Date.now() + newRows.length));
+    const existing = byKey.get(key);
+    if (existing) {
+      result.push(...existing);
+      byKey.delete(key);
+    } else {
+      result.push(
+        emptyDiaryRow(new Date(cursor.getTime()), Date.now() + added),
+      );
+      added += 1;
     }
     cursor.setDate(cursor.getDate() + 1);
   }
 
-  // If today already existed and no gaps, return as-is
-  if (newRows.length === 0 && existingKeys.has(todayKey)) {
-    return sorted;
+  const leftovers = [...byKey.values()].flat();
+  const before = leftovers
+    .filter((row) => localMidnight(row.date).getTime() < start.getTime())
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
+  const after = leftovers
+    .filter((row) => localMidnight(row.date).getTime() > today.getTime())
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
+
+  return [...before, ...result, ...after];
+};
+
+/** Inclusive local calendar window ending today: today-(days-1) .. today. */
+export const recentCalendarDays = (days: number): Date[] => {
+  const today = localMidnight(new Date());
+  const count = Math.max(1, Math.round(days));
+  const out: Date[] = [];
+  for (let offset = count - 1; offset >= 0; offset -= 1) {
+    const date = new Date(today);
+    date.setDate(today.getDate() - offset);
+    out.push(date);
   }
 
-  return [...sorted, ...newRows];
+  return out;
 };

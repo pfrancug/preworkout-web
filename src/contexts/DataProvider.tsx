@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { OUTBOX_FLUSHED_EVENT } from '@hooks/useOutbox';
 import { loadUserData, saveUserData } from '@lib/api';
 import { fromStorageFormat } from '@lib/data-format';
-import { ensureTodayAndFillGaps } from '@lib/diary';
+import { ensureTodayAndFillGaps, persistableDiaryRows } from '@lib/diary';
 import { isQueuedSave } from '@lib/outbox/outbox';
 import {
   startTransition,
@@ -80,8 +80,10 @@ const clearDiaryDraft = (personId: string) => {
   }
 };
 
-const snapshot = (rows: IRow[] | null): string =>
-  JSON.stringify(rows ? toStorageFormat(rows) : []);
+const snapshot = (rows: IRow[] | null, knownIds?: Set<number>): string =>
+  JSON.stringify(
+    rows ? toStorageFormat(persistableDiaryRows(rows, knownIds)) : [],
+  );
 
 // Wrapper type to track loading state without separate setState
 type DataState =
@@ -95,6 +97,7 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
   const [saving, setSaving] = useState(false);
   const lastSavedRef = useRef('[]');
   const dataRef = useRef<IRow[] | null>(null);
+  const serverIdsRef = useRef<Set<number>>(new Set());
 
   // Load the server diary once, then overlay a local draft if this device has one.
   useEffect(() => {
@@ -102,13 +105,15 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
     setDirty(false);
     loadUserData(activePersonId)
       .then((data) => {
-        const rows = ensureTodayAndFillGaps(
-          data ? fromStorageFormat(data) : [],
-        );
+        const serverRows = data ? fromStorageFormat(data) : [];
+        serverIdsRef.current = new Set(serverRows.map((row) => row.id));
+        const rows = ensureTodayAndFillGaps(serverRows);
         const draft = readDiaryDraft(activePersonId);
-        const loaded = draft ?? rows;
-        const isDirty = snapshot(loaded) !== snapshot(rows);
-        lastSavedRef.current = snapshot(rows);
+        const loaded = draft ? ensureTodayAndFillGaps(draft) : rows;
+        const isDirty =
+          snapshot(loaded, serverIdsRef.current) !==
+          snapshot(serverRows, serverIdsRef.current);
+        lastSavedRef.current = snapshot(serverRows, serverIdsRef.current);
         dataRef.current = loaded;
         startTransition(() => {
           setDirty(isDirty);
@@ -146,7 +151,7 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
     if (state.status !== 'loaded') {
       return;
     }
-    const snap = snapshot(state.data);
+    const snap = snapshot(state.data, serverIdsRef.current);
     if (snap === lastSavedRef.current) {
       clearDiaryDraft(activePersonId);
       setDirty(false);
@@ -154,7 +159,10 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     if (state.data) {
-      writeDiaryDraft(activePersonId, state.data);
+      writeDiaryDraft(
+        activePersonId,
+        persistableDiaryRows(state.data, serverIdsRef.current),
+      );
       setDirty(true);
     } else {
       clearDiaryDraft(activePersonId);
@@ -167,15 +175,16 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
     if (!dataToSave) {
       return;
     }
+    const persistable = persistableDiaryRows(dataToSave, serverIdsRef.current);
     setSaving(true);
     try {
-      await saveUserData(activePersonId, toStorageFormat(dataToSave));
-      lastSavedRef.current = snapshot(dataToSave);
+      await saveUserData(activePersonId, toStorageFormat(persistable));
+      lastSavedRef.current = snapshot(persistable, serverIdsRef.current);
       clearDiaryDraft(activePersonId);
       setDirty(false);
     } catch (error) {
       if (isQueuedSave(error)) {
-        lastSavedRef.current = snapshot(dataToSave);
+        lastSavedRef.current = snapshot(persistable, serverIdsRef.current);
         clearDiaryDraft(activePersonId);
         setDirty(false);
 
@@ -201,10 +210,10 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
         return;
       }
       void loadUserData(activePersonId).then((data) => {
-        const rows = ensureTodayAndFillGaps(
-          data ? fromStorageFormat(data) : [],
-        );
-        lastSavedRef.current = snapshot(rows);
+        const serverRows = data ? fromStorageFormat(data) : [];
+        serverIdsRef.current = new Set(serverRows.map((row) => row.id));
+        const rows = ensureTodayAndFillGaps(serverRows);
+        lastSavedRef.current = snapshot(serverRows, serverIdsRef.current);
         dataRef.current = rows;
         startTransition(() => {
           setDirty(false);
