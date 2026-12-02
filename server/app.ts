@@ -8,8 +8,13 @@ import { Hono } from 'hono';
 
 import { createAuth } from './auth.ts';
 import { aiEnabled, blockAiWhenDisabled } from './features.ts';
-import { createAiRoutes } from './routes/ai.ts';
 import { createMcpRoutes } from './mcp.ts';
+import {
+  createOAuthPublicRoutes,
+  createOAuthSessionRoutes,
+  createWellKnownRoutes,
+} from './oauth.ts';
+import { createAiRoutes } from './routes/ai.ts';
 import { createDataRoutes } from './routes/data.ts';
 import { createSystemRoutes } from './routes/system.ts';
 import { createExerciseRoutes } from './routes/training.ts';
@@ -27,10 +32,16 @@ export interface ICreateAppOptions {
 }
 
 export const createApp = (db: DB, options: ICreateAppOptions = {}) => {
+  const root = new Hono();
+  // OAuth discovery for MCP clients lives outside /api (RFC 8414 / RFC 9728).
+  root.route('/.well-known', createWellKnownRoutes());
+
   const app = new Hono().basePath('/api');
 
-  // Remote MCP has its own bearer-token auth, so it is mounted before the session auth.
+  // Remote MCP and the public OAuth endpoints have their own auth, so they are
+  // mounted before the session auth.
   app.route('/', createMcpRoutes(db));
+  app.route('/', createOAuthPublicRoutes(db));
 
   const auth = createAuth(db, { syncNow: options.syncNow });
   app.use('*', auth.middleware);
@@ -60,6 +71,7 @@ export const createApp = (db: DB, options: ICreateAppOptions = {}) => {
   }
   app.route('/', createDataRoutes(db, { syncNow: options.syncNow }));
   app.route('/', createExerciseRoutes(db));
+  app.route('/', createOAuthSessionRoutes(db));
 
   app.onError((err, c) => {
     console.error(err);
@@ -75,5 +87,7 @@ export const createApp = (db: DB, options: ICreateAppOptions = {}) => {
     return c.json({ error: err.message || 'Internal server error' }, 500);
   });
 
-  return app;
+  root.route('/', app);
+
+  return root;
 };

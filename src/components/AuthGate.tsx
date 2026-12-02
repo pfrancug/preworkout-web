@@ -12,6 +12,13 @@ type GateState = 'checking' | 'open' | 'locked';
 
 const ORBITRY_FONT = 'Inter, "Segoe UI", system-ui, sans-serif' as const;
 
+/** Page to come back to after Sign in with Apple (e.g. the OAuth consent screen). */
+const returnPath = (): string | undefined => {
+  const path = `${window.location.pathname}${window.location.search}`;
+
+  return path === '/' ? undefined : path;
+};
+
 /**
  * Sign-in screen of a deployed instance: Sign in with Apple. Locally the
  * server reports `required: false` and the app renders directly.
@@ -116,7 +123,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
           <div className={'flex flex-col gap-4'}>
             {apple && (
               <a
-                href={appleSignInUrl('signin')}
+                href={appleSignInUrl('signin', returnPath())}
                 className={
                   'inline-flex h-11 items-center justify-center gap-2 rounded-md bg-white text-[13px] font-semibold text-black transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8aa4ff]'
                 }

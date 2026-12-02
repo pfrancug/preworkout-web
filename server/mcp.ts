@@ -2,22 +2,25 @@
  * Remote MCP server (Streamable HTTP, stateless) at `POST /api/mcp`, read-only
  * access to one configured account's training data for an AI assistant.
  *
- * Auth: `Authorization: Bearer <MCP_TOKEN>` (constant-time compare); anything
- * else is 401. Data is scoped to the account `MCP_USER_ID` (its own profile).
+ * Auth: an OAuth access token (server/oauth.ts) scopes everything to the
+ * account that granted it; the owner's static `Authorization: Bearer
+ * <MCP_TOKEN>` (constant-time compare) maps to `MCP_USER_ID`. Anything else is
+ * 401 with `WWW-Authenticate: Bearer resource_metadata=...` (RFC 9728).
  * Output is compact Markdown (no ids) to keep token use low.
  */
+import type { IRowData } from '../shared/types.ts';
 import type { DB } from './db.ts';
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { Hono } from 'hono';
+import { cors } from 'hono/cors';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 
-import type { IRowData } from '../shared/types.ts';
-
 import { addDays, DATE_RE } from './analytics/dates.ts';
 import { getGoal, goalHistory } from './analytics/goals.ts';
+import { MCP_SCOPE, resourceMetadataUrl, verifyAccessToken } from './oauth.ts';
 import { getDiary, getSettings, listPeople } from './repository.ts';
 import { listExercises } from './training/exercises.ts';
 import { exportWorkoutsMarkdown } from './training/workoutExport.ts';
@@ -26,17 +29,17 @@ const MIN_TOKEN_LENGTH = 24;
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest();
 
-/** Constant-time check of the bearer token against `MCP_TOKEN`. */
-const authorized = (header: string | undefined): boolean => {
+const bearerOf = (header: string | undefined): string | null =>
+  /^Bearer\s+(.+)$/i.exec(header ?? '')?.[1].trim() || null;
+
+/** Constant-time check of a bearer token against the owner's `MCP_TOKEN`. */
+const isOwnerToken = (token: string): boolean => {
   const expected = process.env.MCP_TOKEN?.trim() ?? '';
   if (expected.length < MIN_TOKEN_LENGTH) {
     return false;
   }
-  const match = /^Bearer\s+(.+)$/i.exec(header ?? '');
 
-  return match
-    ? timingSafeEqual(sha256(match[1].trim()), sha256(expected))
-    : false;
+  return timingSafeEqual(sha256(token), sha256(expected));
 };
 
 const today = (): string =>
@@ -337,15 +340,39 @@ const buildServer = (db: DB, userId: string): McpServer => {
 export const createMcpRoutes = (db: DB) => {
   const routes = new Hono();
 
+  routes.use(
+    '/mcp',
+    cors({
+      origin: '*',
+      allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+      allowHeaders: [
+        'Authorization',
+        'Content-Type',
+        'Mcp-Protocol-Version',
+        'Mcp-Session-Id',
+        'Last-Event-ID',
+      ],
+      exposeHeaders: ['WWW-Authenticate', 'Mcp-Session-Id'],
+    }),
+  );
+
   routes.all('/mcp', async (c) => {
-    if (!authorized(c.req.header('authorization'))) {
-      return c.json({ error: 'Unauthorized' }, 401, {
-        'WWW-Authenticate': 'Bearer',
-      });
+    const token = bearerOf(c.req.header('authorization'));
+    let userId: string | null = null;
+    if (token && isOwnerToken(token)) {
+      userId = process.env.MCP_USER_ID?.trim() || null;
+      if (!userId) {
+        return c.json({ error: 'MCP_USER_ID is not configured' }, 503);
+      }
+    } else if (token) {
+      userId = verifyAccessToken(db, token)?.userId ?? null;
     }
-    const userId = process.env.MCP_USER_ID?.trim();
     if (!userId) {
-      return c.json({ error: 'MCP_USER_ID is not configured' }, 503);
+      const invalid = token ? ', error="invalid_token"' : '';
+
+      return c.json({ error: 'Unauthorized' }, 401, {
+        'WWW-Authenticate': `Bearer resource_metadata="${resourceMetadataUrl(c)}", scope="${MCP_SCOPE}"${invalid}`,
+      });
     }
     if (c.req.method !== 'POST') {
       // Stateless: no server-initiated SSE stream and no sessions to delete.

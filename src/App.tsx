@@ -4,6 +4,7 @@ import { ActivePersonProvider } from '@contexts/ActivePersonProvider';
 import { PersonScope } from '@contexts/PersonScope';
 import { PrivacyPage } from '@pages/legal/PrivacyPage';
 import { SupportPage } from '@pages/legal/SupportPage';
+import { OAuthConsentPage } from '@pages/oauth/OAuthConsentPage';
 import { useEffect } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 
@@ -25,6 +26,14 @@ const Root = () => (
 const router = createBrowserRouter([
   { path: '/privacy', element: <PrivacyPage /> },
   { path: '/support', element: <SupportPage /> },
+  {
+    path: '/oauth/consent',
+    element: (
+      <AuthGate>
+        <OAuthConsentPage />
+      </AuthGate>
+    ),
+  },
   {
     path: '*',
     element: (

@@ -9,6 +9,7 @@ export * from './drafts';
 export * from './http';
 export * from './jobs';
 export * from './messages';
+export * from './oauth';
 export * from './people';
 export * from './proposals';
 export * from './reports';

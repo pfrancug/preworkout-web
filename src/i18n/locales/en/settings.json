@@ -127,11 +127,24 @@
     "mcp": {
       "pageTitle": "MCP",
       "pageDescription": "Let AI assistants read your PreWorkout data on your behalf.",
-      "comingSoon": "Coming soon",
-      "comingSoonNote": "Connecting your own account is not available yet. You will soon be able to link an assistant here and manage its access.",
       "what": {
         "title": "What is MCP?",
-        "description": "MCP (Model Context Protocol) lets an AI assistant — such as Claude, ChatGPT, Cursor or Grok — read your PreWorkout data on your behalf: workouts, diary, weight and goals."
+        "description": "MCP (Model Context Protocol) lets an AI assistant — such as Claude, ChatGPT, Cursor or Grok — read your PreWorkout data on your behalf: workouts, diary, weight and goals. It only ever sees your own account's data."
+      },
+      "connect": {
+        "title": "Connect an app",
+        "description": "Add this server address in your AI app's MCP / connectors settings:",
+        "step1": "Add a remote MCP server with the address above (Streamable HTTP).",
+        "step2": "The app opens PreWorkout: sign in and review the access request.",
+        "step3": "Click Allow. The app can now read your data (read-only) and appears in Connected apps below."
+      },
+      "apps": {
+        "title": "Compatible apps",
+        "description": "Works with any MCP client that supports Streamable HTTP and OAuth, for example Claude, ChatGPT connectors, Cursor or Grok Bot. Where to add the server differs between apps."
+      },
+      "endpoint": {
+        "title": "Server address",
+        "copied": "Address copied"
       },
       "tools": {
         "title": "What an assistant can read",
@@ -144,26 +157,38 @@
       },
       "examples": {
         "title": "Example prompts",
-        "description": "Once your account is connected, you can ask an assistant things like this:",
+        "description": "Once an app is connected, you can ask it things like this:",
         "workouts": "Summarize my workouts from November",
         "weight": "How has my weight changed over the last 3 months?"
       },
-      "apps": {
-        "title": "Compatible apps",
-        "description": "Any MCP client that supports Streamable HTTP, for example Claude, ChatGPT connectors, Cursor or Grok Bot. Connection steps differ between apps."
-      },
-      "endpoint": {
-        "title": "Server address",
-        "description": "This is the MCP endpoint you will use once connecting your account is available.",
-        "copied": "Address copied"
-      },
       "connected": {
         "title": "Connected apps",
-        "description": "Apps you have authorized to read your PreWorkout data will appear here.",
+        "description": "Apps you have allowed to read your PreWorkout data.",
         "empty": "No apps connected yet.",
-        "connect": "Connect an app",
-        "privacy": "When this is available, you will be able to revoke access at any time."
+        "connectedAt": "Connected {{date}}",
+        "lastUsed": "last used {{date}}",
+        "neverUsed": "not used yet",
+        "revoke": "Revoke",
+        "revoked": "Access revoked",
+        "revokeError": "Could not revoke access. Try again.",
+        "loadError": "Could not load connected apps.",
+        "privacy": "You can revoke access at any time. The app loses access immediately."
       }
     }
+  },
+  "oauth": {
+    "title": "Allow access?",
+    "request": "{{client}} wants to read your PreWorkout data.",
+    "scopeTitle": "Read-only access to:",
+    "scopeWorkouts": "your workout history",
+    "scopeDiary": "food diary totals and weight",
+    "scopeGoals": "goals and basic profile details",
+    "scopeExercises": "the exercise library",
+    "readOnly": "The app cannot change or delete anything, and sees only your account.",
+    "redirect": "After you decide, you will return to: {{host}}",
+    "revokeHint": "You can revoke access at any time in Settings → MCP.",
+    "allow": "Allow",
+    "deny": "Deny",
+    "invalid": "This authorization request is invalid or expired."
   }
 }

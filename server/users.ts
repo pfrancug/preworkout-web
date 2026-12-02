@@ -252,6 +252,8 @@ export const deleteUserData = (db: DB, userId: string): void => {
     db.prepare('DELETE FROM exercises WHERE user_id = ?').run(userId);
     db.prepare('DELETE FROM user_preferences WHERE user_id = ?').run(userId);
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+    db.prepare('DELETE FROM oauth_codes WHERE user_id = ?').run(userId);
+    db.prepare('DELETE FROM oauth_grants WHERE user_id = ?').run(userId);
     db.prepare('DELETE FROM users WHERE id = ?').run(userId);
   })();
 };

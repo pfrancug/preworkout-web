@@ -125,6 +125,14 @@ export const PrivacyPage = () => {
             </p>
           </LegalSection>
 
+          <LegalSection title={'Aplikacje AI (MCP)'}>
+            <p>
+              {
+                'Opcjonalnie możesz połączyć zewnętrzną aplikację AI (np. Claude, ChatGPT, Cursor) przez MCP. Dostaje ona tylko dostęp do odczytu danych Twojego konta, na który sam się zgodzisz, i możesz go w każdej chwili odwołać w Ustawieniach → MCP. Dane odczytane przez taką aplikację przetwarza jej dostawca na własnych zasadach.'
+              }
+            </p>
+          </LegalSection>
+
           <LegalSection title={'Usuwanie konta'}>
             <p>
               {
@@ -268,6 +276,14 @@ export const PrivacyPage = () => {
                 'We do not sell your data. We do not use it for ads. We do not track you\r'
               }
               {'across other apps or websites for marketing.\r'}
+            </p>
+          </LegalSection>
+
+          <LegalSection title={'AI apps (MCP)'}>
+            <p>
+              {
+                'You can optionally connect a third-party AI app (for example Claude, ChatGPT or Cursor) over MCP. It gets only the read-only access to your account data that you grant, and you can revoke it at any time in Settings → MCP. Data read by such an app is processed by its provider under their own terms.'
+              }
             </p>
           </LegalSection>
 

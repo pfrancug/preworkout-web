@@ -4,7 +4,7 @@
  *   static/              Vite SPA (built with VITE_AI_ENABLED=false)
  *   functions/api.func/  the Hono API (server/vercel.ts bundled by esbuild)
  *                        + db/migrations + docs/coach + the native `libsql` package
- *   config.json          routes: files, /api/* -> function, rest -> index.html
+ *   config.json          routes: files, /api/* + /.well-known/oauth-* -> function, rest -> index.html
  * Cloud AI is xAI (never Ollama) when AI_ENABLED=true. Docs: docs/deploy-vercel.md
  */
 import { execSync } from 'node:child_process';
@@ -135,6 +135,11 @@ writeFileSync(
         },
         { handle: 'filesystem' },
         { src: '^/api(?:/.*)?$', dest: '/api' },
+        // OAuth discovery for MCP clients (served by the API function).
+        {
+          src: '^/\\.well-known/(?:oauth-authorization-server|oauth-protected-resource)(?:/.*)?$',
+          dest: '/api',
+        },
         { src: '^/(.*)$', dest: '/index.html' },
       ],
     },

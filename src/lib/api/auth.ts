@@ -28,8 +28,10 @@ export const deleteAccount = () =>
   request('DELETE', '/auth/account', { confirm: true });
 
 /** Starts the web Sign in with Apple redirect (`link` = add Apple to this account). */
-export const appleSignInUrl = (mode: 'signin' | 'link') =>
-  `/api/auth/apple/start?mode=${mode}`;
+export const appleSignInUrl = (mode: 'signin' | 'link', returnTo?: string) =>
+  `/api/auth/apple/start?mode=${mode}${
+    returnTo ? `&return=${encodeURIComponent(returnTo)}` : ''
+  }`;
 
 /** Drops the previous account's cached data (keeps language and unsent saves). */
 export const clearLocalAccountData = async () => {

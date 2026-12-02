@@ -80,6 +80,16 @@ const webAppleAvailable = (): boolean => appleWebEnabled() && !!authSecret();
 export const authRequired = (): boolean =>
   appleWebEnabled() || appleNativeEnabled() || !!process.env.VERCEL;
 
+/** Same-origin path to return to after sign-in (e.g. the OAuth consent screen). */
+const safeReturnPath = (value: string | undefined): string | null =>
+  value &&
+  value.length <= 2000 &&
+  value.startsWith('/') &&
+  !value.startsWith('//') &&
+  !value.includes('\\')
+    ? value
+    : null;
+
 const isHttps = (c: Context): boolean =>
   new URL(c.req.url).protocol === 'https:';
 
@@ -262,14 +272,16 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
           return c.redirect('/?auth_error=not_signed_in', 303);
         }
       }
+      const returnTo =
+        mode === 'signin' ? safeReturnPath(c.req.query('return')) : null;
       const state = randomBytes(16).toString('base64url');
       const nonce = randomBytes(16).toString('base64url');
       await setSignedCookie(
         c,
         STATE_COOKIE,
-        Buffer.from(JSON.stringify({ state, nonce, mode, userId })).toString(
-          'base64url',
-        ),
+        Buffer.from(
+          JSON.stringify({ state, nonce, mode, userId, returnTo }),
+        ).toString('base64url'),
         authSecret(),
         {
           httpOnly: true,
@@ -310,6 +322,7 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
         nonce: string;
         mode: 'signin' | 'link';
         userId: string | null;
+        returnTo?: string | null;
       } | null = null;
       try {
         saved = raw
@@ -385,7 +398,9 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
         startSession(c, userId);
 
         return c.redirect(
-          saved.mode === 'link' ? '/settings/account?linked=1' : '/',
+          saved.mode === 'link'
+            ? '/settings/account?linked=1'
+            : (safeReturnPath(saved.returnTo ?? undefined) ?? '/'),
           303,
         );
       } catch (err) {
