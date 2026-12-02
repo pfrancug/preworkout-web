@@ -29,6 +29,7 @@ import {
   Library,
   MessageSquare,
   PersonStanding,
+  Plug,
   SlidersHorizontal,
   Tags,
   Timer,
@@ -121,6 +122,11 @@ const settingsItems = [
     titleKey: 'nav.settingsAccount',
     icon: KeyRound,
     path: '/settings/account',
+  },
+  {
+    titleKey: 'nav.settingsMcp',
+    icon: Plug,
+    path: '/settings/mcp',
   },
   {
     titleKey: 'nav.system',

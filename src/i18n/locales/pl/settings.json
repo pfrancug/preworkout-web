@@ -123,6 +123,47 @@
       "removeSuccess": "Zdjęcie profilowe usunięte.",
       "removeError": "Nie udało się usunąć zdjęcia.",
       "invalidType": "Proszę wybrać plik graficzny."
+    },
+    "mcp": {
+      "pageTitle": "MCP",
+      "pageDescription": "Pozwól asystentom AI odczytywać Twoje dane z PreWorkout w Twoim imieniu.",
+      "comingSoon": "Wkrótce",
+      "comingSoonNote": "Podłączenie własnego konta nie jest jeszcze dostępne. Wkrótce będzie można powiązać tu asystenta i zarządzać dostępem.",
+      "what": {
+        "title": "Czym jest MCP?",
+        "description": "MCP (Model Context Protocol) pozwala asystentowi AI — na przykład Claude, ChatGPT, Cursor albo Grok — odczytać w Twoim imieniu dane z PreWorkout: treningi, dziennik, wagę i cele."
+      },
+      "tools": {
+        "title": "Co asystent może odczytać",
+        "description": "Dostęp jest tylko do odczytu i ograniczony do zakresu dat albo wyszukiwania. Asystent nie zrzuca całej bazy za jednym razem.",
+        "workouts": "Historia treningów, z zakresem dat i limitem liczby sesji",
+        "diary": "Dziennik żywieniowy — dzienne sumy kalorii i makroskładników",
+        "weight": "Historia wagi z krótkim podsumowaniem",
+        "goals": "Cele i podstawowe dane profilu",
+        "exercises": "Wyszukiwanie w bibliotece ćwiczeń"
+      },
+      "examples": {
+        "title": "Przykładowe polecenia",
+        "description": "Gdy konto będzie podłączone, możesz zapytać asystenta na przykład o to:",
+        "workouts": "Podsumuj moje treningi z listopada",
+        "weight": "Jak zmieniała się moja waga w ostatnich 3 miesiącach?"
+      },
+      "apps": {
+        "title": "Zgodne aplikacje",
+        "description": "Każdy klient MCP obsługujący Streamable HTTP, na przykład Claude, konektory ChatGPT, Cursor albo Grok Bot. Sposób podłączenia zależy od aplikacji."
+      },
+      "endpoint": {
+        "title": "Adres serwera",
+        "description": "To jest endpoint MCP, którego użyjesz, gdy podłączenie własnego konta będzie dostępne.",
+        "copied": "Skopiowano adres"
+      },
+      "connected": {
+        "title": "Powiązane aplikacje",
+        "description": "Tutaj pojawią się aplikacje, którym dasz dostęp do odczytu Twoich danych z PreWorkout.",
+        "empty": "Nie powiązano jeszcze żadnej aplikacji.",
+        "connect": "Połącz aplikację",
+        "privacy": "Gdy ta funkcja będzie dostępna, dostęp będzie można w każdej chwili odwołać."
+      }
     }
   }
 }

@@ -123,6 +123,47 @@
       "removeSuccess": "Profile photo removed.",
       "removeError": "Failed to remove photo.",
       "invalidType": "Please select an image file."
+    },
+    "mcp": {
+      "pageTitle": "MCP",
+      "pageDescription": "Let AI assistants read your PreWorkout data on your behalf.",
+      "comingSoon": "Coming soon",
+      "comingSoonNote": "Connecting your own account is not available yet. You will soon be able to link an assistant here and manage its access.",
+      "what": {
+        "title": "What is MCP?",
+        "description": "MCP (Model Context Protocol) lets an AI assistant — such as Claude, ChatGPT, Cursor or Grok — read your PreWorkout data on your behalf: workouts, diary, weight and goals."
+      },
+      "tools": {
+        "title": "What an assistant can read",
+        "description": "Access is read-only and limited to a date range or a search. The assistant does not dump the whole database at once.",
+        "workouts": "Workout history, with a date range and a limit on how many sessions",
+        "diary": "Food diary — daily calorie and macro totals",
+        "weight": "Weight history with a short summary",
+        "goals": "Goals and basic profile details",
+        "exercises": "Search in the exercise library"
+      },
+      "examples": {
+        "title": "Example prompts",
+        "description": "Once your account is connected, you can ask an assistant things like this:",
+        "workouts": "Summarize my workouts from November",
+        "weight": "How has my weight changed over the last 3 months?"
+      },
+      "apps": {
+        "title": "Compatible apps",
+        "description": "Any MCP client that supports Streamable HTTP, for example Claude, ChatGPT connectors, Cursor or Grok Bot. Connection steps differ between apps."
+      },
+      "endpoint": {
+        "title": "Server address",
+        "description": "This is the MCP endpoint you will use once connecting your account is available.",
+        "copied": "Address copied"
+      },
+      "connected": {
+        "title": "Connected apps",
+        "description": "Apps you have authorized to read your PreWorkout data will appear here.",
+        "empty": "No apps connected yet.",
+        "connect": "Connect an app",
+        "privacy": "When this is available, you will be able to revoke access at any time."
+      }
     }
   }
 }

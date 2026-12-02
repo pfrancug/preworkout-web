@@ -11,6 +11,7 @@ import { MusclesPage } from '@pages/MusclesPage';
 import { ReportsPage } from '@pages/ReportsPage';
 import { AccountSettingsPage } from '@pages/settings/AccountSettingsPage';
 import { CategoriesSettingsPage } from '@pages/settings/CategoriesSettingsPage';
+import { McpSettingsPage } from '@pages/settings/McpSettingsPage';
 import { PreferencesSettingsPage } from '@pages/settings/PreferencesSettingsPage';
 import { ProfileSettingsPage } from '@pages/settings/ProfileSettingsPage';
 import { SystemPage } from '@pages/SystemPage';
@@ -95,6 +96,8 @@ const PageRoutes = () => (
     />
 
     <Route element={<AccountSettingsPage />} path={'/settings/account'} />
+
+    <Route element={<McpSettingsPage />} path={'/settings/mcp'} />
 
     <Route element={<AdminPage />} path={'/admin'} />
 

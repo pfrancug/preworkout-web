@@ -37,6 +37,7 @@ const PAGE_TITLE_KEYS: Record<string, string> = {
   '/settings/categories': 'nav.settingsCategories',
   '/settings/preferences': 'nav.settingsPreferences',
   '/settings/account': 'nav.settingsAccount',
+  '/settings/mcp': 'nav.settingsMcp',
   '/admin': 'nav.admin',
   '/workouts': 'nav.workouts',
   '/live': 'nav.live',
