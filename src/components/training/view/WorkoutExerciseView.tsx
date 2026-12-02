@@ -25,6 +25,13 @@ export const WorkoutExerciseView = ({
   const ids = item.sequence.length > 1 ? item.sequence : [item.exerciseId];
   const session = isSessionBlock(item);
   const rest = commonRest(item);
+  const sessionNote = (item.sets[0]?.notes ?? '').trim() || item.notes.trim();
+  const exerciseNote = item.notes.trim();
+  // iOS stores a session comment on the single set and also copies it to the
+  // exercise; it is shown once in the session summary, not again as a set note.
+  const showExerciseNote = Boolean(
+    exerciseNote && !(session && sessionNote === exerciseNote),
+  );
   const sessionParts = session
     ? [
         t('training.view.session'),
@@ -32,7 +39,7 @@ export const WorkoutExerciseView = ({
         item.sets[0]?.attempts
           ? t('training.view.attempts', { count: item.sets[0].attempts })
           : null,
-        (item.sets[0]?.notes ?? '').trim() || item.notes.trim() || null,
+        sessionNote || null,
       ].filter(Boolean)
     : [];
   const summary = session
@@ -63,7 +70,7 @@ export const WorkoutExerciseView = ({
         })
         .join(', ');
   const extra =
-    item.notes.trim() ||
+    showExerciseNote ||
     target ||
     rest ||
     item.sets.some(
@@ -116,9 +123,9 @@ export const WorkoutExerciseView = ({
       </button>
       {open && extra && (
         <div className={'space-y-1.5 pb-2 pl-6'}>
-          {item.notes.trim() ? (
+          {showExerciseNote ? (
             <p className={'text-xs text-muted-foreground italic'}>
-              {item.notes.trim()}
+              {exerciseNote}
             </p>
           ) : null}
           {target ? (

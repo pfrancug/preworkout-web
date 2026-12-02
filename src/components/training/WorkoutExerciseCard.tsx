@@ -43,6 +43,8 @@ export const WorkoutExerciseCard = ({
     kg: t('training.units.kg'),
   };
 
+  const isSession = item.kind === 'session';
+
   const addSet = () => {
     const last = item.sets[item.sets.length - 1];
     const next = last
@@ -170,13 +172,15 @@ export const WorkoutExerciseCard = ({
             value={item.variant}
           />
 
-          <Input
-            aria-label={t('training.fields.notes')}
-            className={'h-8 flex-1 text-sm'}
-            onChange={(e) => onChange({ ...item, notes: e.target.value })}
-            placeholder={t('training.fields.notes')}
-            value={item.notes}
-          />
+          {!isSession && (
+            <Input
+              aria-label={t('training.fields.notes')}
+              className={'h-8 flex-1 text-sm'}
+              onChange={(e) => onChange({ ...item, notes: e.target.value })}
+              placeholder={t('training.fields.notes')}
+              value={item.notes}
+            />
+          )}
         </div>
 
         <div className={'space-y-1.5'}>
@@ -192,6 +196,8 @@ export const WorkoutExerciseCard = ({
               onChange={(updated) =>
                 onChange({
                   ...item,
+                  // Keep the exercise note in sync, as iOS does when finishing a session.
+                  notes: isSession ? updated.notes : item.notes,
                   sets: item.sets.map((s, i) => (i === setIndex ? updated : s)),
                 })
               }
