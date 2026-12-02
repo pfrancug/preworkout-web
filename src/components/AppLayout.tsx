@@ -16,6 +16,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from '@components/ui/sidebar';
+import { AI_ENABLED } from '@constants/features';
 import { useDataSet } from '@contexts/useDataSet';
 import { useSettings } from '@contexts/useSettings';
 import { useIsMobile } from '@hooks/useMobile';
@@ -93,30 +94,32 @@ export const AppLayout = ({ chatContent, children }: AppLayoutProps) => {
               {pageTitle}
             </span>
 
-            <div className={'ml-auto'}>
-              {isMobile ? (
-                <Button
-                  className={'-mr-1 size-7'}
-                  disabled={isChat}
-                  onClick={() => navigate('/chat')}
-                  size={'icon'}
-                  variant={'ghost'}
-                >
-                  <MessageSquare className={'h-4 w-4'} />
-                </Button>
-              ) : (
-                <RightPanelTrigger disabled={isChat}>
+            {AI_ENABLED && (
+              <div className={'ml-auto'}>
+                {isMobile ? (
                   <Button
                     className={'-mr-1 size-7'}
                     disabled={isChat}
+                    onClick={() => navigate('/chat')}
                     size={'icon'}
                     variant={'ghost'}
                   >
                     <MessageSquare className={'h-4 w-4'} />
                   </Button>
-                </RightPanelTrigger>
-              )}
-            </div>
+                ) : (
+                  <RightPanelTrigger disabled={isChat}>
+                    <Button
+                      className={'-mr-1 size-7'}
+                      disabled={isChat}
+                      size={'icon'}
+                      variant={'ghost'}
+                    >
+                      <MessageSquare className={'h-4 w-4'} />
+                    </Button>
+                  </RightPanelTrigger>
+                )}
+              </div>
+            )}
           </header>
 
           <LiveResumeBanner />
@@ -131,9 +134,11 @@ export const AppLayout = ({ chatContent, children }: AppLayoutProps) => {
           )}
         </SidebarInset>
 
-        <RightPanel suppressed={isChat}>
-          <Chat dataset={dataSet} />
-        </RightPanel>
+        {AI_ENABLED && (
+          <RightPanel suppressed={isChat}>
+            <Chat dataset={dataSet} />
+          </RightPanel>
+        )}
       </SidebarProvider>
     </RightPanelProvider>
   );
