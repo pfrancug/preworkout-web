@@ -63,9 +63,9 @@
       "not_signed_in": "Najpierw się zaloguj."
     },
     "iosNotice": {
-      "headline": "Pełna moc PreWorkout jest teraz na iPhonie",
-      "body": "Wersja web jest zamrożona — całą parę wkładamy w aplikację iOS. Dołącz do bety i testuj nowości jako pierwszy.",
-      "cta": "Dołącz do bety na TestFlight"
+      "headline": "Wersja web działa normalnie",
+      "body": "Nowe funkcje trafiają najpierw do aplikacji iOS — dołącz do testów beta.",
+      "cta": "Testuj na TestFlight"
     }
   },
   "ai": {
