@@ -60,6 +60,14 @@
       "apple_unavailable": "Logowanie przez Apple nie jest jeszcze dostępne.",
       "apple_in_use": "To Apple ID jest już używane przez inne konto.",
       "not_signed_in": "Najpierw się zaloguj."
+    },
+    "iosNotice": {
+      "headline": "Pełna moc PreWorkout jest teraz na iPhonie",
+      "body": "Wersja web jest zamrożona — całą parę wkładamy w aplikację iOS. Dołącz do bety i testuj nowości jako pierwszy.",
+      "cta": "Dołącz do bety na TestFlight"
     }
+  },
+  "ai": {
+    "temporarilyDisabled": "Funkcje AI są tymczasowo wyłączone."
   }
 }

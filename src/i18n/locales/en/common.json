@@ -60,6 +60,14 @@
       "apple_unavailable": "Sign in with Apple is not available yet.",
       "apple_in_use": "This Apple ID is already used by another account.",
       "not_signed_in": "Sign in first."
+    },
+    "iosNotice": {
+      "headline": "The full PreWorkout experience is on iPhone",
+      "body": "The web app is frozen — all our energy is going into the iOS app. Join the beta and try new features first.",
+      "cta": "Join the TestFlight beta"
     }
+  },
+  "ai": {
+    "temporarilyDisabled": "AI features are temporarily disabled."
   }
 }

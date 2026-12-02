@@ -1,3 +1,4 @@
+import { AiDisabledNotice } from '@components/AiDisabledNotice';
 import { PersonSwitcher } from '@components/PersonSwitcher';
 import {
   Sidebar,
@@ -206,6 +207,15 @@ export const AppSidebar = () => {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
+              {!AI_ENABLED && (
+                <SidebarMenuItem>
+                  <AiDisabledNotice
+                    className={
+                      'px-2 py-1.5 group-data-[collapsible=icon]:hidden'
+                    }
+                  />
+                </SidebarMenuItem>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

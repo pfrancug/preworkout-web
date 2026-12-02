@@ -1,25 +1,23 @@
 import type { IAuthSession } from '@lib/api';
 import type { ReactNode } from 'react';
 
-import { Button } from '@components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@components/ui/card';
+import { TESTFLIGHT_URL } from '@constants/links';
 import { appleSignInUrl } from '@lib/api';
 import { takeQueryParam } from '@lib/url';
-import { Dumbbell } from 'lucide-react';
+import { Dumbbell, Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 type GateState = 'checking' | 'open' | 'locked';
 
+const ORBITRY_FONT = 'Inter, "Segoe UI", system-ui, sans-serif' as const;
+
 /**
  * Sign-in screen of a deployed instance: Sign in with Apple. Locally the
  * server reports `required: false` and the app renders directly.
+ *
+ * Visual language follows Orbitry (dark canvas, soft card, Inter, blue
+ * accent gradient) with PreWorkout branding.
  */
 export const AuthGate = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation();
@@ -63,33 +61,66 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
   }
 
   return (
-    <div className={'flex min-h-dvh items-center justify-center p-4'}>
-      <Card className={'w-full max-w-sm'}>
-        <CardHeader className={'items-center text-center'}>
+    <div
+      style={{ fontFamily: ORBITRY_FONT }}
+      className={
+        'relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#09090b] px-4 py-10 text-[#f4f4f7]'
+      }
+    >
+      <div
+        aria-hidden={'true'}
+        className={'pointer-events-none absolute inset-0'}
+      >
+        <div
+          className={
+            'absolute -top-28 left-1/2 h-[28rem] w-[36rem] -translate-x-1/2 rounded-full bg-[#8aa4ff]/20 blur-3xl'
+          }
+        />
+        <div
+          className={
+            'absolute -bottom-24 -right-16 h-80 w-80 rounded-full bg-[#c4b5fd]/15 blur-3xl'
+          }
+        />
+        <div
+          className={
+            'absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(138,164,255,0.10),transparent_55%)]'
+          }
+        />
+      </div>
+
+      <div className={'relative z-10 flex w-full max-w-md flex-col gap-5'}>
+        <div className={'flex flex-col items-center text-center'}>
           <div
             className={
-              'mb-2 flex size-12 items-center justify-center rounded-xl bg-gradient-to-br from-primary-hover via-primary to-primary-deep text-primary-foreground'
+              'mb-3 flex size-12 items-center justify-center rounded-[7px] bg-gradient-to-b from-[#8aa4ff] to-[#6c84f0] text-[#0b0b14] shadow-[0_8px_24px_rgba(0,0,0,0.32)]'
             }
           >
             <Dumbbell className={'size-7'} />
           </div>
-
-          <CardTitle>{t('auth.title')}</CardTitle>
-
-          <CardDescription>
+          <p className={'text-[13px] font-semibold tracking-tight'}>
+            {t('app.name')}
+          </p>
+          <h1 className={'mt-3 text-[22px] font-semibold tracking-tight'}>
+            {t('auth.title')}
+          </h1>
+          <p className={'mt-1 text-[13px] leading-snug text-[#8b8b9c]'}>
             {apple ? t('auth.descriptionApple') : t('auth.description')}
-          </CardDescription>
-        </CardHeader>
+          </p>
+        </div>
 
-        <CardContent className={'flex flex-col gap-4'}>
-          {apple && (
-            <Button
-              asChild
-              className={
-                'bg-black text-white hover:bg-black/85 dark:bg-white dark:text-black dark:hover:bg-white/85'
-              }
-            >
-              <a href={appleSignInUrl('signin')}>
+        <div
+          className={
+            'rounded-lg border border-white/[0.13] bg-[rgba(18,18,24,0.9)] p-5 shadow-[0_8px_24px_rgba(0,0,0,0.32)]'
+          }
+        >
+          <div className={'flex flex-col gap-4'}>
+            {apple && (
+              <a
+                href={appleSignInUrl('signin')}
+                className={
+                  'inline-flex h-11 items-center justify-center gap-2 rounded-md bg-white text-[13px] font-semibold text-black transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8aa4ff]'
+                }
+              >
                 <svg
                   aria-hidden={'true'}
                   className={'size-4'}
@@ -104,12 +135,52 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
                 </svg>
                 {t('auth.apple')}
               </a>
-            </Button>
-          )}
+            )}
 
-          {error && <p className={'text-sm text-destructive'}>{error}</p>}
-        </CardContent>
-      </Card>
+            {error && <p className={'text-[13px] text-[#fb7185]'}>{error}</p>}
+          </div>
+        </div>
+
+        <aside
+          className={
+            'rounded-lg border border-[#8aa4ff]/45 bg-[rgba(138,164,255,0.10)] p-5 shadow-[0_8px_24px_rgba(0,0,0,0.32)]'
+          }
+        >
+          <div className={'flex gap-3.5'}>
+            <div
+              className={
+                'flex size-10 shrink-0 items-center justify-center rounded-md bg-gradient-to-b from-[#8aa4ff] to-[#6c84f0] text-[#0b0b14]'
+              }
+            >
+              <Smartphone aria-hidden={'true'} className={'size-5'} />
+            </div>
+            <div className={'min-w-0 flex-1'}>
+              <h2
+                className={
+                  'text-[16px] font-semibold leading-snug tracking-tight'
+                }
+              >
+                {t('auth.iosNotice.headline')}
+              </h2>
+              <p
+                className={'mt-1.5 text-[13px] leading-relaxed text-[#c8c8d4]'}
+              >
+                {t('auth.iosNotice.body')}
+              </p>
+              <a
+                href={TESTFLIGHT_URL}
+                rel={'noopener noreferrer'}
+                target={'_blank'}
+                className={
+                  'mt-4 inline-flex h-10 items-center justify-center rounded-md bg-gradient-to-b from-[#8aa4ff] to-[#6c84f0] px-3.5 text-[13px] font-bold text-[#0b0b14] transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8aa4ff]'
+                }
+              >
+                {t('auth.iosNotice.cta')}
+              </a>
+            </div>
+          </div>
+        </aside>
+      </div>
     </div>
   );
 };

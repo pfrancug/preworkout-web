@@ -1,6 +1,7 @@
 import { AppLayout } from '@components/AppLayout';
 import { AI_ENABLED } from '@constants/features';
 import { AdminPage } from '@pages/AdminPage';
+import { AiDisabledPage } from '@pages/AiDisabledPage';
 import { CalculatorPage } from '@pages/Calculator';
 import { CalendarPage } from '@pages/CalendarPage';
 import { ChatPage } from '@pages/ChatPage';
@@ -96,6 +97,8 @@ const PageRoutes = () => (
     <Route element={<AccountSettingsPage />} path={'/settings/account'} />
 
     <Route element={<AdminPage />} path={'/admin'} />
+
+    {!AI_ENABLED && <Route element={<AiDisabledPage />} path={'/chat'} />}
 
     <Route element={<Navigate replace to={'/'} />} path={'*'} />
   </Routes>
