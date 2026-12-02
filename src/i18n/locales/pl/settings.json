@@ -127,43 +127,15 @@
     "mcp": {
       "pageTitle": "MCP",
       "pageDescription": "Pozwól asystentom AI odczytywać Twoje dane z PreWorkout w Twoim imieniu.",
-      "what": {
-        "title": "Czym jest MCP?",
-        "description": "MCP (Model Context Protocol) pozwala asystentowi AI — na przykład Claude, ChatGPT, Cursor albo Grok — odczytać w Twoim imieniu dane z PreWorkout: treningi, dziennik, wagę i cele. Asystent widzi wyłącznie dane Twojego konta."
-      },
       "connect": {
-        "title": "Połącz aplikację",
-        "description": "Dodaj ten adres serwera w ustawieniach MCP / konektorów swojej aplikacji AI:",
-        "step1": "Dodaj zdalny serwer MCP z adresem powyżej (Streamable HTTP).",
-        "step2": "Aplikacja otworzy PreWorkout: zaloguj się i sprawdź prośbę o dostęp.",
-        "step3": "Kliknij „Zezwól”. Aplikacja może odczytywać Twoje dane (tylko odczyt) i pojawi się niżej w „Powiązanych aplikacjach”."
-      },
-      "apps": {
-        "title": "Zgodne aplikacje",
-        "description": "Działa z każdym klientem MCP obsługującym Streamable HTTP i OAuth, na przykład Claude, konektory ChatGPT, Cursor albo Grok Bot. Miejsce dodania serwera zależy od aplikacji."
+        "howTo": "Dodaj ten adres w swoim kliencie AI, potem zaloguj się i zatwierdź dostęp."
       },
       "endpoint": {
         "title": "Adres serwera",
         "copied": "Skopiowano adres"
       },
-      "tools": {
-        "title": "Co asystent może odczytać",
-        "description": "Dostęp jest tylko do odczytu i ograniczony do zakresu dat albo wyszukiwania. Asystent nie zrzuca całej bazy za jednym razem.",
-        "workouts": "Historia treningów, z zakresem dat i limitem liczby sesji",
-        "diary": "Dziennik żywieniowy — dzienne sumy kalorii i makroskładników",
-        "weight": "Historia wagi z krótkim podsumowaniem",
-        "goals": "Cele i podstawowe dane profilu",
-        "exercises": "Wyszukiwanie w bibliotece ćwiczeń"
-      },
-      "examples": {
-        "title": "Przykładowe polecenia",
-        "description": "Po połączeniu aplikacji możesz zapytać ją na przykład o to:",
-        "workouts": "Podsumuj moje treningi z listopada",
-        "weight": "Jak zmieniała się moja waga w ostatnich 3 miesiącach?"
-      },
       "connected": {
         "title": "Powiązane aplikacje",
-        "description": "Aplikacje, którym pozwoliłeś odczytywać Twoje dane z PreWorkout.",
         "empty": "Nie powiązano jeszcze żadnej aplikacji.",
         "connectedAt": "Połączono {{date}}",
         "lastUsed": "ostatnio użyto {{date}}",
@@ -171,8 +143,7 @@
         "revoke": "Odwołaj dostęp",
         "revoked": "Dostęp odwołany",
         "revokeError": "Nie udało się odwołać dostępu. Spróbuj ponownie.",
-        "loadError": "Nie udało się wczytać powiązanych aplikacji.",
-        "privacy": "Dostęp możesz odwołać w każdej chwili. Aplikacja traci go od razu."
+        "loadError": "Nie udało się wczytać powiązanych aplikacji."
       }
     }
   },

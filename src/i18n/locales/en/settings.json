@@ -127,43 +127,15 @@
     "mcp": {
       "pageTitle": "MCP",
       "pageDescription": "Let AI assistants read your PreWorkout data on your behalf.",
-      "what": {
-        "title": "What is MCP?",
-        "description": "MCP (Model Context Protocol) lets an AI assistant — such as Claude, ChatGPT, Cursor or Grok — read your PreWorkout data on your behalf: workouts, diary, weight and goals. It only ever sees your own account's data."
-      },
       "connect": {
-        "title": "Connect an app",
-        "description": "Add this server address in your AI app's MCP / connectors settings:",
-        "step1": "Add a remote MCP server with the address above (Streamable HTTP).",
-        "step2": "The app opens PreWorkout: sign in and review the access request.",
-        "step3": "Click Allow. The app can now read your data (read-only) and appears in Connected apps below."
-      },
-      "apps": {
-        "title": "Compatible apps",
-        "description": "Works with any MCP client that supports Streamable HTTP and OAuth, for example Claude, ChatGPT connectors, Cursor or Grok Bot. Where to add the server differs between apps."
+        "howTo": "Add this address in your AI client, then sign in and approve access."
       },
       "endpoint": {
         "title": "Server address",
         "copied": "Address copied"
       },
-      "tools": {
-        "title": "What an assistant can read",
-        "description": "Access is read-only and limited to a date range or a search. The assistant does not dump the whole database at once.",
-        "workouts": "Workout history, with a date range and a limit on how many sessions",
-        "diary": "Food diary — daily calorie and macro totals",
-        "weight": "Weight history with a short summary",
-        "goals": "Goals and basic profile details",
-        "exercises": "Search in the exercise library"
-      },
-      "examples": {
-        "title": "Example prompts",
-        "description": "Once an app is connected, you can ask it things like this:",
-        "workouts": "Summarize my workouts from November",
-        "weight": "How has my weight changed over the last 3 months?"
-      },
       "connected": {
         "title": "Connected apps",
-        "description": "Apps you have allowed to read your PreWorkout data.",
         "empty": "No apps connected yet.",
         "connectedAt": "Connected {{date}}",
         "lastUsed": "last used {{date}}",
@@ -171,8 +143,7 @@
         "revoke": "Revoke",
         "revoked": "Access revoked",
         "revokeError": "Could not revoke access. Try again.",
-        "loadError": "Could not load connected apps.",
-        "privacy": "You can revoke access at any time. The app loses access immediately."
+        "loadError": "Could not load connected apps."
       }
     }
   },
