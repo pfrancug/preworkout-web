@@ -1,7 +1,7 @@
 /**
  * Vercel build: `npm run build:vercel`, run by Vercel as the build command.
  * Writes a Build Output API v3 tree to `.vercel/output/`:
- *   static/              Vite SPA (built with VITE_AI_ENABLED=false unless set)
+ *   static/              Vite SPA (built with VITE_AI_ENABLED=false)
  *   functions/api.func/  the Hono API (server/vercel.ts bundled by esbuild)
  *                        + db/migrations + docs/coach + the native `libsql` package
  *   config.json          routes: files, /api/* -> function, rest -> index.html
@@ -28,7 +28,8 @@ const func = join(out, 'functions', 'api.func');
 const EXTERNAL = ['libsql'];
 const COPIED = ['libsql'];
 
-process.env.VITE_AI_ENABLED ??= 'false';
+// This branch ships the web app without AI entry points. Re-enable by setting this to 'true'.
+process.env.VITE_AI_ENABLED = 'false';
 
 console.log('> vite build (VITE_AI_ENABLED=%s)', process.env.VITE_AI_ENABLED);
 execSync('npx vite build', { cwd: root, stdio: 'inherit' });
