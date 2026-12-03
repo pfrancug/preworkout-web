@@ -9,7 +9,7 @@ const FONT = 'Inter, "Segoe UI", system-ui, sans-serif' as const;
 
 /**
  * OAuth consent for an MCP client (reached from /api/oauth/authorize, signed
- * in through AuthGate). Same dark visual language as the sign-in screen.
+ * in through AuthGate). Same visual language as the sign-in screen.
  */
 export const OAuthConsentPage = () => {
   const { t } = useTranslation();
@@ -45,21 +45,30 @@ export const OAuthConsentPage = () => {
     <div
       style={{ fontFamily: FONT }}
       className={
-        'relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#09090b] px-4 py-10 text-[#f4f4f7]'
+        'relative flex min-h-dvh items-center justify-center overflow-hidden bg-background px-4 py-10 text-foreground'
       }
     >
       <div
         aria-hidden={'true'}
-        className={
-          'pointer-events-none absolute -top-28 left-1/2 h-[28rem] w-[36rem] -translate-x-1/2 rounded-full bg-[#8aa4ff]/20 blur-3xl'
-        }
-      />
+        className={'pointer-events-none absolute inset-0 overflow-hidden'}
+      >
+        <div
+          className={
+            'absolute -top-28 left-1/2 h-[28rem] w-[36rem] -translate-x-1/2 rounded-full bg-primary/20 blur-3xl'
+          }
+        />
+        <div
+          className={
+            'absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--glow),transparent_55%)]'
+          }
+        />
+      </div>
 
       <div className={'relative z-10 flex w-full max-w-md flex-col gap-5'}>
         <div className={'flex flex-col items-center text-center'}>
           <div
             className={
-              'mb-3 flex size-12 items-center justify-center rounded-[7px] bg-gradient-to-b from-[#8aa4ff] to-[#6c84f0] text-[#0b0b14] shadow-[0_8px_24px_rgba(0,0,0,0.32)]'
+              'mb-3 flex size-12 items-center justify-center rounded-[7px] bg-gradient-to-b from-primary to-primary-deep text-primary-foreground shadow-md'
             }
           >
             <Dumbbell className={'size-7'} />
@@ -73,19 +82,19 @@ export const OAuthConsentPage = () => {
         </div>
 
         <div
-          className={
-            'rounded-lg border border-white/[0.13] bg-[rgba(18,18,24,0.9)] p-5 shadow-[0_8px_24px_rgba(0,0,0,0.32)]'
-          }
+          className={'rounded-lg border border-border bg-card p-5 shadow-md'}
         >
           {error ? (
             <div className={'space-y-2'}>
               <p className={'text-[14px] font-semibold'}>
                 {t('oauth.invalid')}
               </p>
-              <p className={'text-[13px] text-[#fb7185]'}>{error}</p>
+              <p className={'text-[13px] text-destructive'}>{error}</p>
             </div>
           ) : !info ? (
-            <Loader2 className={'mx-auto size-6 animate-spin text-[#8b8b9c]'} />
+            <Loader2
+              className={'mx-auto size-6 animate-spin text-muted-foreground'}
+            />
           ) : (
             <div className={'flex flex-col gap-4'}>
               <p className={'text-[15px] leading-snug'}>
@@ -94,26 +103,32 @@ export const OAuthConsentPage = () => {
 
               <div
                 className={
-                  'rounded-md border border-white/[0.1] bg-white/[0.03] p-3 text-[13px]'
+                  'rounded-md border border-border bg-muted/50 p-3 text-[13px]'
                 }
               >
                 <p className={'flex items-center gap-2 font-semibold'}>
-                  <ShieldCheck className={'size-4 text-[#8aa4ff]'} />
+                  <ShieldCheck className={'size-4 text-primary'} />
                   {t('oauth.scopeTitle')}
                 </p>
-                <ul className={'mt-2 list-disc space-y-1 pl-5 text-[#c8c8d4]'}>
+                <ul
+                  className={
+                    'mt-2 list-disc space-y-1 pl-5 text-muted-foreground'
+                  }
+                >
                   <li>{t('oauth.scopeWorkouts')}</li>
                   <li>{t('oauth.scopeDiary')}</li>
                   <li>{t('oauth.scopeGoals')}</li>
                   <li>{t('oauth.scopeExercises')}</li>
                 </ul>
-                <p className={'mt-2 text-[#8b8b9c]'}>{t('oauth.readOnly')}</p>
+                <p className={'mt-2 text-muted-foreground'}>
+                  {t('oauth.readOnly')}
+                </p>
               </div>
 
-              <p className={'text-[12px] text-[#8b8b9c]'}>
+              <p className={'text-[12px] text-muted-foreground'}>
                 {t('oauth.redirect', { host: info.redirectHost })}
               </p>
-              <p className={'text-[12px] text-[#8b8b9c]'}>
+              <p className={'text-[12px] text-muted-foreground'}>
                 {t('oauth.revokeHint')}
               </p>
 
@@ -123,7 +138,7 @@ export const OAuthConsentPage = () => {
                   onClick={() => decide(false)}
                   type={'button'}
                   className={
-                    'inline-flex h-11 flex-1 items-center justify-center rounded-md border border-white/[0.18] text-[13px] font-semibold transition-colors hover:bg-white/[0.06] disabled:opacity-50'
+                    'inline-flex h-11 flex-1 items-center justify-center rounded-md border border-border text-[13px] font-semibold transition-colors hover:bg-accent disabled:opacity-50'
                   }
                 >
                   {t('oauth.deny')}
@@ -133,7 +148,7 @@ export const OAuthConsentPage = () => {
                   onClick={() => decide(true)}
                   type={'button'}
                   className={
-                    'inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-md bg-gradient-to-b from-[#8aa4ff] to-[#6c84f0] text-[13px] font-bold text-[#0b0b14] transition-[filter] hover:brightness-110 disabled:opacity-50'
+                    'inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-md bg-primary text-[13px] font-bold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50'
                   }
                 >
                   {busy && <Loader2 className={'size-4 animate-spin'} />}

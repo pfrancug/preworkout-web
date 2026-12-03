@@ -33,8 +33,8 @@ const applySession = (s: IAuthSession): boolean =>
  * Sign-in screen of a deployed instance: Sign in with Apple. Locally the
  * server reports `required: false` and the app renders directly.
  *
- * Visual language follows Orbitry (dark canvas, soft card, Inter, blue
- * accent gradient) with PreWorkout branding.
+ * Visual language follows the app theme (ember primary, Inter) with
+ * PreWorkout branding.
  */
 export const AuthGate = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation();
@@ -94,7 +94,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
     <div
       style={{ fontFamily: ORBITRY_FONT }}
       className={
-        'relative flex h-dvh items-center justify-center overflow-hidden bg-[#09090b] px-4 py-8 text-[#f4f4f7]'
+        'relative flex h-dvh items-center justify-center overflow-hidden bg-background px-4 py-8 text-foreground'
       }
     >
       <div
@@ -103,17 +103,17 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
       >
         <div
           className={
-            'absolute -top-28 left-1/2 h-[28rem] w-[36rem] -translate-x-1/2 rounded-full bg-[#8aa4ff]/20 blur-3xl'
+            'absolute -top-28 left-1/2 h-[28rem] w-[36rem] -translate-x-1/2 rounded-full bg-primary/20 blur-3xl'
           }
         />
         <div
           className={
-            'absolute -bottom-24 -right-16 h-80 w-80 rounded-full bg-[#c4b5fd]/15 blur-3xl'
+            'absolute -bottom-24 -right-16 h-80 w-80 rounded-full bg-primary/15 blur-3xl'
           }
         />
         <div
           className={
-            'absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(138,164,255,0.10),transparent_55%)]'
+            'absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--glow),transparent_55%)]'
           }
         />
       </div>
@@ -127,7 +127,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
           <div className={'flex items-center gap-3 sm:gap-3.5'}>
             <div
               className={
-                'flex size-12 shrink-0 items-center justify-center rounded-[9px] bg-gradient-to-b from-[#8aa4ff] to-[#6c84f0] text-[#0b0b14] shadow-[0_8px_24px_rgba(0,0,0,0.32)] sm:size-14 sm:rounded-[10px]'
+                'flex size-12 shrink-0 items-center justify-center rounded-[9px] bg-gradient-to-b from-primary to-primary-deep text-primary-foreground shadow-md sm:size-14 sm:rounded-[10px]'
               }
             >
               <Dumbbell aria-hidden={'true'} className={'size-7 sm:size-8'} />
@@ -142,7 +142,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
           </div>
           <p
             className={
-              'mt-3 max-w-[22rem] text-[13px] leading-snug text-[#8b8b9c] sm:mt-3.5 sm:text-[14px]'
+              'mt-3 max-w-[22rem] text-[13px] leading-snug text-muted-foreground sm:mt-3.5 sm:text-[14px]'
             }
           >
             {apple ? t('auth.descriptionApple') : t('auth.description')}
@@ -153,7 +153,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
           <a
             href={appleSignInUrl('signin', returnPath())}
             className={
-              'inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-white text-[13px] font-semibold text-black transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8aa4ff]'
+              'inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-white text-[13px] font-semibold text-black transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
             }
           >
             <svg
@@ -172,17 +172,15 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
           </a>
         )}
 
-        {error && <p className={'text-[13px] text-[#fb7185]'}>{error}</p>}
+        {error && <p className={'text-[13px] text-destructive'}>{error}</p>}
 
         <aside
-          className={
-            'rounded-lg border border-[#8aa4ff]/30 bg-[rgba(138,164,255,0.07)] p-4'
-          }
+          className={'rounded-lg border border-primary/30 bg-primary/10 p-4'}
         >
           <div className={'flex gap-3'}>
             <div
               className={
-                'flex size-8 shrink-0 items-center justify-center rounded-md bg-gradient-to-b from-[#8aa4ff] to-[#6c84f0] text-[#0b0b14]'
+                'flex size-8 shrink-0 items-center justify-center rounded-md bg-gradient-to-b from-primary to-primary-deep text-primary-foreground'
               }
             >
               <Smartphone aria-hidden={'true'} className={'size-4'} />
@@ -190,12 +188,16 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
             <div className={'min-w-0 flex-1'}>
               <h2
                 className={
-                  'text-[14px] font-semibold leading-snug tracking-tight text-[#e4e4ec]'
+                  'text-[14px] font-semibold leading-snug tracking-tight'
                 }
               >
                 {t('auth.iosNotice.headline')}
               </h2>
-              <p className={'mt-1 text-[12px] leading-relaxed text-[#8b8b9c]'}>
+              <p
+                className={
+                  'mt-1 text-[12px] leading-relaxed text-muted-foreground'
+                }
+              >
                 {t('auth.iosNotice.body')}
               </p>
               <a
@@ -203,7 +205,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
                 rel={'noopener noreferrer'}
                 target={'_blank'}
                 className={
-                  'mt-3 inline-flex h-8 items-center justify-center rounded-md bg-gradient-to-b from-[#8aa4ff] to-[#6c84f0] px-2.5 text-[12px] font-semibold text-[#0b0b14] transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8aa4ff]'
+                  'mt-3 inline-flex h-8 items-center justify-center rounded-md bg-primary px-2.5 text-[12px] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
                 }
               >
                 {t('auth.iosNotice.cta')}
@@ -212,7 +214,11 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
           </div>
         </aside>
 
-        <p className={'text-center text-[12px] leading-relaxed text-[#8b8b9c]'}>
+        <p
+          className={
+            'text-center text-[12px] leading-relaxed text-muted-foreground'
+          }
+        >
           <span className={'block'}>{t('auth.aiNotice')}</span>
           <span className={'block'}>{t('auth.aiNoticeMore')}</span>
         </p>
