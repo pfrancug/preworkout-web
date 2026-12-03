@@ -1,3 +1,5 @@
+import type { IPerson, IUserPreferences, IUserSettings } from './types';
+
 import { idbClear, STORE_EXERCISES, STORE_META } from '@lib/idb';
 
 import { request } from './http';
@@ -22,6 +24,21 @@ export interface IAuthSession {
 export const getAuthSession = () =>
   request<IAuthSession>('GET', '/auth/session');
 
+/** Session plus the people/settings/preferences needed to render the app shell. */
+export interface IBootstrap {
+  session: IAuthSession;
+  people: IPerson[];
+  preferences: IUserPreferences | null;
+  settings: IUserSettings | null;
+  personId?: string | null;
+}
+
+export const getBootstrap = (personId?: string) => {
+  const query = personId ? `?personId=${encodeURIComponent(personId)}` : '';
+
+  return request<IBootstrap>('GET', `/auth/bootstrap${query}`);
+};
+
 export const logout = () => request('POST', '/auth/logout');
 
 export const deleteAccount = () =>
@@ -40,6 +57,11 @@ export const clearLocalAccountData = async () => {
     if (!keep.has(key)) {
       localStorage.removeItem(key);
     }
+  }
+  try {
+    sessionStorage.removeItem('preworkout:bootstrap');
+  } catch {
+    // storage unavailable
   }
   await Promise.all([idbClear(STORE_EXERCISES), idbClear(STORE_META)]).catch(
     () => undefined,

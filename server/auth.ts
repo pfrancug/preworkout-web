@@ -11,6 +11,7 @@
  * `owner-user`.
  *
  *   GET    /api/auth/session        { required, authenticated, user, methods }
+ *   GET    /api/auth/bootstrap      session + people + preferences + settings
  *   POST   /api/auth/logout         -> 204, session deleted, cookie cleared
  *   GET    /api/auth/apple/start    ?mode=signin|link -> redirect to Apple
  *   POST   /api/auth/apple/callback (Apple form_post) -> 303 to the app
@@ -41,6 +42,12 @@ import {
   revokeAppleToken,
   verifyAppleIdToken,
 } from './apple.ts';
+import {
+  ensureOwnerPerson,
+  getPreferences,
+  getSettings,
+  listPeople,
+} from './repository.ts';
 import {
   createAppleUser,
   createSession,
@@ -225,11 +232,10 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
   };
 
   const registerRoutes = (app: Hono) => {
-    app.get('/auth/session', async (c) => {
-      const userId = await resolveUser(c);
+    const sessionPayload = (userId: string | null) => {
       const user = userId ? getUser(db, userId) : null;
 
-      return c.json({
+      return {
         required: authRequired(),
         authenticated: !!user,
         user: user ? toAccount(user) : null,
@@ -237,7 +243,60 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
           apple: webAppleAvailable(),
           password: false,
         },
-      });
+      };
+    };
+
+    const loadPeople = (userId: string) => {
+      let people = listPeople(db, userId);
+      if (people.length === 0) {
+        try {
+          options.syncNow?.();
+        } catch (err) {
+          console.error('people sync failed', err);
+        }
+        people = listPeople(db, userId);
+      }
+      if (people.length === 0 && getUser(db, userId)) {
+        ensureOwnerPerson(db, userId, getUser(db, userId)?.name ?? '');
+        people = listPeople(db, userId);
+      }
+
+      return people;
+    };
+
+    app.get('/auth/session', async (c) => {
+      const userId = await resolveUser(c);
+
+      return c.json(sessionPayload(userId));
+    });
+
+    /** One round-trip for the data the web app needs before it can render. */
+    app.get('/auth/bootstrap', async (c) => {
+      const userId = await resolveUser(c);
+      const session = sessionPayload(userId);
+      if (!session.authenticated || !userId) {
+        return c.json({
+          session,
+          people: [],
+          preferences: null,
+          settings: null,
+          personId: null,
+        });
+      }
+
+      const people = loadPeople(userId);
+      const requested = c.req.query('personId');
+      const personId =
+        (requested && people.some((person) => person.id === requested)
+          ? requested
+          : null) ??
+        people.find((person) => person.isOwner)?.id ??
+        people[0]?.id ??
+        null;
+      const settings = personId ? getSettings(db, personId) : null;
+      const preferences = getPreferences(db, userId);
+
+      return c.json({ session, people, preferences, settings, personId });
     });
 
     app.post('/auth/logout', (c) => {

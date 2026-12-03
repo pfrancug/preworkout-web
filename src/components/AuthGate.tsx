@@ -1,8 +1,15 @@
 import type { IAuthSession } from '@lib/api';
 import type { ReactNode } from 'react';
 
+import { Loader } from '@components/Loader';
 import { TESTFLIGHT_URL } from '@constants/links';
+import { ACTIVE_PERSON_STORAGE_KEY } from '@constants/owner';
 import { appleSignInUrl } from '@lib/api';
+import {
+  clearCachedBootstrap,
+  loadBootstrap,
+  readCachedBootstrap,
+} from '@lib/bootstrap';
 import { takeQueryParam } from '@lib/url';
 import { Dumbbell, Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -19,6 +26,9 @@ const returnPath = (): string | undefined => {
   return path === '/' ? undefined : path;
 };
 
+const applySession = (s: IAuthSession): boolean =>
+  !s.required || s.authenticated;
+
 /**
  * Sign-in screen of a deployed instance: Sign in with Apple. Locally the
  * server reports `required: false` and the app renders directly.
@@ -28,43 +38,56 @@ const returnPath = (): string | undefined => {
  */
 export const AuthGate = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation();
-  const [state, setState] = useState<GateState>('checking');
-  const [apple, setApple] = useState(false);
+  const [cached] = useState(readCachedBootstrap);
+  const [state, setState] = useState<GateState>(
+    cached?.session.authenticated ? 'open' : 'checking',
+  );
+  const [apple, setApple] = useState(cached?.session.methods?.apple ?? false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/auth/session')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((s: IAuthSession | null) => {
+    const storedPersonId =
+      localStorage.getItem(ACTIVE_PERSON_STORAGE_KEY) || undefined;
+    loadBootstrap(storedPersonId)
+      .then((data) => {
         if (cancelled) {
           return;
         }
-        if (s?.methods) {
-          setApple(s.methods.apple);
+        if (data.session.methods) {
+          setApple(data.session.methods.apple);
         }
-        const open = !s || !s.required || s.authenticated;
-        // Signed in: the page that was redirected to shows its own error.
+        const open = applySession(data.session);
         const authError = open ? null : takeQueryParam('auth_error');
         if (authError) {
           setError(
             t(`auth.errors.${authError}`, { defaultValue: t('auth.failed') }),
           );
         }
+        if (!open) {
+          clearCachedBootstrap();
+        }
         setState(open ? 'open' : 'locked');
       })
-      .catch(() => !cancelled && setState('open'));
+      .catch(() => {
+        if (cancelled) {
+          return;
+        }
+        // Keep a cached signed-in shell on a transient failure; otherwise
+        // show sign-in rather than flashing private data.
+        setState(cached?.session.authenticated ? 'open' : 'locked');
+      });
 
     return () => {
       cancelled = true;
     };
-  }, [t]);
+  }, [cached?.session.authenticated, t]);
 
   if (state === 'open') {
     return children;
   }
   if (state === 'checking') {
-    return null;
+    return <Loader />;
   }
 
   return (

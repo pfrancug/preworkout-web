@@ -37,7 +37,7 @@ export const isConnectionError = (error: unknown): boolean => {
     /ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EPIPE|EAI_AGAIN|UND_ERR_/i.test(
       code,
     ) ||
-    /connection closed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EPIPE|fetch failed|IncompleteMessage|HttpDispatch|UND_ERR_|socket hang up|STREAM_CLOSED|stream (closed|reset)|Hrana\(Http/i.test(
+    /connection closed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EPIPE|fetch failed|IncompleteMessage|HttpDispatch|UND_ERR_|socket hang up|STREAM_CLOSED|stream (closed|reset|not found)|Hrana\(/i.test(
       message,
     )
   );

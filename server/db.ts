@@ -173,16 +173,17 @@ const wantsEmbeddedReplica = (): boolean =>
 /**
  * Recycle a reused Turso HTTP client after this idle time. A warm Vercel
  * function otherwise keeps a keep-alive socket that Turso may already have
- * closed, which surfaces as Hrana "connection closed before message completed".
+ * closed, which surfaces as Hrana "stream not found" / connection closed.
+ * Turso often drops the stream well before 45 s, so default to 10 s.
  */
 const idleReconnectMs = (): number => {
   const raw = process.env.DATABASE_IDLE_RECONNECT_MS?.trim();
   if (raw === undefined || raw === '') {
-    return 45_000;
+    return 10_000;
   }
   const n = Number(raw);
 
-  return Number.isFinite(n) && n >= 0 ? n : 45_000;
+  return Number.isFinite(n) && n >= 0 ? n : 10_000;
 };
 
 const createSync = (

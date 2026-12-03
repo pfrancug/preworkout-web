@@ -108,6 +108,8 @@ writeFileSync(
       includeFiles: ['docs/coach/**'],
       launcherType: 'Nodejs',
       maxDuration: 300, // Hobby Fluid compute max (chat + tools can exceed 60s)
+      // Turso primary is aws-eu-central-1; pin next to it (and to PL users).
+      regions: ['fra1'],
       runtime: 'nodejs24.x',
       shouldAddHelpers: false,
       supportsResponseStreaming: true,

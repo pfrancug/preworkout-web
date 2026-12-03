@@ -1,9 +1,9 @@
 import type { IPerson } from '@lib/api';
 import type { ReactNode } from 'react';
 
-import { Loader } from '@components/Loader';
 import { ACTIVE_PERSON_STORAGE_KEY, OWNER_ID } from '@constants/owner';
 import { listPeople } from '@lib/api';
+import { loadBootstrap, readCachedBootstrap } from '@lib/bootstrap';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -23,7 +23,9 @@ const resolvePersonId = (people: IPerson[], personId: string): string =>
     : (people.find((p) => p.isOwner)?.id ?? people[0]?.id ?? OWNER_ID);
 
 export const ActivePersonProvider = ({ children }: { children: ReactNode }) => {
-  const [people, setPeople] = useState<IPerson[] | null>(null);
+  const [people, setPeople] = useState<IPerson[]>(
+    () => readCachedBootstrap()?.people ?? [],
+  );
   const [activePersonId, setActiveId] = useState<string>(readStoredPersonId);
   const [revision, setRevision] = useState(0);
 
@@ -38,15 +40,28 @@ export const ActivePersonProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   useEffect(() => {
-    listPeople()
-      .then(applyPeople)
-      .catch(() => {
-        toast.error(
-          'Failed to load people. Is the local API server running (npm run dev:server)?',
-        );
-        setPeople([]);
-        setActiveId(OWNER_ID);
-      });
+    const storedPersonId = readStoredPersonId();
+    loadBootstrap(storedPersonId)
+      .then((data) => {
+        if (data.session.authenticated) {
+          applyPeople(data.people);
+
+          return;
+        }
+
+        return listPeople().then(applyPeople);
+      })
+      .catch(() =>
+        listPeople()
+          .then(applyPeople)
+          .catch(() => {
+            toast.error(
+              'Failed to load people. Is the local API server running (npm run dev:server)?',
+            );
+            setPeople((current) => current);
+            setActiveId((current) => current || OWNER_ID);
+          }),
+      );
   }, [applyPeople]);
 
   const refreshPeople = useCallback(async () => {
@@ -55,7 +70,7 @@ export const ActivePersonProvider = ({ children }: { children: ReactNode }) => {
 
   const setActivePersonId = useCallback(
     (personId: string) => {
-      const resolved = resolvePersonId(people ?? [], personId);
+      const resolved = resolvePersonId(people, personId);
       storePersonId(resolved);
       setActiveId(resolved);
     },
@@ -68,9 +83,9 @@ export const ActivePersonProvider = ({ children }: { children: ReactNode }) => {
 
   const value = useMemo(
     () => ({
-      people: people ?? [],
+      people,
       activePersonId,
-      activePerson: people?.find((p) => p.id === activePersonId) ?? null,
+      activePerson: people.find((p) => p.id === activePersonId) ?? null,
       revision,
       setActivePersonId,
       refreshPeople,
@@ -85,10 +100,6 @@ export const ActivePersonProvider = ({ children }: { children: ReactNode }) => {
       reloadActivePerson,
     ],
   );
-
-  if (people === null) {
-    return <Loader />;
-  }
 
   return (
     <ActivePersonContext.Provider value={value}>
