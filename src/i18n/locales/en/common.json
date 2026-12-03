@@ -50,7 +50,6 @@
     "ai": "AI"
   },
   "auth": {
-    "title": "Sign in",
     "description": "Sign in to your PreWorkout account.",
     "failed": "Could not sign in. Try again.",
     "descriptionApple": "Sign in to your PreWorkout account.",
@@ -68,7 +67,7 @@
       "body": "New features land in the iPhone app first. Jump into the beta and try them before anyone else.",
       "cta": "Test on TestFlight"
     },
-    "aiNotice": "AI features are temporarily off — they'll be back soon."
+    "aiNotice": "AI features are temporarily off — meanwhile, you can connect your own AI agent via MCP."
   },
   "ai": {
     "temporarilyDisabled": "AI features are temporarily disabled.",

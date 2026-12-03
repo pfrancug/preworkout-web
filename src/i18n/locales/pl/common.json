@@ -50,7 +50,6 @@
     "ai": "AI"
   },
   "auth": {
-    "title": "Zaloguj się",
     "description": "Zaloguj się do swojego konta PreWorkout.",
     "failed": "Nie udało się zalogować. Spróbuj ponownie.",
     "descriptionApple": "Zaloguj się do swojego konta PreWorkout.",
@@ -68,7 +67,7 @@
       "body": "Nowe funkcje trafiają najpierw do aplikacji na iPhone'a. Wskakuj do testów i sprawdź je jako pierwszy.",
       "cta": "Testuj na TestFlight"
     },
-    "aiNotice": "Funkcje AI są chwilowo wyłączone — wrócą wkrótce."
+    "aiNotice": "Funkcje AI są chwilowo wyłączone — w międzyczasie możesz podłączyć własnego agenta AI przez MCP."
   },
   "ai": {
     "temporarilyDisabled": "Funkcje AI są tymczasowo wyłączone.",

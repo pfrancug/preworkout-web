@@ -94,7 +94,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
     <div
       style={{ fontFamily: ORBITRY_FONT }}
       className={
-        'relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#09090b] px-4 py-10 text-[#f4f4f7]'
+        'relative flex min-h-dvh items-center justify-center overflow-x-hidden bg-[#09090b] px-4 py-10 text-[#f4f4f7]'
       }
     >
       <div
@@ -118,25 +118,32 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
         />
       </div>
 
-      <div className={'relative z-10 flex w-full max-w-md flex-col gap-5'}>
-        <div className={'flex flex-col items-center text-center'}>
-          <div
+      <div className={'relative z-10 flex w-full max-w-md flex-col gap-6'}>
+        <header className={'flex flex-col items-center text-center'}>
+          <div className={'flex items-center gap-3 sm:gap-3.5'}>
+            <div
+              className={
+                'flex size-12 shrink-0 items-center justify-center rounded-[9px] bg-gradient-to-b from-[#8aa4ff] to-[#6c84f0] text-[#0b0b14] shadow-[0_8px_24px_rgba(0,0,0,0.32)] sm:size-14 sm:rounded-[10px]'
+              }
+            >
+              <Dumbbell aria-hidden={'true'} className={'size-7 sm:size-8'} />
+            </div>
+            <h1
+              className={
+                'text-[28px] font-semibold leading-none tracking-tight sm:text-[34px]'
+              }
+            >
+              {t('app.name')}
+            </h1>
+          </div>
+          <p
             className={
-              'mb-3 flex size-12 items-center justify-center rounded-[7px] bg-gradient-to-b from-[#8aa4ff] to-[#6c84f0] text-[#0b0b14] shadow-[0_8px_24px_rgba(0,0,0,0.32)]'
+              'mt-3 max-w-[22rem] text-[13px] leading-snug text-[#8b8b9c] sm:mt-3.5 sm:text-[14px]'
             }
           >
-            <Dumbbell className={'size-7'} />
-          </div>
-          <p className={'text-[13px] font-semibold tracking-tight'}>
-            {t('app.name')}
-          </p>
-          <h1 className={'mt-3 text-[22px] font-semibold tracking-tight'}>
-            {t('auth.title')}
-          </h1>
-          <p className={'mt-1 text-[13px] leading-snug text-[#8b8b9c]'}>
             {apple ? t('auth.descriptionApple') : t('auth.description')}
           </p>
-        </div>
+        </header>
 
         {apple && (
           <a
@@ -165,28 +172,26 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
 
         <aside
           className={
-            'rounded-lg border border-[#8aa4ff]/45 bg-[rgba(138,164,255,0.10)] p-5 shadow-[0_8px_24px_rgba(0,0,0,0.32)]'
+            'rounded-lg border border-[#8aa4ff]/30 bg-[rgba(138,164,255,0.07)] p-4'
           }
         >
-          <div className={'flex gap-3.5'}>
+          <div className={'flex gap-3'}>
             <div
               className={
-                'flex size-10 shrink-0 items-center justify-center rounded-md bg-gradient-to-b from-[#8aa4ff] to-[#6c84f0] text-[#0b0b14]'
+                'flex size-8 shrink-0 items-center justify-center rounded-md bg-gradient-to-b from-[#8aa4ff] to-[#6c84f0] text-[#0b0b14]'
               }
             >
-              <Smartphone aria-hidden={'true'} className={'size-5'} />
+              <Smartphone aria-hidden={'true'} className={'size-4'} />
             </div>
             <div className={'min-w-0 flex-1'}>
               <h2
                 className={
-                  'text-[16px] font-semibold leading-snug tracking-tight'
+                  'text-[14px] font-semibold leading-snug tracking-tight text-[#e4e4ec]'
                 }
               >
                 {t('auth.iosNotice.headline')}
               </h2>
-              <p
-                className={'mt-1.5 text-[13px] leading-relaxed text-[#c8c8d4]'}
-              >
+              <p className={'mt-1 text-[12px] leading-relaxed text-[#8b8b9c]'}>
                 {t('auth.iosNotice.body')}
               </p>
               <a
@@ -194,7 +199,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
                 rel={'noopener noreferrer'}
                 target={'_blank'}
                 className={
-                  'mt-4 inline-flex h-10 items-center justify-center rounded-md bg-gradient-to-b from-[#8aa4ff] to-[#6c84f0] px-3.5 text-[13px] font-bold text-[#0b0b14] transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8aa4ff]'
+                  'mt-3 inline-flex h-9 items-center justify-center rounded-md bg-gradient-to-b from-[#8aa4ff] to-[#6c84f0] px-3 text-[12px] font-semibold text-[#0b0b14] transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8aa4ff]'
                 }
               >
                 {t('auth.iosNotice.cta')}
