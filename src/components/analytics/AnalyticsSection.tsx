@@ -10,7 +10,6 @@ import { useAnalyticsSummary } from '@hooks/useAnalyticsSummary';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ExerciseProgressCard } from './ExerciseProgressCard';
 import { SummaryCards } from './SummaryCards';
 
 const RANGES = [7, 28, 90] as const;
@@ -54,12 +53,7 @@ export const AnalyticsSection = () => {
         </p>
       )}
 
-      {summary && (
-        <>
-          <SummaryCards summary={summary} />
-          <ExerciseProgressCard summary={summary} />
-        </>
-      )}
+      {summary && <SummaryCards summary={summary} />}
     </section>
   );
 };

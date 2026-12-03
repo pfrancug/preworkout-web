@@ -1,5 +1,3 @@
-import type { IExerciseBest } from '@lib/api';
-
 import { MINUS } from '@constants/display';
 
 /** Locale number, or null when missing. */
@@ -28,22 +26,4 @@ export const formatSigned = (
   }
 
   return value > 0 ? `+${text}` : value < 0 ? `${MINUS}${text}` : text;
-};
-
-/** The headline metric of an exercise, by its measurement type. */
-export const headlineBest = (
-  best: IExerciseBest | null,
-  measurement: string,
-): number | null => {
-  if (!best) {
-    return null;
-  }
-  if (measurement === 'hold') {
-    return best.maxHoldSeconds;
-  }
-  if (measurement === 'reps_weight') {
-    return best.maxWeightKg ?? best.maxReps;
-  }
-
-  return best.maxReps;
 };

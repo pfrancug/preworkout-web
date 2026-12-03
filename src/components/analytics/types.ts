@@ -11,7 +11,3 @@ export interface StatCardProps {
 export interface SummaryCardsProps {
   summary: IAnalyticsSummary;
 }
-
-export interface ExerciseProgressCardProps {
-  summary: IAnalyticsSummary;
-}
