@@ -103,7 +103,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
       >
         <div
           className={
-            'absolute -top-28 left-1/2 h-[28rem] w-[36rem] -translate-x-1/2 rounded-full bg-primary/20 blur-3xl'
+            'absolute -top-36 left-1/2 h-[16rem] w-[22rem] -translate-x-1/2 rounded-full bg-primary/8 blur-[80px]'
           }
         />
         <div
@@ -113,7 +113,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
         />
         <div
           className={
-            'absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--glow),transparent_55%)]'
+            'absolute inset-0 bg-[radial-gradient(ellipse_at_top,color-mix(in_srgb,var(--glow)_45%,transparent),transparent_40%)]'
           }
         />
       </div>
