@@ -64,10 +64,11 @@
       "not_signed_in": "Najpierw się zaloguj."
     },
     "iosNotice": {
-      "headline": "Wersja web działa normalnie",
-      "body": "Nowe funkcje trafiają najpierw do aplikacji iOS — dołącz do testów beta.",
+      "headline": "iOS wyprzedza web",
+      "body": "Nowe funkcje trafiają najpierw do aplikacji na iPhone'a. Wskakuj do testów i sprawdź je jako pierwszy.",
       "cta": "Testuj na TestFlight"
-    }
+    },
+    "aiNotice": "Funkcje AI są chwilowo wyłączone — wrócą wkrótce."
   },
   "ai": {
     "temporarilyDisabled": "Funkcje AI są tymczasowo wyłączone.",

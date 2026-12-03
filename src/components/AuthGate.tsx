@@ -138,38 +138,30 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
           </p>
         </div>
 
-        <div
-          className={
-            'rounded-lg border border-white/[0.13] bg-[rgba(18,18,24,0.9)] p-5 shadow-[0_8px_24px_rgba(0,0,0,0.32)]'
-          }
-        >
-          <div className={'flex flex-col gap-4'}>
-            {apple && (
-              <a
-                href={appleSignInUrl('signin', returnPath())}
-                className={
-                  'inline-flex h-11 items-center justify-center gap-2 rounded-md bg-white text-[13px] font-semibold text-black transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8aa4ff]'
+        {apple && (
+          <a
+            href={appleSignInUrl('signin', returnPath())}
+            className={
+              'inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-white text-[13px] font-semibold text-black transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8aa4ff]'
+            }
+          >
+            <svg
+              aria-hidden={'true'}
+              className={'size-4'}
+              fill={'currentColor'}
+              viewBox={'0 0 24 24'}
+            >
+              <path
+                d={
+                  'M16.37 12.62c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.77-3.32-1.8-1.41-.14-2.76.83-3.48.83-.72 0-1.82-.81-3-.79-1.54.02-2.97.9-3.76 2.28-1.6 2.78-.41 6.9 1.15 9.15.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.4-.92-2.42-3.66zM14.1 5.86c.63-.77 1.06-1.83.94-2.89-.91.04-2.02.61-2.67 1.37-.58.67-1.1 1.76-.96 2.8 1.02.08 2.06-.52 2.69-1.28z'
                 }
-              >
-                <svg
-                  aria-hidden={'true'}
-                  className={'size-4'}
-                  fill={'currentColor'}
-                  viewBox={'0 0 24 24'}
-                >
-                  <path
-                    d={
-                      'M16.37 12.62c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.77-3.32-1.8-1.41-.14-2.76.83-3.48.83-.72 0-1.82-.81-3-.79-1.54.02-2.97.9-3.76 2.28-1.6 2.78-.41 6.9 1.15 9.15.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.4-.92-2.42-3.66zM14.1 5.86c.63-.77 1.06-1.83.94-2.89-.91.04-2.02.61-2.67 1.37-.58.67-1.1 1.76-.96 2.8 1.02.08 2.06-.52 2.69-1.28z'
-                    }
-                  />
-                </svg>
-                {t('auth.apple')}
-              </a>
-            )}
+              />
+            </svg>
+            {t('auth.apple')}
+          </a>
+        )}
 
-            {error && <p className={'text-[13px] text-[#fb7185]'}>{error}</p>}
-          </div>
-        </div>
+        {error && <p className={'text-[13px] text-[#fb7185]'}>{error}</p>}
 
         <aside
           className={
@@ -210,6 +202,10 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
             </div>
           </div>
         </aside>
+
+        <p className={'text-center text-[12px] leading-relaxed text-[#8b8b9c]'}>
+          {t('auth.aiNotice')}
+        </p>
       </div>
     </div>
   );

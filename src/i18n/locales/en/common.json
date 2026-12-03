@@ -64,10 +64,11 @@
       "not_signed_in": "Sign in first."
     },
     "iosNotice": {
-      "headline": "The web app works as usual",
-      "body": "New features land in the iOS app first — join the beta.",
+      "headline": "iOS is one step ahead",
+      "body": "New features land in the iPhone app first. Jump into the beta and try them before anyone else.",
       "cta": "Test on TestFlight"
-    }
+    },
+    "aiNotice": "AI features are temporarily off — they'll be back soon."
   },
   "ai": {
     "temporarilyDisabled": "AI features are temporarily disabled.",
