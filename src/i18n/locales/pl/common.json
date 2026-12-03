@@ -67,7 +67,8 @@
       "body": "Nowe funkcje trafiają najpierw do aplikacji na iPhone'a. Wskakuj do testów i sprawdź je jako pierwszy.",
       "cta": "Testuj na TestFlight"
     },
-    "aiNotice": "Funkcje AI są chwilowo wyłączone — w międzyczasie możesz podłączyć własnego agenta AI przez MCP."
+    "aiNotice": "Funkcje AI są chwilowo wyłączone.",
+    "aiNoticeMore": "W międzyczasie możesz podłączyć własnego agenta AI przez MCP."
   },
   "ai": {
     "temporarilyDisabled": "Funkcje AI są tymczasowo wyłączone.",

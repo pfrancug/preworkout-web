@@ -67,7 +67,8 @@
       "body": "New features land in the iPhone app first. Jump into the beta and try them before anyone else.",
       "cta": "Test on TestFlight"
     },
-    "aiNotice": "AI features are temporarily off — meanwhile, you can connect your own AI agent via MCP."
+    "aiNotice": "AI features are temporarily off.",
+    "aiNoticeMore": "Meanwhile, you can connect your own AI agent via MCP."
   },
   "ai": {
     "temporarilyDisabled": "AI features are temporarily disabled.",

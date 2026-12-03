@@ -94,12 +94,12 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
     <div
       style={{ fontFamily: ORBITRY_FONT }}
       className={
-        'relative flex min-h-dvh items-center justify-center overflow-x-hidden bg-[#09090b] px-4 py-10 text-[#f4f4f7]'
+        'relative flex h-dvh items-center justify-center overflow-hidden bg-[#09090b] px-4 py-8 text-[#f4f4f7]'
       }
     >
       <div
         aria-hidden={'true'}
-        className={'pointer-events-none absolute inset-0'}
+        className={'pointer-events-none absolute inset-0 overflow-hidden'}
       >
         <div
           className={
@@ -118,7 +118,11 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
         />
       </div>
 
-      <div className={'relative z-10 flex w-full max-w-md flex-col gap-6'}>
+      <div
+        className={
+          'relative z-10 flex w-full max-w-md max-h-full flex-col gap-6'
+        }
+      >
         <header className={'flex flex-col items-center text-center'}>
           <div className={'flex items-center gap-3 sm:gap-3.5'}>
             <div
@@ -199,7 +203,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
                 rel={'noopener noreferrer'}
                 target={'_blank'}
                 className={
-                  'mt-3 inline-flex h-9 items-center justify-center rounded-md bg-gradient-to-b from-[#8aa4ff] to-[#6c84f0] px-3 text-[12px] font-semibold text-[#0b0b14] transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8aa4ff]'
+                  'mt-3 inline-flex h-8 items-center justify-center rounded-md bg-gradient-to-b from-[#8aa4ff] to-[#6c84f0] px-2.5 text-[12px] font-semibold text-[#0b0b14] transition-[filter] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8aa4ff]'
                 }
               >
                 {t('auth.iosNotice.cta')}
@@ -209,7 +213,8 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
         </aside>
 
         <p className={'text-center text-[12px] leading-relaxed text-[#8b8b9c]'}>
-          {t('auth.aiNotice')}
+          <span className={'block'}>{t('auth.aiNotice')}</span>
+          <span className={'block'}>{t('auth.aiNoticeMore')}</span>
         </p>
       </div>
     </div>
