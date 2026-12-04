@@ -31,6 +31,7 @@ import { getUser } from '../users.ts';
 import { registerAiRoutes } from './ai.ts';
 import { registerAnalyticsRoutes } from './analytics.ts';
 import { registerDraftRoutes } from './drafts.ts';
+import { registerHealthRoutes } from './health.ts';
 import { registerProposalRoutes } from './proposals.ts';
 import { registerQuickLogRoutes } from './quickLog.ts';
 import { registerReportRoutes } from './reports.ts';
@@ -498,6 +499,7 @@ export const createDataRoutes = (
   registerProposalRoutes(person, db);
   registerQuickLogRoutes(person, db);
   registerDraftRoutes(person, db);
+  registerHealthRoutes(person, db);
 
   app.route('/people/:personId', person);
 

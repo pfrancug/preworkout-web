@@ -8,7 +8,6 @@
  * 401 with `WWW-Authenticate: Bearer resource_metadata=...` (RFC 9728).
  * Output is compact Markdown (no ids) to keep token use low.
  */
-import type { IRowData } from '../shared/types.ts';
 import type { DB } from './db.ts';
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -20,6 +19,12 @@ import { z } from 'zod';
 
 import { addDays, DATE_RE } from './analytics/dates.ts';
 import { getGoal, goalHistory } from './analytics/goals.ts';
+import {
+  diaryMarkdown,
+  healthWorkoutsMarkdown,
+  stepsMarkdown,
+  weightMarkdown,
+} from './health/markdown.ts';
 import { MCP_SCOPE, resourceMetadataUrl, verifyAccessToken } from './oauth.ts';
 import { getDiary, getSettings, listPeople } from './repository.ts';
 import { listExercises, listHiddenExerciseIds } from './training/exercises.ts';
@@ -55,93 +60,6 @@ const num = (value: number | null | undefined, digits = 1): string =>
   value === null || value === undefined
     ? '?'
     : String(Math.round(value * 10 ** digits) / 10 ** digits);
-
-const inRange = (date: string, from: string, to: string): boolean =>
-  date >= from && date <= to;
-
-const mean = (values: number[]): number | null =>
-  values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
-
-const diaryMarkdown = (rows: IRowData[], from: string, to: string): string => {
-  const byDay = new Map<string, IRowData[]>();
-  for (const row of rows) {
-    const date = row.date.split('T')[0];
-    if (inRange(date, from, to)) {
-      byDay.set(date, [...(byDay.get(date) ?? []), row]);
-    }
-  }
-  const days = [...byDay.keys()].sort().reverse();
-  const sum = (
-    items: IRowData[],
-    key: 'kcal' | 'protein' | 'fat' | 'carbs',
-  ) => {
-    const values = items
-      .map((item) => item[key])
-      .filter((value): value is number => value !== null);
-
-    return values.length ? values.reduce((a, b) => a + b, 0) : null;
-  };
-  const lines = [`# Dziennik ${from} → ${to}`, 'kcal, P/F/C w g, waga w kg'];
-  const totals: Record<'kcal' | 'protein' | 'fat' | 'carbs', number[]> = {
-    kcal: [],
-    protein: [],
-    fat: [],
-    carbs: [],
-  };
-  for (const date of days) {
-    const items = byDay.get(date) ?? [];
-    const macros = (['kcal', 'protein', 'fat', 'carbs'] as const).map((key) => {
-      const value = sum(items, key);
-      if (value !== null && items.some((item) => item.completed !== false)) {
-        totals[key].push(value);
-      }
-
-      return value;
-    });
-    const weight = items.find((item) => item.weight !== null)?.weight ?? null;
-    const open = items.every((item) => item.completed === false)
-      ? ' (niezamknięty)'
-      : '';
-    lines.push(
-      `- ${date}: ${num(macros[0], 0)} kcal, P${num(macros[1], 0)} F${num(macros[2], 0)} C${num(macros[3], 0)}${weight !== null ? `, ${num(weight)} kg` : ''}${open}`,
-    );
-  }
-  if (!days.length) {
-    lines.push('Brak wpisów.');
-  } else {
-    lines.push(
-      `Średnio (${totals.kcal.length} dni z kcal): ${num(mean(totals.kcal), 0)} kcal, P${num(mean(totals.protein), 0)} F${num(mean(totals.fat), 0)} C${num(mean(totals.carbs), 0)}`,
-    );
-  }
-
-  return lines.join('\n');
-};
-
-const weightMarkdown = (rows: IRowData[], from: string, to: string): string => {
-  const points = new Map<string, number>();
-  for (const row of rows) {
-    const date = row.date.split('T')[0];
-    if (row.weight !== null && inRange(date, from, to)) {
-      points.set(date, row.weight);
-    }
-  }
-  const dates = [...points.keys()].sort();
-  const lines = [`# Waga ${from} → ${to}`, 'kg'];
-  if (!dates.length) {
-    return [...lines, 'Brak pomiarów.'].join('\n');
-  }
-  const values = dates.map((date) => points.get(date) ?? 0);
-  const first = values[0];
-  const last = values[values.length - 1];
-  lines.push(
-    `${dates.length} pomiarów, pierwszy ${num(first)}, ostatni ${num(last)} (${last - first >= 0 ? '+' : ''}${num(last - first)}), min ${num(Math.min(...values))}, max ${num(Math.max(...values))}, średnia ${num(mean(values))}`,
-  );
-  for (const date of [...dates].reverse()) {
-    lines.push(`- ${date}: ${num(points.get(date))}`);
-  }
-
-  return lines.join('\n');
-};
 
 /** "2000 kcal, P150 F70 C200", skipping unset values; null when all unset. */
 const goalText = (goal: {
@@ -192,7 +110,7 @@ const buildServer = (db: DB, userId: string): McpServer => {
     'get_workouts',
     {
       description:
-        'Workout log as compact Markdown, newest first (one line per exercise, sets collapsed, e.g. "Pull-up: 8×25kg, 6×25kg"). Exercise names are exact library names: call list_exercises with names=[...] for muscles, equipment, difficulty and progressions. Includes workout notes (under the heading), exercise notes (after —), per-set notes in quotes, RPE/RIR, rest, assistance, attempts, supersets and session blocks. Dates are YYYY-MM-DD.',
+        'Workout log as compact Markdown, newest first (one line per exercise, sets collapsed, e.g. "Pull-up: 8×25kg, 6×25kg"). Exercise names are exact library names: call list_exercises with names=[...] for muscles, equipment, difficulty and progressions. Includes workout notes (under the heading), exercise notes (after —), per-set notes in quotes, RPE/RIR, rest, assistance, attempts, supersets and session blocks. Followed by a section "Aktywności z Apple Health": workouts recorded by other apps (running, cycling, Apple Watch...) with duration, distance, pace, active kcal, heart rate (avg/max/min), elevation and source app; range = from..to, or the last 30 days when from is omitted. PreWorkout workouts mirrored to Health are not listed twice. Dates are YYYY-MM-DD.',
       inputSchema: {
         from: dateArg.optional().describe('Start date, inclusive'),
         to: dateArg.optional().describe('End date, inclusive'),
@@ -203,26 +121,40 @@ const buildServer = (db: DB, userId: string): McpServer => {
           .max(200)
           .optional()
           .describe('Max workouts (default 20)'),
+        includeHealth: z
+          .boolean()
+          .optional()
+          .describe(
+            'Append activities recorded by other apps via Apple Health (default true)',
+          ),
       },
       annotations: readOnly,
     },
-    ({ from, to, limit }) =>
-      text(
-        exportWorkoutsMarkdown(
-          db,
-          personOf(),
-          from ?? null,
-          to ?? null,
-          limit ?? 20,
-        ),
-      ),
+    ({ from, to, limit, includeHealth }) => {
+      const personId = personOf();
+      const log = exportWorkoutsMarkdown(
+        db,
+        personId,
+        from ?? null,
+        to ?? null,
+        limit ?? 20,
+      );
+      if (includeHealth === false) {
+        return text(log);
+      }
+      const end = to ?? today();
+
+      return text(
+        `${log}\n\n${healthWorkoutsMarkdown(db, personId, from ?? addDays(end, -29), end)}`,
+      );
+    },
   );
 
   server.registerTool(
     'get_diary',
     {
       description:
-        'Nutrition diary per day: kcal and protein/fat/carbs totals (and weight if logged), plus the average. Default range: last 14 days.',
+        'Nutrition diary per day: kcal and protein/fat/carbs totals entered in PreWorkout, nutrition logged in other apps via Apple Health (marked "Health", "≠ app" when kcal differ), every body-weight reading of the day with its source (app / Health + source app, time when known) and the Apple Health step count. Ends with averages. Default range: last 14 days.',
       inputSchema: {
         from: dateArg.optional().describe('Start date, inclusive'),
         to: dateArg.optional().describe('End date, inclusive'),
@@ -231,9 +163,16 @@ const buildServer = (db: DB, userId: string): McpServer => {
     },
     ({ from, to }) => {
       const end = to ?? today();
+      const personId = personOf();
 
       return text(
-        diaryMarkdown(getDiary(db, personOf()), from ?? addDays(end, -13), end),
+        diaryMarkdown(
+          db,
+          personId,
+          getDiary(db, personId),
+          from ?? addDays(end, -13),
+          end,
+        ),
       );
     },
   );
@@ -242,7 +181,7 @@ const buildServer = (db: DB, userId: string): McpServer => {
     'get_weight',
     {
       description:
-        'Body weight measurements (kg) with a summary (first, last, change, min, max, mean). Default range: last 90 days.',
+        'Every body-weight reading (kg) with its source: "app" = entered in PreWorkout, "Health" = Apple Health with the source app and time (several readings per day are all listed). Summary (first, last, change, min, max, mean) uses one value per day: the app entry, otherwise the last Health reading. Default range: last 90 days.',
       inputSchema: {
         from: dateArg.optional().describe('Start date, inclusive'),
         to: dateArg.optional().describe('End date, inclusive'),
@@ -251,12 +190,45 @@ const buildServer = (db: DB, userId: string): McpServer => {
     },
     ({ from, to }) => {
       const end = to ?? today();
+      const personId = personOf();
 
       return text(
         weightMarkdown(
-          getDiary(db, personOf()),
+          db,
+          personId,
+          getDiary(db, personId),
           from ?? addDays(end, -89),
           end,
+        ),
+      );
+    },
+  );
+
+  server.registerTool(
+    'get_steps',
+    {
+      description:
+        'Daily step counts from Apple Health (de-duplicated iPhone + Apple Watch) with average, total, max and min; set hourly=true for the per-hour breakdown. Default range: last 14 days.',
+      inputSchema: {
+        from: dateArg.optional().describe('Start date, inclusive'),
+        to: dateArg.optional().describe('End date, inclusive'),
+        hourly: z
+          .boolean()
+          .optional()
+          .describe('Include steps per hour (default false)'),
+      },
+      annotations: readOnly,
+    },
+    ({ from, to, hourly }) => {
+      const end = to ?? today();
+
+      return text(
+        stepsMarkdown(
+          db,
+          personOf(),
+          from ?? addDays(end, -13),
+          end,
+          hourly ?? false,
         ),
       );
     },
