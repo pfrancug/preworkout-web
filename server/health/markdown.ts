@@ -279,9 +279,11 @@ export const diaryMarkdown = (
   if (!days.length) {
     lines.push('Brak wpisów.');
   } else {
-    lines.push(
-      `Średnio app (${totals.kcal.length} dni z kcal): ${num(mean(totals.kcal), 0)} kcal, P${num(mean(totals.protein), 0)} F${num(mean(totals.fat), 0)} C${num(mean(totals.carbs), 0)}`,
-    );
+    if (totals.kcal.length || totals.protein.length) {
+      lines.push(
+        `Średnio app (${totals.kcal.length} dni z kcal): ${num(mean(totals.kcal), 0)} kcal, P${num(mean(totals.protein), 0)} F${num(mean(totals.fat), 0)} C${num(mean(totals.carbs), 0)}`,
+      );
+    }
     if (healthTotals.kcal.length || healthTotals.protein.length) {
       lines.push(
         `Średnio Health (${healthTotals.kcal.length} dni z kcal): ${num(mean(healthTotals.kcal), 0)} kcal, P${num(mean(healthTotals.protein), 0)} F${num(mean(healthTotals.fat), 0)} C${num(mean(healthTotals.carbs), 0)}`,
@@ -320,9 +322,7 @@ export const stepsMarkdown = (
       .filter((h) => h.date === day.date)
       .map((h) => `${String(h.hour).padStart(2, '0')}h ${h.steps}`)
       .join(', ');
-    lines.push(
-      `- ${day.date}: ${steps(day.steps)}${detail ? ` — ${detail}` : ''}`,
-    );
+    lines.push(`- ${day.date}: ${steps(day.steps)}${detail ? ` — ${detail}` : ''}`);
   }
 
   return lines.join('\n');
