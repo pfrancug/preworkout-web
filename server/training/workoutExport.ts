@@ -38,7 +38,10 @@ const formatTime = (seconds: number): string => {
   return `${hours}:${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`;
 };
 
-/** One set, e.g. `8×25kg`, `30s`, `2000m/9:30`, `12`, `w8×20kg@RPE8`. */
+/**
+ * One set, e.g. `8×25kg`, `30s`, `2000m/9:30`, `12`, `w8×20kg@RPE8`,
+ * `5 RIR2 +band(red) rest 2:00 "felt easy"`.
+ */
 export const formatExportSet = (set: IWorkoutSet, isCombo: boolean): string => {
   const parts: string[] = [];
   const stepped = isCombo ? formatSetSteps(set, '') : null;
@@ -85,7 +88,10 @@ export const formatExportSet = (set: IWorkoutSet, isCombo: boolean): string => {
   }
 
   if (parts.length === 0) {
-    return '';
+    if (!oneLine(set.notes ?? '')) {
+      return '';
+    }
+    parts.push('set');
   }
   let text = parts.join('');
   if (set.isWarmup) {
@@ -93,6 +99,23 @@ export const formatExportSet = (set: IWorkoutSet, isCombo: boolean): string => {
   }
   if (set.rpe !== null) {
     text += `@RPE${formatNum(set.rpe)}`;
+  }
+  if (set.rir !== null) {
+    text += ` RIR${set.rir}`;
+  }
+  if (set.attempts !== null && set.attempts !== undefined) {
+    text += ` ${set.attempts} attempts`;
+  }
+  if (set.assistance && set.assistance !== 'none') {
+    const note = oneLine(set.assistanceNote ?? '');
+    text += ` +${set.assistance}${note ? `(${note})` : ''}`;
+  }
+  if (set.restSeconds !== null) {
+    text += ` rest ${formatTime(set.restSeconds)}`;
+  }
+  const notes = oneLine(set.notes ?? '');
+  if (notes) {
+    text += ` "${notes}"`;
   }
 
   return text;
@@ -168,6 +191,22 @@ const formatWorkout = (
     heading += ` @RPE${formatNum(workout.rpe)}`;
   }
   const lines = [heading];
+  const groupLetters = new Map<string, string>();
+  const groupSizes = new Map<string, number>();
+  for (const exercise of workout.exercises) {
+    if (exercise.groupId) {
+      if (!groupLetters.has(exercise.groupId)) {
+        groupLetters.set(
+          exercise.groupId,
+          String.fromCharCode(65 + (groupLetters.size % 26)),
+        );
+      }
+      groupSizes.set(
+        exercise.groupId,
+        (groupSizes.get(exercise.groupId) ?? 0) + 1,
+      );
+    }
+  }
   const notes = oneLine(workout.notes);
   if (notes) {
     lines.push(notes);
@@ -178,7 +217,13 @@ const formatWorkout = (
       .map((set) => formatExportSet(set, isCombo))
       .filter(Boolean);
     const sets = collapseSetTokens(tokens);
-    const name = exerciseLabel(exercise, names) || '?';
+    let name = exerciseLabel(exercise, names) || '?';
+    if (exercise.kind === 'session') {
+      name += ' [session]';
+    }
+    if (exercise.groupId && (groupSizes.get(exercise.groupId) ?? 0) > 1) {
+      name = `[superset ${groupLetters.get(exercise.groupId)}] ${name}`;
+    }
     const exerciseNotes = oneLine(exercise.notes);
     let line = sets ? `- ${name}: ${sets}` : `- ${name}`;
     if (exerciseNotes) {
@@ -216,7 +261,7 @@ export const exportWorkoutsMarkdown = (
   const day = todayInWarsaw();
   const blocks = [
     `# Treningi — ${day}`,
-    'kg, s, m',
+    'kg, s, m; w = warm-up; set notes in "quotes"; exercise notes after —; workout notes under the heading',
     ...workouts.map((workout) => formatWorkout(workout, names)),
   ];
 

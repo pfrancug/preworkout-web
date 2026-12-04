@@ -171,7 +171,7 @@ const buildServer = (db: DB, userId: string): McpServer => {
     'get_workouts',
     {
       description:
-        'Workout log as compact Markdown, newest first (one line per exercise, sets collapsed, e.g. "Pull-up: 8×25kg, 6×25kg"). Dates are YYYY-MM-DD.',
+        'Workout log as compact Markdown, newest first (one line per exercise, sets collapsed, e.g. "Pull-up: 8×25kg, 6×25kg"). Includes workout notes (under the heading), exercise notes (after —), per-set notes in quotes, RPE/RIR, rest, assistance, attempts, supersets and session blocks. Dates are YYYY-MM-DD.',
       inputSchema: {
         from: dateArg.optional().describe('Start date, inclusive'),
         to: dateArg.optional().describe('End date, inclusive'),
