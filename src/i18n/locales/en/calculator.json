@@ -57,6 +57,9 @@
       "saved": "Goal saved",
       "cleared": "Goal removed",
       "history": "Goal history",
+      "clearHistory": "Clear history",
+      "clearHistoryConfirm": "Delete all saved goal versions? The current goal stays.",
+      "deleteVersion": "Delete this version",
       "removed": "goal removed",
       "version": "{{kcal}} kcal, P {{protein}} g, F {{fat}} g, C {{carbs}} g"
     }

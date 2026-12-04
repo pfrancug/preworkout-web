@@ -42,7 +42,11 @@ const formatTime = (seconds: number): string => {
  * One set, e.g. `8×25kg`, `30s`, `2000m/9:30`, `12`, `w8×20kg@RPE8`,
  * `5 RIR2 +band(red) rest 2:00 "felt easy"`.
  */
-export const formatExportSet = (set: IWorkoutSet, isCombo: boolean): string => {
+export const formatExportSet = (
+  set: IWorkoutSet,
+  isCombo: boolean,
+  isLast = false,
+): string => {
   const parts: string[] = [];
   const stepped = isCombo ? formatSetSteps(set, '') : null;
   const stepText = stepped
@@ -70,7 +74,10 @@ export const formatExportSet = (set: IWorkoutSet, isCombo: boolean): string => {
     }
     parts.push(bits.join('/'));
   } else if (set.holdSeconds !== null && set.reps === null) {
-    let hold = `${formatNum(set.holdSeconds)}s`;
+    let hold =
+      set.holdSeconds >= 60
+        ? formatTime(set.holdSeconds)
+        : `${formatNum(set.holdSeconds)}s`;
     if (set.weightKg) {
       hold += `×${formatNum(set.weightKg)}kg`;
     }
@@ -110,7 +117,8 @@ export const formatExportSet = (set: IWorkoutSet, isCombo: boolean): string => {
     const note = oneLine(set.assistanceNote ?? '');
     text += ` +${set.assistance}${note ? `(${note})` : ''}`;
   }
-  if (set.restSeconds !== null) {
+  // The app stores a near-zero rest after an exercise's last set: skip it.
+  if (set.restSeconds !== null && !(isLast && set.restSeconds < 10)) {
     text += ` rest ${formatTime(set.restSeconds)}`;
   }
   const notes = oneLine(set.notes ?? '');
@@ -214,7 +222,9 @@ const formatWorkout = (
   for (const exercise of workout.exercises) {
     const isCombo = exercise.sequence.length > 1;
     const tokens = exercise.sets
-      .map((set) => formatExportSet(set, isCombo))
+      .map((set, index, all) =>
+        formatExportSet(set, isCombo, index === all.length - 1),
+      )
       .filter(Boolean);
     const sets = collapseSetTokens(tokens);
     let name = exerciseLabel(exercise, names) || '?';

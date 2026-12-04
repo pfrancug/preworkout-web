@@ -126,6 +126,19 @@ export const saveNutritionGoal = async (
   return goal;
 };
 
+/** Deletes one saved goal version (`validFrom`) or, with null, all of them. */
+export const deleteGoalHistory = async (
+  personId: string,
+  validFrom: string | null,
+): Promise<void> => {
+  await request(
+    'DELETE',
+    `${personPath(personId)}/goals/history${validFrom ? `/${encodeURIComponent(validFrom)}` : ''}`,
+  );
+  await invalidateResourcePrefix(goalKey(personId));
+  await invalidateAnalytics(personId);
+};
+
 /** Saved goal versions, oldest first (refetched after saving the goal). */
 export const subscribeToGoalHistory = (
   personId: string,

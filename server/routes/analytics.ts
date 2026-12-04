@@ -14,7 +14,12 @@ import { z } from 'zod';
 
 import { LIMITS } from '../../shared/limits.ts';
 import { EXERCISE_MODALITIES } from '../../shared/training.ts';
-import { getGoal, goalHistory, saveGoal } from '../analytics/goals.ts';
+import {
+  deleteGoalHistory,
+  getGoal,
+  goalHistory,
+  saveGoal,
+} from '../analytics/goals.ts';
 import {
   analyticsSummary,
   cycleReport,
@@ -104,6 +109,22 @@ export const registerAnalyticsRoutes = (person: PersonApp, db: DB) => {
     return jsonWithEtag(c, goalHistoryStamp(db, personId), () =>
       goalHistory(db, personId),
     );
+  });
+
+  // Goal history is not key data: old versions can be deleted (one or all).
+  person.delete('/goals/history', (c) =>
+    c.json({ deleted: deleteGoalHistory(db, c.get('personId'), null) }),
+  );
+
+  person.delete('/goals/history/:validFrom', (c) => {
+    const validFrom = c.req.param('validFrom');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(validFrom)) {
+      return c.json({ error: 'Invalid date' }, 400);
+    }
+
+    return c.json({
+      deleted: deleteGoalHistory(db, c.get('personId'), validFrom),
+    });
   });
 
   person.put('/goals', async (c) => {

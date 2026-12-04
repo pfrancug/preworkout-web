@@ -22,7 +22,7 @@ import { addDays, DATE_RE } from './analytics/dates.ts';
 import { getGoal, goalHistory } from './analytics/goals.ts';
 import { MCP_SCOPE, resourceMetadataUrl, verifyAccessToken } from './oauth.ts';
 import { getDiary, getSettings, listPeople } from './repository.ts';
-import { listExercises } from './training/exercises.ts';
+import { listExercises, listHiddenExerciseIds } from './training/exercises.ts';
 import { exportWorkoutsMarkdown } from './training/workoutExport.ts';
 
 const MIN_TOKEN_LENGTH = 24;
@@ -143,6 +143,27 @@ const weightMarkdown = (rows: IRowData[], from: string, to: string): string => {
   return lines.join('\n');
 };
 
+/** "2000 kcal, P150 F70 C200", skipping unset values; null when all unset. */
+const goalText = (goal: {
+  kcal: number | null;
+  protein: number | null;
+  fat: number | null;
+  carbs: number | null;
+}): string | null => {
+  const parts = [
+    goal.kcal !== null ? `${num(goal.kcal, 0)} kcal` : '',
+    [
+      goal.protein !== null ? `P${num(goal.protein, 0)}` : '',
+      goal.fat !== null ? `F${num(goal.fat, 0)}` : '',
+      goal.carbs !== null ? `C${num(goal.carbs, 0)}` : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  ].filter(Boolean);
+
+  return parts.length ? parts.join(', ') : null;
+};
+
 const ageFromBirthDate = (birthDate: string | null): number | null => {
   if (!birthDate || !DATE_RE.test(birthDate)) {
     return null;
@@ -171,7 +192,7 @@ const buildServer = (db: DB, userId: string): McpServer => {
     'get_workouts',
     {
       description:
-        'Workout log as compact Markdown, newest first (one line per exercise, sets collapsed, e.g. "Pull-up: 8×25kg, 6×25kg"). Includes workout notes (under the heading), exercise notes (after —), per-set notes in quotes, RPE/RIR, rest, assistance, attempts, supersets and session blocks. Dates are YYYY-MM-DD.',
+        'Workout log as compact Markdown, newest first (one line per exercise, sets collapsed, e.g. "Pull-up: 8×25kg, 6×25kg"). Exercise names are exact library names: call list_exercises with names=[...] for muscles, equipment, difficulty and progressions. Includes workout notes (under the heading), exercise notes (after —), per-set notes in quotes, RPE/RIR, rest, assistance, attempts, supersets and session blocks. Dates are YYYY-MM-DD.',
       inputSchema: {
         from: dateArg.optional().describe('Start date, inclusive'),
         to: dateArg.optional().describe('End date, inclusive'),
@@ -245,7 +266,7 @@ const buildServer = (db: DB, userId: string): McpServer => {
     'get_goals',
     {
       description:
-        'Daily calorie/macro targets (with recent changes) and profile basics: height, sex, age (from birth date), activity factor, current weight.',
+        'Daily calorie/macro targets (with recent changes) and profile basics: name, height, sex, age (from birth date), activity factor. Body weight is not here: use get_weight.',
       annotations: readOnly,
     },
     () => {
@@ -253,9 +274,10 @@ const buildServer = (db: DB, userId: string): McpServer => {
       const goal = getGoal(db, personId);
       const settings = getSettings(db, personId);
       const lines = ['# Cele i profil'];
+      const current = goal ? goalText(goal) : null;
       lines.push(
-        goal
-          ? `Cel dzienny: ${num(goal.kcal, 0)} kcal, P${num(goal.protein, 0)} F${num(goal.fat, 0)} C${num(goal.carbs, 0)}`
+        current
+          ? `Cel dzienny: ${current} (od ${goal?.updatedAt.slice(0, 10)})`
           : 'Cel dzienny: nie ustawiony',
       );
       const history = goalHistory(db, personId).slice(-5);
@@ -263,7 +285,7 @@ const buildServer = (db: DB, userId: string): McpServer => {
         lines.push('Zmiany celu:');
         for (const item of history) {
           lines.push(
-            `- od ${item.validFrom}: ${num(item.kcal, 0)} kcal, P${num(item.protein, 0)} F${num(item.fat, 0)} C${num(item.carbs, 0)}`,
+            `- od ${item.validFrom}: ${goalText(item) ?? 'cel usunięty'}`,
           );
         }
       }
@@ -271,12 +293,12 @@ const buildServer = (db: DB, userId: string): McpServer => {
         const age =
           ageFromBirthDate(settings.birthDate) ?? (settings.age || '?');
         const parts = [
+          [settings.name, settings.lastName].filter(Boolean).join(' '),
           settings.height ? `wzrost ${settings.height} cm` : '',
           settings.sex ? `płeć ${settings.sex}` : '',
           `wiek ${age}`,
           settings.birthDate ? `ur. ${settings.birthDate}` : '',
           settings.activity ? `aktywność ×${settings.activity}` : '',
-          settings.weight ? `waga ${settings.weight} kg` : '',
         ].filter(Boolean);
         lines.push(`Profil: ${parts.join(', ')}`);
       }
@@ -289,13 +311,24 @@ const buildServer = (db: DB, userId: string): McpServer => {
     'list_exercises',
     {
       description:
-        'Exercise library (name, modality/category, measurement, muscles). Filter by name, alias, muscle or category.',
+        'Exercise library details: modality/category, measurement, primary and secondary muscles, equipment, difficulty, family, easier/harder progression, variants, custom/hidden/archived flags; optional description. Use `names` with the exact exercise names from get_workouts (a combo "A + B" is separate exercises A and B) to look up the exercises of a workout. Or filter the library with `query`.',
       inputSchema: {
+        names: z
+          .array(z.string().min(1).max(120))
+          .max(40)
+          .optional()
+          .describe(
+            'Exact exercise names or aliases (case-insensitive), e.g. the names shown in get_workouts. Archived exercises are included.',
+          ),
         query: z
           .string()
           .max(80)
           .optional()
-          .describe('Case-insensitive filter'),
+          .describe('Case-insensitive filter on name, alias, muscle, category'),
+        details: z
+          .boolean()
+          .optional()
+          .describe('Include the description (longer output)'),
         limit: z
           .number()
           .int()
@@ -306,28 +339,95 @@ const buildServer = (db: DB, userId: string): McpServer => {
       },
       annotations: readOnly,
     },
-    ({ query, limit }) => {
-      const needle = query?.trim().toLowerCase() ?? '';
-      const matches = listExercises(db, userId).filter(
-        (exercise) =>
-          !needle ||
-          [
-            exercise.name,
-            exercise.category,
-            exercise.modality,
-            ...exercise.aliases,
-            ...exercise.muscles,
-          ]
-            .join('|')
-            .toLowerCase()
-            .includes(needle),
-      );
-      const shown = matches.slice(0, limit ?? 30);
+    ({ names, query, details, limit }) => {
+      const all = listExercises(db, userId);
+      const byId = new Map(all.map((exercise) => [exercise.id, exercise]));
+      const hidden = new Set(listHiddenExerciseIds(db, userId));
+      const key = (value: string) => value.trim().toLowerCase();
+      let matches: typeof all;
+      const missing: string[] = [];
+      if (names?.length) {
+        matches = [];
+        for (const name of names) {
+          const wanted = key(name);
+          const found =
+            all.find((exercise) => key(exercise.name) === wanted) ??
+            all.find((exercise) =>
+              exercise.aliases.some((alias) => key(alias) === wanted),
+            );
+          if (!found) {
+            missing.push(name);
+          } else if (!matches.includes(found)) {
+            matches.push(found);
+          }
+        }
+      } else {
+        const needle = query?.trim().toLowerCase() ?? '';
+        matches = all.filter(
+          (exercise) =>
+            !exercise.archived &&
+            (!needle ||
+              [
+                exercise.name,
+                exercise.category,
+                exercise.modality,
+                ...exercise.aliases,
+                ...exercise.muscles,
+                ...exercise.musclesPrimary,
+              ]
+                .join('|')
+                .toLowerCase()
+                .includes(needle)),
+        );
+      }
+      const shown = matches.slice(0, limit ?? (names?.length ? 100 : 30));
       const lines = [`# Ćwiczenia (${shown.length}/${matches.length})`];
       for (const exercise of shown) {
-        lines.push(
-          `- ${exercise.name}: ${exercise.modality}/${exercise.category}, ${exercise.measurement}${exercise.muscles.length ? `, ${exercise.muscles.slice(0, 4).join('/')}` : ''}`,
+        const primary = exercise.musclesPrimary;
+        const secondary = exercise.muscles.filter(
+          (muscle) => !primary.includes(muscle),
         );
+        const flags = [
+          exercise.isCustom ? 'custom' : '',
+          hidden.has(exercise.id) ? 'hidden' : '',
+          exercise.archived ? 'archived' : '',
+        ].filter(Boolean);
+        const prev = exercise.prevExerciseId
+          ? byId.get(exercise.prevExerciseId)?.name
+          : null;
+        const next = exercise.nextExerciseId
+          ? byId.get(exercise.nextExerciseId)?.name
+          : null;
+        const parts = [
+          `${exercise.modality}/${exercise.category}`,
+          exercise.measurement,
+          exercise.difficulty ?? '',
+          primary.length ? `primary: ${primary.join('/')}` : '',
+          secondary.length
+            ? `${primary.length ? 'secondary' : 'muscles'}: ${secondary.join('/')}`
+            : '',
+          exercise.equipment.length
+            ? `equipment: ${exercise.equipment.join('/')}`
+            : '',
+          exercise.family ? `family: ${exercise.family}` : '',
+          prev ? `easier: ${prev}` : '',
+          next ? `harder: ${next}` : '',
+          exercise.variants.length
+            ? `variants: ${exercise.variants.join(' → ')}`
+            : '',
+          exercise.aliases.length ? `aka: ${exercise.aliases.join('/')}` : '',
+          flags.length ? `[${flags.join(', ')}]` : '',
+        ].filter(Boolean);
+        lines.push(`- ${exercise.name}: ${parts.join('; ')}`);
+        const description = details
+          ? exercise.description.replace(/\s+/g, ' ').trim()
+          : '';
+        if (description) {
+          lines.push(`  ${description}`);
+        }
+      }
+      if (missing.length) {
+        lines.push(`Nie znaleziono: ${missing.join(', ')}`);
       }
 
       return text(lines.join('\n'));

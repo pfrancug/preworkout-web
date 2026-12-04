@@ -53,6 +53,25 @@ export const goalHistory = (
     )
     .all(personId) as INutritionGoalVersion[];
 
+/**
+ * Deletes saved goal versions: one (`validFrom`) or, with null, all of them.
+ * The current goal (nutrition_goals) is not touched; returns rows removed.
+ */
+export const deleteGoalHistory = (
+  db: DB,
+  personId: string,
+  validFrom: string | null,
+): number =>
+  validFrom
+    ? db
+        .prepare(
+          'DELETE FROM nutrition_goal_history WHERE person_id = ? AND valid_from = ?',
+        )
+        .run(personId, validFrom).changes
+    : db
+        .prepare('DELETE FROM nutrition_goal_history WHERE person_id = ?')
+        .run(personId).changes;
+
 /** Records today's version (a second save on the same day replaces it). */
 const recordVersion = (
   db: DB,

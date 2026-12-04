@@ -57,6 +57,9 @@
       "saved": "Cel zapisany",
       "cleared": "Cel usunięty",
       "history": "Historia celu",
+      "clearHistory": "Wyczyść historię",
+      "clearHistoryConfirm": "Usunąć wszystkie zapisane wersje celu? Obecny cel zostanie.",
+      "deleteVersion": "Usuń tę wersję",
       "removed": "cel usunięty",
       "version": "{{kcal}} kcal, B {{protein}} g, T {{fat}} g, W {{carbs}} g"
     }
