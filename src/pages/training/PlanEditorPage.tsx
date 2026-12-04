@@ -10,6 +10,7 @@ import { UnsavedChangesDialog } from '@components/training/UnsavedChangesDialog'
 import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
 import { Card, CardContent } from '@components/ui/card';
+import { PLANS_IN_USE } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { sameJson, useEditorDraft } from '@hooks/useEditorDraft';
 import { useExercises } from '@hooks/useExercises';
@@ -188,7 +189,7 @@ const PlanEditor = () => {
                 : t('training.plans.activate')}
             </Button>
 
-            {!isNew && (
+            {!isNew && PLANS_IN_USE && (
               <Button
                 onClick={() => navigate(`/plans/${planId}/adjust`)}
                 variant={'outline'}
@@ -260,7 +261,7 @@ const PlanEditor = () => {
               )
             }
             onLog={
-              planId && savedDayIds.has(day.id)
+              PLANS_IN_USE && planId && savedDayIds.has(day.id)
                 ? () => navigate(`/workouts/new?plan=${planId}&day=${day.id}`)
                 : undefined
             }

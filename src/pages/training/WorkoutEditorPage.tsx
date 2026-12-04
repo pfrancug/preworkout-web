@@ -11,6 +11,7 @@ import { WorkoutExerciseCard } from '@components/training/WorkoutExerciseCard';
 import { WorkoutSessionFields } from '@components/training/WorkoutSessionFields';
 import { Button } from '@components/ui/button';
 import { Card, CardContent } from '@components/ui/card';
+import { PLANS_IN_USE } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useActivityCategoryList } from '@hooks/useActivityCategoryList';
 import { sameJson, useEditorDraft } from '@hooks/useEditorDraft';
@@ -48,7 +49,7 @@ const WorkoutEditor = () => {
   const categories = useActivityCategoryList();
 
   const isNew = !workoutId;
-  const queryDay = isNew ? params.get('day') : null;
+  const queryDay = isNew && PLANS_IN_USE ? params.get('day') : null;
   const newDate = params.get('date') ?? toDateKey(new Date());
   /** Editor state; `base` = last saved version (or the fresh new workout). */
   const [draft, setDraft] = useState<IWorkoutInput | null>(null);
@@ -68,7 +69,7 @@ const WorkoutEditor = () => {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const planDayId = draft?.planDayId ?? queryDay;
+  const planDayId = PLANS_IN_USE ? (draft?.planDayId ?? queryDay) : null;
   const {
     plan,
     day,

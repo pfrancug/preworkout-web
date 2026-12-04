@@ -8,7 +8,7 @@ import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
 import { Card, CardContent } from '@components/ui/card';
 import { EN_DASH } from '@constants/display';
-import { AI_ENABLED } from '@constants/features';
+import { AI_ENABLED, PLANS_IN_USE } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useDraftExists } from '@hooks/useDraftExists';
 import { useExercises } from '@hooks/useExercises';
@@ -90,7 +90,7 @@ const PlanView = ({ planId }: { planId: string }) => {
               {t('training.plans.title')}
             </Button>
 
-            {AI_ENABLED ? (
+            {!PLANS_IN_USE ? null : AI_ENABLED ? (
               <Button
                 className={'h-9'}
                 onClick={() => navigate(`/plans/${planId}/adjust`)}
@@ -175,8 +175,16 @@ const PlanView = ({ planId }: { planId: string }) => {
             byId={byId}
             day={day}
             key={day.id}
-            onLog={() => navigate(`/workouts/new?plan=${planId}&day=${day.id}`)}
-            onStart={() => navigate(`/live?plan=${planId}&day=${day.id}`)}
+            onLog={
+              PLANS_IN_USE
+                ? () => navigate(`/workouts/new?plan=${planId}&day=${day.id}`)
+                : undefined
+            }
+            onStart={
+              PLANS_IN_USE
+                ? () => navigate(`/live?plan=${planId}&day=${day.id}`)
+                : undefined
+            }
           />
         ))}
       </div>

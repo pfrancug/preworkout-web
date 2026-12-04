@@ -1,5 +1,6 @@
 import { LiveStart } from '@components/live/LiveStart';
 import { LiveWorkoutView } from '@components/live/LiveWorkoutView';
+import { PLANS_IN_USE } from '@constants/features';
 import { useLiveSession } from '@hooks/useLiveSession';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
@@ -13,8 +14,8 @@ import { useSearchParams } from 'react-router-dom';
 export const LiveWorkoutPage = () => {
   const { session } = useLiveSession();
   const [params] = useSearchParams();
-  const dayId = params.get('day');
-  const planId = params.get('plan');
+  const dayId = PLANS_IN_USE ? params.get('day') : null;
+  const planId = PLANS_IN_USE ? params.get('plan') : null;
   const wantsOther = !!dayId && session?.planDayId !== dayId;
   const showSession = !!session && !wantsOther && params.get('new') === null;
 

@@ -11,7 +11,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@components/ui/dropdown-menu';
-import { AI_ENABLED } from '@constants/features';
+import { AI_ENABLED, PLANS_IN_USE } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { usePlans } from '@hooks/usePlans';
 import { useWorkouts } from '@hooks/useWorkouts';
@@ -61,48 +61,50 @@ export const WorkoutsPage = () => {
         title={t('training.workouts.title')}
         actions={
           <>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  aria-label={t('training.workouts.fromPlan')}
-                  className={'h-9'}
-                  size={'sm'}
-                  variant={'outline'}
-                >
-                  <ClipboardList className={'h-4 w-4 sm:mr-1.5'} />
-                  <span className={'hidden sm:inline'}>
-                    {t('training.workouts.fromPlan')}
-                  </span>
-                </Button>
-              </DropdownMenuTrigger>
+            {PLANS_IN_USE && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    aria-label={t('training.workouts.fromPlan')}
+                    className={'h-9'}
+                    size={'sm'}
+                    variant={'outline'}
+                  >
+                    <ClipboardList className={'h-4 w-4 sm:mr-1.5'} />
+                    <span className={'hidden sm:inline'}>
+                      {t('training.workouts.fromPlan')}
+                    </span>
+                  </Button>
+                </DropdownMenuTrigger>
 
-              <DropdownMenuContent align={'end'}>
-                {activePlan && activePlan.days.length > 0 ? (
-                  <>
-                    <DropdownMenuLabel>{activePlan.name}</DropdownMenuLabel>
+                <DropdownMenuContent align={'end'}>
+                  {activePlan && activePlan.days.length > 0 ? (
+                    <>
+                      <DropdownMenuLabel>{activePlan.name}</DropdownMenuLabel>
 
-                    {activePlan.days.map((day) => (
-                      <DropdownMenuItem
-                        key={day.id}
-                        onSelect={() =>
-                          navigate(
-                            `/workouts/new?plan=${activePlan.id}&day=${day.id}`,
-                          )
-                        }
-                      >
-                        {day.week
-                          ? `${t('training.fields.week')} ${day.week}: ${day.name}`
-                          : day.name}
-                      </DropdownMenuItem>
-                    ))}
-                  </>
-                ) : (
-                  <DropdownMenuItem disabled>
-                    {t('training.workouts.fromPlanEmpty')}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                      {activePlan.days.map((day) => (
+                        <DropdownMenuItem
+                          key={day.id}
+                          onSelect={() =>
+                            navigate(
+                              `/workouts/new?plan=${activePlan.id}&day=${day.id}`,
+                            )
+                          }
+                        >
+                          {day.week
+                            ? `${t('training.fields.week')} ${day.week}: ${day.name}`
+                            : day.name}
+                        </DropdownMenuItem>
+                      ))}
+                    </>
+                  ) : (
+                    <DropdownMenuItem disabled>
+                      {t('training.workouts.fromPlanEmpty')}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
 
             {AI_ENABLED ? (
               <Button

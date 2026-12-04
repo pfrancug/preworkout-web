@@ -4,6 +4,7 @@
  */
 import type { DB } from '../db.ts';
 
+import { PLANS_IN_USE } from '../../shared/features.ts';
 import { diaryRows } from '../analytics/body.ts';
 import {
   addDays,
@@ -31,7 +32,10 @@ export const buildFacts = (db: DB, personId: string) => {
   const last7 = analyticsSummary(db, personId, resolveRange({ days: 7 }), 0);
   const last28 = analyticsSummary(db, personId, resolveRange({ days: 28 }), 10);
   const activeSummary = listPlans(db, personId).find((p) => p.isActive);
-  const plan = activeSummary ? getPlan(db, personId, activeSummary.id) : null;
+  const plan =
+    PLANS_IN_USE && activeSummary
+      ? getPlan(db, personId, activeSummary.id)
+      : null;
 
   return {
     profile: getProfile(db, personId),

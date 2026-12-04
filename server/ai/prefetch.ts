@@ -6,6 +6,7 @@ import type { IAiReportRequest, ReportType } from '../../shared/ai.ts';
 import type { IDateRange } from '../../shared/analytics.ts';
 import type { DB } from '../db.ts';
 
+import { PLANS_IN_USE } from '../../shared/features.ts';
 import { diaryRows, nutritionSummary, weightTrend } from '../analytics/body.ts';
 import {
   addDays,
@@ -47,7 +48,10 @@ export const reportRange = (
     });
   }
   const today = todayKey();
-  const plan = req.type === 'cycle_summary' ? activePlan(db, personId) : null;
+  const plan =
+    PLANS_IN_USE && req.type === 'cycle_summary'
+      ? activePlan(db, personId)
+      : null;
   if (plan?.startDate && plan.startDate <= today) {
     const end = plan.endDate && plan.endDate < today ? plan.endDate : today;
 
@@ -107,7 +111,7 @@ export const reportFacts = (
 ) => {
   const profile = getProfile(db, personId);
   const notes = getNotes(db, personId, range, MAX_NOTES);
-  const plan = activePlan(db, personId);
+  const plan = PLANS_IN_USE ? activePlan(db, personId) : null;
 
   if (type === 'nutrition_summary') {
     const prev = cycleReport(db, personId, range).previous;

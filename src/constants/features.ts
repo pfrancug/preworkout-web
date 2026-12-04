@@ -4,4 +4,6 @@
  * AI endpoints. The server still rejects those routes when `AI_ENABLED=false`.
  * Default: on.
  */
+export { PLANS_IN_USE } from '../../shared/features';
+
 export const AI_ENABLED = import.meta.env.VITE_AI_ENABLED !== 'false';

@@ -12,6 +12,7 @@ import { Output, streamText } from 'ai';
 import { z } from 'zod';
 
 import { AI_PROVIDERS } from '../../shared/ai.ts';
+import { PLANS_IN_USE } from '../../shared/features.ts';
 import { createJob, finishJob, getJob, runningJob } from '../ai/jobs.ts';
 import {
   adjustmentFacts,
@@ -44,6 +45,18 @@ const USER_MESSAGE =
   'Propose the plan changes now, as JSON matching the schema.';
 
 export const registerProposalRoutes = (person: PersonApp, db: DB) => {
+  // Plans are TODO: AI plan adjustment is off (plans stay viewable / editable).
+  person.use('/plans/:planId/ai/adjust', async (c, next) =>
+    PLANS_IN_USE
+      ? next()
+      : c.json({ error: 'Plan adjustment is disabled' }, 403),
+  );
+  person.use('/proposals/:id/*', async (c, next) =>
+    PLANS_IN_USE
+      ? next()
+      : c.json({ error: 'Plan adjustment is disabled' }, 403),
+  );
+
   person.get('/plans/:planId/proposals', (c) =>
     c.json(listProposals(db, c.get('personId'), c.req.param('planId'))),
   );

@@ -1,6 +1,7 @@
 import type { IPlanDay, ITrainingPlan } from '@lib/api';
 
 import { MIDDLE_DOT } from '@constants/display';
+import { PLANS_IN_USE } from '@constants/features';
 import { useActivePlan } from '@hooks/useActivePlan';
 import { useExercises } from '@hooks/useExercises';
 import { useLivePrefs } from '@hooks/useLivePrefs';
@@ -179,7 +180,7 @@ export const LiveStart = ({ planId, dayId }: LiveStartProps) => {
     navigate('/live', { replace: true });
   };
 
-  const days = active.plan?.days ?? [];
+  const days = PLANS_IN_USE ? (active.plan?.days ?? []) : [];
   const today = new Date().toLocaleDateString(undefined, {
     weekday: 'long',
     day: 'numeric',
