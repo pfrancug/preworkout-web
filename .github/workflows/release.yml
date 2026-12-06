@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Extract release notes for the tag
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          tag = os.environ["TAG_NAME"]
+          version = tag[1:] if tag.startswith("v") else tag
+          changelog = Path("CHANGELOG.md")
+          notes = Path("release-notes.md")
+          text = changelog.read_text(encoding="utf-8") if changelog.exists() else ""
+          pattern = r"^## \[" + re.escape(version) + r"\][^\n]*\n(.*?)(?=^## \[|\Z)"
+          match = re.search(pattern, text, re.MULTILINE | re.DOTALL)
+          if match and match.group(1).strip():
+              notes.write_text(match.group(1).strip() + "\n", encoding="utf-8")
+          else:
+              notes.write_text(
+                  f"## {tag}\n\n_No changelog section found for version {version}._\n",
+                  encoding="utf-8",
+              )
+          print(notes.read_text(encoding="utf-8"))
+          PY
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "${{ github.ref_name }}" --repo "${{ github.repository }}" --title "PreWorkout web ${{ github.ref_name }}" --notes-file release-notes.md
