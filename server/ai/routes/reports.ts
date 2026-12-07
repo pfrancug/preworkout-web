@@ -6,6 +6,7 @@
  *   DELETE /api/people/:personId/ai/reports/:id
  */
 import type { DB } from '../../db.ts';
+import type { Client } from '@libsql/client';
 import type { Hono } from 'hono';
 
 import { streamText } from 'ai';
@@ -41,7 +42,11 @@ const reportRequestSchema = z.object({
 /** Asks the model to write the report from code-computed facts. */
 const USER_MESSAGE = 'Write the report now, based on FACTS.';
 
-export const registerReportRoutes = (person: PersonApp, db: DB) => {
+export const registerReportRoutes = (
+  person: PersonApp,
+  db: DB,
+  client: Client,
+) => {
   person.get('/ai/reports', (c) => c.json(listReports(db, c.get('personId'))));
 
   person.get('/ai/reports/:id', (c) => {
@@ -78,7 +83,7 @@ export const registerReportRoutes = (person: PersonApp, db: DB) => {
     }
 
     const range = reportRange(db, personId, body);
-    const facts = reportFacts(db, personId, body.type, range);
+    const facts = await reportFacts(db, client, personId, body.type, range);
 
     return aiSseResponse({
       resolved,

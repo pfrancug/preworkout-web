@@ -11,29 +11,132 @@ import type {
   IUserPreferences,
   IUserSettings,
 } from '../shared/types.ts';
-import type { DB } from './db.ts';
+import type { Client, Transaction } from '@libsql/client';
 
 import { randomUUID } from 'node:crypto';
 
 import { resolveAge, saneLegacyAge } from '../shared/age.ts';
+import { isSqliteBusy, isTransientDbError } from './sqliteErrors.ts';
 import { OWNER_USER_ID } from './users.ts';
+
+/**
+ * Direct async libsql client (`@libsql/client`):
+ * every statement runs through `execute({ sql, args })` with positional `?`
+ * binding, and the multi-statement writes below run in an explicit
+ * `client.transaction('write')` transaction (see withWriteTx). SQL strings
+ * and result shapes are unchanged from the facade version.
+ */
+type Executor = Client | Transaction;
+
+type SqlValue = string | number | null;
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+/**
+ * Retry like the old facade did: reads retry transient Turso errors, writes
+ * retry only SQLITE_BUSY locks (a write that failed mid-flight must not be
+ * applied twice). 4 attempts, 40 ms doubling backoff, as before.
+ */
+const withRetry = async <T>(
+  fn: () => Promise<T>,
+  shouldRetry: (error: unknown) => boolean,
+): Promise<T> => {
+  let last: unknown;
+  for (let i = 0; i < 4; i++) {
+    try {
+      return await fn();
+    } catch (error) {
+      last = error;
+      if (!shouldRetry(error) || i === 3) {
+        throw error;
+      }
+      await sleep(40 * 2 ** i);
+    }
+  }
+
+  throw last;
+};
+
+const queryAll = async <T>(
+  exec: Executor,
+  sql: string,
+  args: SqlValue[],
+): Promise<T[]> => {
+  const result = await withRetry(
+    () => exec.execute({ sql, args }),
+    isTransientDbError,
+  );
+
+  return result.rows as unknown as T[];
+};
+
+const queryOne = async <T>(
+  exec: Executor,
+  sql: string,
+  args: SqlValue[],
+): Promise<T | undefined> => {
+  const rows = await queryAll<T>(exec, sql, args);
+
+  return rows[0];
+};
+
+/** Runs a write statement; returns the affected row count (facade `run().changes`). */
+const runSql = async (
+  exec: Executor,
+  sql: string,
+  args: SqlValue[],
+): Promise<number> => {
+  const result = await withRetry(
+    () => exec.execute({ sql, args }),
+    isSqliteBusy,
+  );
+
+  return result.rowsAffected;
+};
+
+/** Explicit write transaction: commit on success, rollback on any failure. */
+const withWriteTx = async <T>(
+  client: Client,
+  fn: (tx: Transaction) => Promise<T>,
+): Promise<T> => {
+  const tx = await client.transaction('write');
+  try {
+    const result = await fn(tx);
+    await tx.commit();
+
+    return result;
+  } catch (error) {
+    await tx.rollback().catch(() => undefined);
+    throw error;
+  } finally {
+    tx.close();
+  }
+};
 
 const now = () => new Date().toISOString();
 
 // People / settings
 
-export const personExists = (db: DB, personId: string): boolean =>
-  !!db.prepare('SELECT 1 FROM people WHERE id = ?').get(personId);
+export const personExists = async (
+  client: Executor,
+  personId: string,
+): Promise<boolean> =>
+  !!(await queryOne(client, 'SELECT 1 FROM people WHERE id = ?', [personId]));
 
 /** The person exists and belongs to this account. */
-export const personOwnedBy = (
-  db: DB,
+export const personOwnedBy = async (
+  client: Executor,
   personId: string,
   userId: string,
-): boolean =>
-  !!db
-    .prepare('SELECT 1 FROM people WHERE id = ? AND user_id = ?')
-    .get(personId, userId);
+): Promise<boolean> =>
+  !!(await queryOne(
+    client,
+    'SELECT 1 FROM people WHERE id = ? AND user_id = ?',
+    [personId, userId],
+  ));
 
 interface PersonListRow {
   id: string;
@@ -69,59 +172,71 @@ const PERSON_COLUMNS =
   'id, is_owner, name, last_name, age, birth_date, height, sex, avatar_url, activity, weight, created_at';
 
 /** The account's own profile first, then its people in creation order. */
-export const listPeople = (db: DB, userId: string): IPerson[] =>
+export const listPeople = async (
+  client: Executor,
+  userId: string,
+): Promise<IPerson[]> =>
   (
-    db
-      .prepare(
-        `SELECT ${PERSON_COLUMNS} FROM people WHERE user_id = ?
-         ORDER BY is_owner DESC, created_at, rowid`,
-      )
-      .all(userId) as PersonListRow[]
+    await queryAll<PersonListRow>(
+      client,
+      `SELECT ${PERSON_COLUMNS} FROM people WHERE user_id = ?
+       ORDER BY is_owner DESC, created_at, rowid`,
+      [userId],
+    )
   ).map(toPerson);
 
 /** Creates the account's main profile if it has none (e.g. a missed insert). */
-export const ensureOwnerPerson = (
-  db: DB,
+export const ensureOwnerPerson = async (
+  client: Executor,
   userId: string,
   name: string,
-): void => {
-  db.prepare(
+): Promise<void> => {
+  await runSql(
+    client,
     `INSERT INTO people (id, user_id, is_owner, name) VALUES (?, ?, 1, ?)
      ON CONFLICT DO NOTHING`,
-  ).run(randomUUID(), userId, name);
+    [randomUUID(), userId, name],
+  );
 };
 
-export const getPerson = (db: DB, personId: string): IPerson | null => {
-  const row = db
-    .prepare(`SELECT ${PERSON_COLUMNS} FROM people WHERE id = ?`)
-    .get(personId) as PersonListRow | undefined;
+export const getPerson = async (
+  client: Executor,
+  personId: string,
+): Promise<IPerson | null> => {
+  const row = await queryOne<PersonListRow>(
+    client,
+    `SELECT ${PERSON_COLUMNS} FROM people WHERE id = ?`,
+    [personId],
+  );
 
   return row ? toPerson(row) : null;
 };
 
-export const createPerson = (
-  db: DB,
+export const createPerson = async (
+  client: Executor,
   userId: string,
   input: IPersonInput,
-): IPerson => {
+): Promise<IPerson> => {
   const id = randomUUID();
-  db.prepare(
+  await runSql(
+    client,
     `INSERT INTO people (id, user_id, name, last_name, age, birth_date, height, sex, activity, weight)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    id,
-    userId,
-    input.name?.trim() ?? '',
-    input.lastName?.trim() ?? '',
-    input.birthDate ? '' : (input.age ?? ''),
-    input.birthDate || null,
-    input.height ?? '',
-    input.sex ?? '',
-    input.activity ?? null,
-    input.weight ?? '',
+    [
+      id,
+      userId,
+      input.name?.trim() ?? '',
+      input.lastName?.trim() ?? '',
+      input.birthDate ? '' : (input.age ?? ''),
+      input.birthDate || null,
+      input.height ?? '',
+      input.sex ?? '',
+      input.activity ?? null,
+      input.weight ?? '',
+    ],
   );
 
-  return getPerson(db, id)!;
+  return (await getPerson(client, id))!;
 };
 
 /**
@@ -129,12 +244,12 @@ export const createPerson = (
  * authoritative when sent. Older app builds only send `age`: a changed sane
  * age replaces the birth date (legacy age wins), an unchanged echo keeps it.
  */
-const ageUpdate = (
-  db: DB,
+const ageUpdate = async (
+  exec: Executor,
   personId: string,
   birthDate: string | null | undefined,
   age: string | undefined,
-): Array<[string, string | null]> => {
+): Promise<Array<[string, string | null]>> => {
   if (birthDate !== undefined) {
     if (birthDate) {
       return [['birth_date', birthDate]];
@@ -150,9 +265,11 @@ const ageUpdate = (
   if (age === undefined) {
     return [];
   }
-  const row = db
-    .prepare('SELECT age, birth_date FROM people WHERE id = ?')
-    .get(personId) as { age: string; birth_date: string | null } | undefined;
+  const row = await queryOne<{ age: string; birth_date: string | null }>(
+    exec,
+    'SELECT age, birth_date FROM people WHERE id = ?',
+    [personId],
+  );
   if (!row) {
     return [];
   }
@@ -170,11 +287,11 @@ const ageUpdate = (
   ];
 };
 
-export const updatePerson = (
-  db: DB,
+export const updatePerson = async (
+  client: Executor,
   personId: string,
   input: IPersonInput,
-): IPerson | null => {
+): Promise<IPerson | null> => {
   const sets: string[] = [];
   const values: Array<string | number | null> = [];
   for (const [field, value] of [
@@ -192,7 +309,12 @@ export const updatePerson = (
       values.push(value);
     }
   }
-  const ageFields = ageUpdate(db, personId, input.birthDate, input.age);
+  const ageFields = await ageUpdate(
+    client,
+    personId,
+    input.birthDate,
+    input.age,
+  );
   for (const [field, value] of ageFields) {
     sets.push(`${field} = ?`);
     values.push(value);
@@ -202,17 +324,24 @@ export const updatePerson = (
     values.push(input.activity);
   }
   if (sets.length > 0) {
-    db.prepare(
+    await runSql(
+      client,
       `UPDATE people SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`,
-    ).run(...values, now(), personId);
+      [...values, now(), personId],
+    );
   }
 
-  return getPerson(db, personId);
+  return await getPerson(client, personId);
 };
 
 /** Deletes a non-owner person; their data goes with them (ON DELETE CASCADE). */
-export const deletePerson = (db: DB, personId: string): void => {
-  db.prepare('DELETE FROM people WHERE id = ? AND is_owner = 0').run(personId);
+export const deletePerson = async (
+  client: Executor,
+  personId: string,
+): Promise<void> => {
+  await runSql(client, 'DELETE FROM people WHERE id = ? AND is_owner = 0', [
+    personId,
+  ]);
 };
 
 interface PersonRow {
@@ -227,12 +356,15 @@ interface PersonRow {
   weight: string;
 }
 
-export const getSettings = (db: DB, personId: string): IUserSettings | null => {
-  const row = db
-    .prepare(
-      'SELECT name, last_name, age, birth_date, height, sex, avatar_url, activity, weight FROM people WHERE id = ?',
-    )
-    .get(personId) as PersonRow | undefined;
+export const getSettings = async (
+  client: Executor,
+  personId: string,
+): Promise<IUserSettings | null> => {
+  const row = await queryOne<PersonRow>(
+    client,
+    'SELECT name, last_name, age, birth_date, height, sex, avatar_url, activity, weight FROM people WHERE id = ?',
+    [personId],
+  );
 
   if (!row) {
     return null;
@@ -251,48 +383,52 @@ export const getSettings = (db: DB, personId: string): IUserSettings | null => {
   };
 };
 
-export const saveSettings = (
-  db: DB,
+export const saveSettings = async (
+  exec: Executor,
   personId: string,
   settings: IUserSettings,
-): void => {
-  const ageFields = ageUpdate(db, personId, settings.birthDate, settings.age);
-  db.prepare(
+): Promise<void> => {
+  const ageFields = await ageUpdate(
+    exec,
+    personId,
+    settings.birthDate,
+    settings.age,
+  );
+  await runSql(
+    exec,
     `UPDATE people
      SET name = ?, last_name = ?, height = ?, sex = ?, avatar_url = ?,
          activity = ?, weight = ?, updated_at = ?${ageFields
            .map(([field]) => `, ${field} = ?`)
            .join('')}
      WHERE id = ?`,
-  ).run(
-    settings.name ?? '',
-    settings.lastName ?? '',
-    settings.height ?? '',
-    settings.sex ?? '',
-    settings.avatarUrl ?? null,
-    settings.activity ?? null,
-    settings.weight ?? '',
-    now(),
-    ...ageFields.map(([, value]) => value),
-    personId,
+    [
+      settings.name ?? '',
+      settings.lastName ?? '',
+      settings.height ?? '',
+      settings.sex ?? '',
+      settings.avatarUrl ?? null,
+      settings.activity ?? null,
+      settings.weight ?? '',
+      now(),
+      ...ageFields.map(([, value]) => value),
+      personId,
+    ],
   );
 };
 
 // App preferences (per account UI)
 
 // Aliased: libsql (Turso) names the column `KEY` (keyword) in result rows.
-export const getPreferences = (
-  db: DB,
+export const getPreferences = async (
+  client: Executor,
   userId: string,
-): IUserPreferences | null => {
-  const rows = db
-    .prepare(
-      'SELECT key AS "key", value FROM user_preferences WHERE user_id = ?',
-    )
-    .all(userId) as {
-    key: string;
-    value: string;
-  }[];
+): Promise<IUserPreferences | null> => {
+  const rows = await queryAll<{ key: string; value: string }>(
+    client,
+    'SELECT key AS "key", value FROM user_preferences WHERE user_id = ?',
+    [userId],
+  );
 
   if (rows.length === 0) {
     return null;
@@ -303,20 +439,27 @@ export const getPreferences = (
   ) as IUserPreferences;
 };
 
-export const savePreferences = (
-  db: DB,
+const savePreferencesTx = async (
+  exec: Executor,
   userId: string,
   prefs: IUserPreferences,
-): void => {
-  const upsert = db.prepare(
-    `INSERT INTO user_preferences (user_id, key, value) VALUES (?, ?, ?)
+): Promise<void> => {
+  for (const [key, value] of Object.entries(prefs)) {
+    await runSql(
+      exec,
+      `INSERT INTO user_preferences (user_id, key, value) VALUES (?, ?, ?)
      ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value`,
-  );
-  db.transaction(() => {
-    for (const [key, value] of Object.entries(prefs)) {
-      upsert.run(userId, key, JSON.stringify(value));
-    }
-  })();
+      [userId, key, JSON.stringify(value)],
+    );
+  }
+};
+
+export const savePreferences = async (
+  client: Client,
+  userId: string,
+  prefs: IUserPreferences,
+): Promise<void> => {
+  await withWriteTx(client, (tx) => savePreferencesTx(tx, userId, prefs));
 };
 
 // Diary
@@ -348,36 +491,42 @@ const toDiary = (r: DiaryRow): IRowData => ({
   completed: r.completed === 1,
 });
 
-export const getDiary = (db: DB, personId: string): IRowData[] =>
+export const getDiary = async (
+  client: Executor,
+  personId: string,
+): Promise<IRowData[]> =>
   (
-    db
-      .prepare(
-        `SELECT id, date, weight, source, health_weight, kcal, protein, fat, carbs, completed
-         FROM diary_entries WHERE person_id = ? ORDER BY date, id`,
-      )
-      .all(personId) as DiaryRow[]
+    await queryAll<DiaryRow>(
+      client,
+      `SELECT id, date, weight, source, health_weight, kcal, protein, fat, carbs, completed
+       FROM diary_entries WHERE person_id = ? ORDER BY date, id`,
+      [personId],
+    )
   ).map(toDiary);
 
-const getDiaryRow = (
-  db: DB,
+const getDiaryRow = async (
+  exec: Executor,
   personId: string,
   id: number,
-): DiaryRow | undefined =>
-  db
-    .prepare(
-      `SELECT id, date, weight, source, health_weight, kcal, protein, fat, carbs, completed
-       FROM diary_entries WHERE person_id = ? AND id = ?`,
-    )
-    .get(personId, id) as DiaryRow | undefined;
+): Promise<DiaryRow | undefined> =>
+  queryOne<DiaryRow>(
+    exec,
+    `SELECT id, date, weight, source, health_weight, kcal, protein, fat, carbs, completed
+     FROM diary_entries WHERE person_id = ? AND id = ?`,
+    [personId, id],
+  );
 
-const nextDiaryId = (db: DB, personId: string): number => {
-  const row = db
-    .prepare(
-      'SELECT COALESCE(MAX(id), 0) AS maxId FROM diary_entries WHERE person_id = ?',
-    )
-    .get(personId) as { maxId: number | bigint };
+const nextDiaryId = async (
+  exec: Executor,
+  personId: string,
+): Promise<number> => {
+  const row = await queryOne<{ maxId: number | bigint }>(
+    exec,
+    'SELECT COALESCE(MAX(id), 0) AS maxId FROM diary_entries WHERE person_id = ?',
+    [personId],
+  );
 
-  return Number(row.maxId) + 1;
+  return Number(row!.maxId) + 1;
 };
 
 /** Fields omitted on an existing row are left unchanged. */
@@ -468,8 +617,13 @@ const applyDiaryPatch = (
   };
 };
 
-const writeDiaryRow = (db: DB, personId: string, row: DiaryRow): void => {
-  db.prepare(
+const writeDiaryRow = async (
+  exec: Executor,
+  personId: string,
+  row: DiaryRow,
+): Promise<void> => {
+  await runSql(
+    exec,
     `INSERT INTO diary_entries
        (person_id, id, date, weight, source, health_weight, kcal, protein, fat, carbs, completed, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
@@ -484,50 +638,53 @@ const writeDiaryRow = (db: DB, personId: string, row: DiaryRow): void => {
        carbs = excluded.carbs,
        completed = excluded.completed,
        updated_at = excluded.updated_at`,
-  ).run(
-    personId,
-    row.id,
-    row.date,
-    row.weight,
-    row.source,
-    row.health_weight,
-    row.kcal,
-    row.protein,
-    row.fat,
-    row.carbs,
-    row.completed,
+    [
+      personId,
+      row.id,
+      row.date,
+      row.weight,
+      row.source,
+      row.health_weight,
+      row.kcal,
+      row.protein,
+      row.fat,
+      row.carbs,
+      row.completed,
+    ],
   );
 };
 
-export const upsertDiaryEntry = (
-  db: DB,
+export const upsertDiaryEntry = async (
+  client: Executor,
   personId: string,
   patch: IDiaryPatch,
-): IRowData => {
+): Promise<IRowData> => {
   const date = patch.date.split('T')[0];
   let current =
-    patch.id && patch.id > 0 ? getDiaryRow(db, personId, patch.id) : undefined;
+    patch.id && patch.id > 0
+      ? await getDiaryRow(client, personId, patch.id)
+      : undefined;
 
   if (!current && !(patch.id && patch.id > 0)) {
-    const found = db
-      .prepare(
-        `SELECT id FROM diary_entries
-         WHERE person_id = ? AND date = ?
-         ORDER BY id DESC LIMIT 1`,
-      )
-      .get(personId, date) as { id: number } | undefined;
+    const found = await queryOne<{ id: number }>(
+      client,
+      `SELECT id FROM diary_entries
+       WHERE person_id = ? AND date = ?
+       ORDER BY id DESC LIMIT 1`,
+      [personId, date],
+    );
     if (found) {
-      current = getDiaryRow(db, personId, found.id);
+      current = await getDiaryRow(client, personId, found.id);
     }
   }
 
   const id =
     current?.id ??
-    (patch.id && patch.id > 0 ? patch.id : nextDiaryId(db, personId));
+    (patch.id && patch.id > 0 ? patch.id : await nextDiaryId(client, personId));
 
-  writeDiaryRow(db, personId, applyDiaryPatch(current, patch, id));
+  await writeDiaryRow(client, personId, applyDiaryPatch(current, patch, id));
 
-  const saved = getDiaryRow(db, personId, id);
+  const saved = await getDiaryRow(client, personId, id);
   if (!saved) {
     throw new Error('Failed to save diary entry');
   }
@@ -536,18 +693,18 @@ export const upsertDiaryEntry = (
 };
 
 /** Save many diary patches in one transaction (Health import). Idempotent by date. */
-export const upsertDiaryEntries = (
-  db: DB,
+export const upsertDiaryEntries = async (
+  client: Client,
   personId: string,
   patches: IDiaryPatch[],
-): IRowData[] =>
-  db.transaction(() => {
-    const existing = db
-      .prepare(
-        `SELECT id, date, weight, source, health_weight, kcal, protein, fat, carbs, completed
-         FROM diary_entries WHERE person_id = ?`,
-      )
-      .all(personId) as DiaryRow[];
+): Promise<IRowData[]> =>
+  withWriteTx(client, async (tx) => {
+    const existing = await queryAll<DiaryRow>(
+      tx,
+      `SELECT id, date, weight, source, health_weight, kcal, protein, fat, carbs, completed
+       FROM diary_entries WHERE person_id = ?`,
+      [personId],
+    );
     const byId = new Map(existing.map((row) => [row.id, row]));
     const byDate = new Map<string, DiaryRow>();
     for (const row of existing) {
@@ -557,7 +714,7 @@ export const upsertDiaryEntries = (
       }
     }
 
-    let nextId = nextDiaryId(db, personId);
+    let nextId = await nextDiaryId(tx, personId);
     const written: IRowData[] = [];
     for (const patch of patches) {
       const date = patch.date.split('T')[0];
@@ -566,7 +723,7 @@ export const upsertDiaryEntries = (
       const id =
         current?.id ?? (patch.id && patch.id > 0 ? patch.id : nextId++);
       const row = applyDiaryPatch(current, { ...patch, date }, id);
-      writeDiaryRow(db, personId, row);
+      await writeDiaryRow(tx, personId, row);
       byId.set(id, row);
       const previous = byDate.get(row.date);
       if (!previous || previous.id <= id) {
@@ -576,60 +733,62 @@ export const upsertDiaryEntries = (
     }
 
     return written;
-  })();
+  });
 
-export const deleteDiaryEntry = (
-  db: DB,
+export const deleteDiaryEntry = async (
+  client: Executor,
   personId: string,
   id: number,
-): boolean => {
-  const result = db
-    .prepare('DELETE FROM diary_entries WHERE person_id = ? AND id = ?')
-    .run(personId, id);
+): Promise<boolean> => {
+  const changes = await runSql(
+    client,
+    'DELETE FROM diary_entries WHERE person_id = ? AND id = ?',
+    [personId, id],
+  );
 
-  return result.changes > 0;
+  return changes > 0;
 };
 
-/** Replace the whole diary of a person (the client saves the full table). */
-export const replaceDiary = (
-  db: DB,
+const replaceDiaryTx = async (
+  exec: Executor,
   personId: string,
   rows: IRowData[],
-): void => {
-  const previous = db
-    .prepare(
-      `SELECT id, date, source, health_weight FROM diary_entries WHERE person_id = ?`,
-    )
-    .all(personId) as {
+): Promise<void> => {
+  const previous = await queryAll<{
     id: number;
     date: string;
     source: string;
     health_weight: number | null;
-  }[];
+  }>(
+    exec,
+    `SELECT id, date, source, health_weight FROM diary_entries WHERE person_id = ?`,
+    [personId],
+  );
   const previousById = new Map(previous.map((row) => [row.id, row]));
   const previousByDate = new Map(previous.map((row) => [row.date, row]));
 
-  const insert = db.prepare(
-    `INSERT INTO diary_entries
+  await runSql(exec, 'DELETE FROM diary_entries WHERE person_id = ?', [
+    personId,
+  ]);
+  for (const r of rows) {
+    const date = r.date.split('T')[0];
+    const prev = previousById.get(r.id) ?? previousByDate.get(date);
+    const source =
+      r.source === 'health' || r.source === 'app'
+        ? r.source
+        : prev?.source === 'health'
+          ? 'health'
+          : 'app';
+    const healthWeight =
+      r.healthWeight !== undefined
+        ? r.healthWeight
+        : (prev?.health_weight ?? null);
+    await runSql(
+      exec,
+      `INSERT INTO diary_entries
        (person_id, id, date, weight, source, health_weight, kcal, protein, fat, carbs, completed, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
-  );
-  db.transaction(() => {
-    db.prepare('DELETE FROM diary_entries WHERE person_id = ?').run(personId);
-    for (const r of rows) {
-      const date = r.date.split('T')[0];
-      const prev = previousById.get(r.id) ?? previousByDate.get(date);
-      const source =
-        r.source === 'health' || r.source === 'app'
-          ? r.source
-          : prev?.source === 'health'
-            ? 'health'
-            : 'app';
-      const healthWeight =
-        r.healthWeight !== undefined
-          ? r.healthWeight
-          : (prev?.health_weight ?? null);
-      insert.run(
+      [
         personId,
         r.id,
         date,
@@ -641,9 +800,18 @@ export const replaceDiary = (
         r.fat ?? null,
         r.carbs ?? null,
         r.completed ? 1 : 0,
-      );
-    }
-  })();
+      ],
+    );
+  }
+};
+
+/** Replace the whole diary of a person (the client saves the full table). */
+export const replaceDiary = async (
+  client: Client,
+  personId: string,
+  rows: IRowData[],
+): Promise<void> => {
+  await withWriteTx(client, (tx) => replaceDiaryTx(tx, personId, rows));
 };
 
 // Activity categories
@@ -657,60 +825,65 @@ interface CategoryRow {
 }
 
 /** Returns null while categories were never saved (client seeds defaults). */
-export const getCategories = (
-  db: DB,
+export const getCategories = async (
+  client: Executor,
   personId: string,
-): IActivityCategory[] | null => {
-  const person = db
-    .prepare('SELECT categories_initialized FROM people WHERE id = ?')
-    .get(personId) as { categories_initialized: number } | undefined;
+): Promise<IActivityCategory[] | null> => {
+  const person = await queryOne<{ categories_initialized: number }>(
+    client,
+    'SELECT categories_initialized FROM people WHERE id = ?',
+    [personId],
+  );
 
   if (!person || person.categories_initialized === 0) {
     return null;
   }
 
   return (
-    db
-      .prepare(
-        `SELECT id, icon, name, color, archived FROM activity_categories
-         WHERE person_id = ? ORDER BY sort_index`,
-      )
-      .all(personId) as CategoryRow[]
+    await queryAll<CategoryRow>(
+      client,
+      `SELECT id, icon, name, color, archived FROM activity_categories
+       WHERE person_id = ? ORDER BY sort_index`,
+      [personId],
+    )
   ).map(({ archived, ...c }) => ({
     ...c,
     ...(archived ? { archived: true } : {}),
   }));
 };
 
-export const replaceCategories = (
-  db: DB,
+const replaceCategoriesTx = async (
+  exec: Executor,
   personId: string,
   categories: IActivityCategory[],
-): void => {
-  const insert = db.prepare(
-    `INSERT INTO activity_categories
+): Promise<void> => {
+  await runSql(exec, 'DELETE FROM activity_categories WHERE person_id = ?', [
+    personId,
+  ]);
+  for (const [i, c] of categories.entries()) {
+    await runSql(
+      exec,
+      `INSERT INTO activity_categories
        (person_id, id, icon, name, color, archived, sort_index)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  );
-  db.transaction(() => {
-    db.prepare('DELETE FROM activity_categories WHERE person_id = ?').run(
-      personId,
+      [personId, c.id, c.icon, c.name, c.color, c.archived ? 1 : 0, i],
     );
-    categories.forEach((c, i) => {
-      insert.run(
-        personId,
-        c.id,
-        c.icon,
-        c.name,
-        c.color,
-        c.archived ? 1 : 0,
-        i,
-      );
-    });
-    db.prepare(
-      'UPDATE people SET categories_initialized = 1, updated_at = ? WHERE id = ?',
-    ).run(now(), personId);
-  })();
+  }
+  await runSql(
+    exec,
+    'UPDATE people SET categories_initialized = 1, updated_at = ? WHERE id = ?',
+    [now(), personId],
+  );
+};
+
+export const replaceCategories = async (
+  client: Client,
+  personId: string,
+  categories: IActivityCategory[],
+): Promise<void> => {
+  await withWriteTx(client, (tx) =>
+    replaceCategoriesTx(tx, personId, categories),
+  );
 };
 
 // Calendar entries
@@ -740,20 +913,20 @@ const toEntry = (r: EntryRow): ICalendarEntry => ({
   ...(r.note != null ? { note: r.note } : {}),
 });
 
-export const getCalendarEntries = (
-  db: DB,
+export const getCalendarEntries = async (
+  client: Executor,
   personId: string,
   from: string | null = null,
   to: string | null = null,
-): ICalendarEntries => {
-  const rows = db
-    .prepare(
-      `SELECT id, date, type, activity_id, name, icon, color, time, time_end, note
-       FROM calendar_entries WHERE person_id = ?
-         AND (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?)
-       ORDER BY date, rowid`,
-    )
-    .all(personId, from, from, to, to) as EntryRow[];
+): Promise<ICalendarEntries> => {
+  const rows = await queryAll<EntryRow>(
+    client,
+    `SELECT id, date, type, activity_id, name, icon, color, time, time_end, note
+     FROM calendar_entries WHERE person_id = ?
+       AND (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?)
+     ORDER BY date, rowid`,
+    [personId, from, from, to, to],
+  );
 
   const result: ICalendarEntries = {};
   for (const r of rows) {
@@ -763,49 +936,51 @@ export const getCalendarEntries = (
   return result;
 };
 
-const insertEntry = (
-  db: DB,
+const insertEntry = async (
+  exec: Executor,
   personId: string,
   date: string,
   entry: ICalendarEntry,
-): void => {
-  db.prepare(
+): Promise<void> => {
+  await runSql(
+    exec,
     `INSERT INTO calendar_entries
        (person_id, id, date, type, activity_id, name, icon, color, time, time_end, note)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    personId,
-    entry.id,
-    date,
-    entry.type,
-    entry.activityId ?? null,
-    entry.name ?? null,
-    entry.icon ?? null,
-    entry.color ?? null,
-    entry.time ?? null,
-    entry.timeEnd ?? null,
-    entry.note?.trim() ? entry.note.trim() : null,
+    [
+      personId,
+      entry.id,
+      date,
+      entry.type,
+      entry.activityId ?? null,
+      entry.name ?? null,
+      entry.icon ?? null,
+      entry.color ?? null,
+      entry.time ?? null,
+      entry.timeEnd ?? null,
+      entry.note?.trim() ? entry.note.trim() : null,
+    ],
   );
 };
 
-export const createCalendarEntry = (
-  db: DB,
+export const createCalendarEntry = async (
+  client: Executor,
   personId: string,
   date: string,
   data: Omit<ICalendarEntry, 'id'>,
-): ICalendarEntry => {
+): Promise<ICalendarEntry> => {
   const entry: ICalendarEntry = { ...data, id: randomUUID() };
-  insertEntry(db, personId, date, entry);
+  await insertEntry(client, personId, date, entry);
 
   return entry;
 };
 
-export const updateCalendarEntry = (
-  db: DB,
+export const updateCalendarEntry = async (
+  client: Executor,
   personId: string,
   entryId: string,
   patch: { note?: string; time?: string | null; timeEnd?: string | null },
-): boolean => {
+): Promise<boolean> => {
   const sets: string[] = [];
   const values: (string | null)[] = [];
 
@@ -822,66 +997,70 @@ export const updateCalendarEntry = (
     values.push(patch.timeEnd);
   }
   if (sets.length === 0) {
-    return personExists(db, personId);
+    return await personExists(client, personId);
   }
 
-  const result = db
-    .prepare(
-      `UPDATE calendar_entries SET ${sets.join(', ')} WHERE person_id = ? AND id = ?`,
-    )
-    .run(...values, personId, entryId);
+  const changes = await runSql(
+    client,
+    `UPDATE calendar_entries SET ${sets.join(', ')} WHERE person_id = ? AND id = ?`,
+    [...values, personId, entryId],
+  );
 
-  return result.changes > 0;
+  return changes > 0;
 };
 
-export const deleteCalendarEntry = (
-  db: DB,
+export const deleteCalendarEntry = async (
+  client: Executor,
   personId: string,
   entryId: string,
-): void => {
-  db.prepare('DELETE FROM calendar_entries WHERE person_id = ? AND id = ?').run(
-    personId,
-    entryId,
+): Promise<void> => {
+  await runSql(
+    client,
+    'DELETE FROM calendar_entries WHERE person_id = ? AND id = ?',
+    [personId, entryId],
   );
 };
 
 // Calendar notes
 
-export const getCalendarNotes = (
-  db: DB,
+export const getCalendarNotes = async (
+  client: Executor,
   personId: string,
   from: string | null = null,
   to: string | null = null,
-): ICalendarNotes =>
-  Object.fromEntries(
-    (
-      db
-        .prepare(
-          `SELECT date, note FROM calendar_notes WHERE person_id = ?
-             AND (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?)
-           ORDER BY date`,
-        )
-        .all(personId, from, from, to, to) as { date: string; note: string }[]
-    ).map((r) => [r.date, r.note]),
+): Promise<ICalendarNotes> => {
+  const rows = await queryAll<{ date: string; note: string }>(
+    client,
+    `SELECT date, note FROM calendar_notes WHERE person_id = ?
+       AND (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?)
+     ORDER BY date`,
+    [personId, from, from, to, to],
   );
 
-export const saveCalendarNote = (
-  db: DB,
+  return Object.fromEntries(rows.map((r) => [r.date, r.note]));
+};
+
+export const saveCalendarNote = async (
+  exec: Executor,
   personId: string,
   date: string,
   note: string,
-): void => {
+): Promise<void> => {
   if (!note.trim()) {
-    db.prepare(
+    await runSql(
+      exec,
       'DELETE FROM calendar_notes WHERE person_id = ? AND date = ?',
-    ).run(personId, date);
+      [personId, date],
+    );
 
     return;
   }
-  db.prepare(
+  await runSql(
+    exec,
     `INSERT INTO calendar_notes (person_id, date, note) VALUES (?, ?, ?)
      ON CONFLICT (person_id, date) DO UPDATE SET note = excluded.note`,
-  ).run(personId, date, note.trim());
+    [personId, date, note.trim()],
+  );
 };
 
 // Chat messages
@@ -894,14 +1073,17 @@ interface MessageRow {
   model: string | null;
 }
 
-export const getMessages = (db: DB, personId: string): IChatMessage[] =>
+export const getMessages = async (
+  client: Executor,
+  personId: string,
+): Promise<IChatMessage[]> =>
   (
-    db
-      .prepare(
-        `SELECT role, parts, attached_dataset, provider, model FROM chat_messages
-         WHERE person_id = ? ORDER BY sort_index, id`,
-      )
-      .all(personId) as MessageRow[]
+    await queryAll<MessageRow>(
+      client,
+      `SELECT role, parts, attached_dataset, provider, model FROM chat_messages
+     WHERE person_id = ? ORDER BY sort_index, id`,
+      [personId],
+    )
   ).map((r) => {
     const stored = JSON.parse(r.parts) as Array<{
       text: string;
@@ -924,20 +1106,20 @@ export const getMessages = (db: DB, personId: string): IChatMessage[] =>
     };
   });
 
-/** Replace the whole chat history of a person (the client saves the full list). */
-export const replaceMessages = (
-  db: DB,
+const replaceMessagesTx = async (
+  exec: Executor,
   personId: string,
   messages: IChatMessage[],
-): void => {
-  const insert = db.prepare(
-    `INSERT INTO chat_messages (person_id, role, parts, attached_dataset, sort_index, provider, model)
+): Promise<void> => {
+  await runSql(exec, 'DELETE FROM chat_messages WHERE person_id = ?', [
+    personId,
+  ]);
+  for (const [i, m] of messages.entries()) {
+    await runSql(
+      exec,
+      `INSERT INTO chat_messages (person_id, role, parts, attached_dataset, sort_index, provider, model)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  );
-  db.transaction(() => {
-    db.prepare('DELETE FROM chat_messages WHERE person_id = ?').run(personId);
-    messages.forEach((m, i) => {
-      insert.run(
+      [
         personId,
         m.role,
         JSON.stringify(
@@ -955,51 +1137,63 @@ export const replaceMessages = (
         i,
         typeof m.provider === 'string' ? m.provider.slice(0, 20) : null,
         typeof m.model === 'string' ? m.model.slice(0, 100) : null,
-      );
-    });
-  })();
+      ],
+    );
+  }
+};
+
+/** Replace the whole chat history of a person (the client saves the full list). */
+export const replaceMessages = async (
+  client: Client,
+  personId: string,
+  messages: IChatMessage[],
+): Promise<void> => {
+  await withWriteTx(client, (tx) => replaceMessagesTx(tx, personId, messages));
 };
 
 // Import (used by scripts/import-owner-export.ts)
 
-export const importPersonData = (
-  db: DB,
+export const importPersonData = async (
+  client: Client,
   personId: string,
   data: Partial<IAllUserData>,
-): void => {
-  db.transaction(() => {
+): Promise<void> => {
+  await withWriteTx(client, async (tx) => {
     if (data.settings) {
-      saveSettings(db, personId, data.settings);
+      await saveSettings(tx, personId, data.settings);
     }
     if (data.preferences) {
-      savePreferences(db, OWNER_USER_ID, data.preferences);
+      await savePreferencesTx(tx, OWNER_USER_ID, data.preferences);
     }
     if (data.messages) {
-      replaceMessages(db, personId, data.messages);
+      await replaceMessagesTx(tx, personId, data.messages);
     }
     if (data.data) {
-      replaceDiary(db, personId, data.data);
+      await replaceDiaryTx(tx, personId, data.data);
     }
     if (data.calendarEntries) {
-      db.prepare('DELETE FROM calendar_entries WHERE person_id = ?').run(
+      await runSql(tx, 'DELETE FROM calendar_entries WHERE person_id = ?', [
         personId,
-      );
+      ]);
       for (const [date, entries] of Object.entries(data.calendarEntries)) {
         for (const [key, entry] of Object.entries(entries)) {
-          insertEntry(db, personId, date, { ...entry, id: entry.id ?? key });
+          await insertEntry(tx, personId, date, {
+            ...entry,
+            id: entry.id ?? key,
+          });
         }
       }
     }
     if (data.calendarNotes) {
-      db.prepare('DELETE FROM calendar_notes WHERE person_id = ?').run(
+      await runSql(tx, 'DELETE FROM calendar_notes WHERE person_id = ?', [
         personId,
-      );
+      ]);
       for (const [date, note] of Object.entries(data.calendarNotes)) {
-        saveCalendarNote(db, personId, date, note);
+        await saveCalendarNote(tx, personId, date, note);
       }
     }
     if (data.activityCategories) {
-      replaceCategories(db, personId, data.activityCategories);
+      await replaceCategoriesTx(tx, personId, data.activityCategories);
     }
-  })();
+  });
 };

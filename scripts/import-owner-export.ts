@@ -329,7 +329,7 @@ if (!confirm) {
   process.exit(0);
 }
 
-const { db, applied } = openDatabase();
+const { db, client, applied } = openDatabase();
 if (applied.length > 0) {
   console.log(`Applied migrations: ${applied.join(', ')}`);
 }
@@ -352,13 +352,14 @@ if (parts.includes('calendar')) {
 }
 
 // One transaction; each chosen part replaces that person's existing rows
-importPersonData(db, personId, payload);
+await importPersonData(client, personId, payload);
 
 summary.forEach((line) => console.log(`  replaced ${line}`));
 skipped.forEach((line) => console.log(`  skipped ${line}`));
 if (parts.includes('calendar')) {
   console.log(
-    `  categories initialized: ${getCategories(db, personId) !== null}`,
+    `  categories initialized: ${(await getCategories(client, personId)) !== null}`,
   );
 }
+client.close();
 db.close();

@@ -23,6 +23,7 @@
  *   DELETE /api/auth/account        { confirm: true, authorizationCode? } -> 204
  */
 import type { DB } from './db.ts';
+import type { Client } from '@libsql/client';
 import type { Context, Hono, MiddlewareHandler } from 'hono';
 
 import { getConnInfo } from '@hono/node-server/conninfo';
@@ -179,7 +180,11 @@ export interface IAuthOptions {
   syncNow?: () => void;
 }
 
-export const createAuth = (db: DB, options: IAuthOptions = {}) => {
+export const createAuth = (
+  db: DB,
+  client: Client,
+  options: IAuthOptions = {},
+) => {
   assertStrongSessionSecret();
   let lastForcedSync = 0;
   const forceSync = (): boolean => {
@@ -305,19 +310,23 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
       };
     };
 
-    const loadPeople = (userId: string) => {
-      let people = listPeople(db, userId);
+    const loadPeople = async (userId: string) => {
+      let people = await listPeople(client, userId);
       if (people.length === 0) {
         try {
           options.syncNow?.();
         } catch (err) {
           console.error('people sync failed', err);
         }
-        people = listPeople(db, userId);
+        people = await listPeople(client, userId);
       }
       if (people.length === 0 && getUser(db, userId)) {
-        ensureOwnerPerson(db, userId, getUser(db, userId)?.name ?? '');
-        people = listPeople(db, userId);
+        await ensureOwnerPerson(
+          client,
+          userId,
+          getUser(db, userId)?.name ?? '',
+        );
+        people = await listPeople(client, userId);
       }
 
       return people;
@@ -343,7 +352,7 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
         });
       }
 
-      const people = loadPeople(userId);
+      const people = await loadPeople(userId);
       const requested = c.req.query('personId');
       const personId =
         (requested && people.some((person) => person.id === requested)
@@ -352,8 +361,8 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
         people.find((person) => person.isOwner)?.id ??
         people[0]?.id ??
         null;
-      const settings = personId ? getSettings(db, personId) : null;
-      const preferences = getPreferences(db, userId);
+      const settings = personId ? await getSettings(client, personId) : null;
+      const preferences = await getPreferences(client, userId);
 
       return c.json({ session, people, preferences, settings, personId });
     });

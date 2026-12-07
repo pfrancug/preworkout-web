@@ -5,6 +5,7 @@
 import type { IAiReportRequest, ReportType } from '../../shared/ai.ts';
 import type { IDateRange } from '../../shared/analytics.ts';
 import type { DB } from '../db.ts';
+import type { Client } from '@libsql/client';
 
 import { PLANS_IN_USE } from '../../shared/features.ts';
 import { diaryRows, nutritionSummary, weightTrend } from '../analytics/body.ts';
@@ -103,13 +104,14 @@ const weeklyNutrition = (db: DB, personId: string, range: IDateRange) => {
   return weeks;
 };
 
-export const reportFacts = (
+export const reportFacts = async (
   db: DB,
+  client: Client,
   personId: string,
   type: ReportType,
   range: IDateRange,
 ) => {
-  const profile = getProfile(db, personId);
+  const profile = await getProfile(db, client, personId);
   const notes = getNotes(db, personId, range, MAX_NOTES);
   const plan = PLANS_IN_USE ? activePlan(db, personId) : null;
 

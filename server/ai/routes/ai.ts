@@ -16,6 +16,7 @@ import type {
 } from '../../../shared/ai.ts';
 import type { DB } from '../../db.ts';
 import type { ProposePlanSink } from '../proposePlan.ts';
+import type { Client } from '@libsql/client';
 import type { Hono } from 'hono';
 
 import { stepCountIs, streamText } from 'ai';
@@ -121,7 +122,7 @@ export const createAiRoutes = () => {
   return app;
 };
 
-export const registerAiRoutes = (person: PersonApp, db: DB) => {
+export const registerAiRoutes = (person: PersonApp, db: DB, client: Client) => {
   person.get('/ai/jobs', (c) => {
     const kindRaw = c.req.query('kind');
     const kind = JOB_KINDS.includes(kindRaw as IAiJobKind)
@@ -195,8 +196,9 @@ export const registerAiRoutes = (person: PersonApp, db: DB) => {
     });
 
     const sink: ProposePlanSink = {};
-    const system = buildSystemPrompt(
+    const system = await buildSystemPrompt(
       db,
+      client,
       personId,
       body.lang,
       body.conversationSummary,
@@ -221,7 +223,7 @@ export const registerAiRoutes = (person: PersonApp, db: DB) => {
           temperature,
           maxRetries: 0,
           abortSignal,
-          tools: createPersonTools(db, personId, sink),
+          tools: createPersonTools(db, client, personId, sink),
           stopWhen: stepCountIs(AI_TASK_CONFIG.chat.maxSteps[provider]),
           providerOptions,
         }),
@@ -328,6 +330,7 @@ export const registerAiRoutes = (person: PersonApp, db: DB) => {
       run: async (abortSignal) => {
         const plan = await generateAndSavePlan(
           db,
+          client,
           personId,
           body.lang,
           resolved,

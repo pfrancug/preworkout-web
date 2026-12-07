@@ -5,6 +5,7 @@
 import type { AiProvider, AiTask } from '../../../shared/ai.ts';
 import type { IPipelineStep, ISystemStatus } from '../../../shared/system.ts';
 import type { DB } from '../../db.ts';
+import type { Client } from '@libsql/client';
 
 import { Hono } from 'hono';
 
@@ -38,7 +39,7 @@ const usage = (db: DB): ISystemStatus['usage'] =>
     )
     .all() as ISystemStatus['usage'];
 
-export const createSystemRoutes = (db: DB) => {
+export const createSystemRoutes = (db: DB, client: Client) => {
   const app = new Hono();
 
   // AI usage across all accounts: the owner account only.
@@ -52,7 +53,7 @@ export const createSystemRoutes = (db: DB) => {
   app.get('/system', async (c) => {
     const xai = xaiStatus();
     const local = await localStatus();
-    const prefs = getPreferences(db, c.get('userId')) as {
+    const prefs = (await getPreferences(client, c.get('userId'))) as {
       aiProvider?: AiProvider;
     } | null;
     const provider: AiProvider = effectiveProvider(

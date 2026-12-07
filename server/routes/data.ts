@@ -6,6 +6,7 @@ import type {
   IUserSettings,
 } from '../../shared/types.ts';
 import type { DB } from '../db.ts';
+import type { Client } from '@libsql/client';
 import type { z } from 'zod';
 
 import { Hono } from 'hono';
@@ -27,6 +28,7 @@ import { registerAiPersonRoutes } from '../ai/mountAiRoutes.ts';
 import {
   categoriesStamp,
   diaryStamp,
+  ifFresh,
   jsonWithEtag,
   peopleStamp,
   personStamp,
@@ -59,16 +61,19 @@ const jsonBody = async (c: { req: { json: () => Promise<unknown> } }) =>
  */
 export const createDataRoutes = (
   db: DB,
+  client: Client,
   options: { syncNow?: () => void } = {},
 ) => {
   const app = new Hono();
 
-  app.get('/preferences', (c) => {
+  app.get('/preferences', async (c) => {
     const userId = c.get('userId');
+    const fresh = ifFresh(c, preferencesStamp(db, userId));
+    if (fresh) {
+      return fresh;
+    }
 
-    return jsonWithEtag(c, preferencesStamp(db, userId), () =>
-      repo.getPreferences(db, userId),
-    );
+    return c.json(await repo.getPreferences(client, userId));
   });
 
   app.put('/preferences', async (c) => {
@@ -76,8 +81,8 @@ export const createDataRoutes = (
     if (!parsed.success) {
       return c.json({ error: 'Invalid preferences' }, 400);
     }
-    repo.savePreferences(
-      db,
+    await repo.savePreferences(
+      client,
       c.get('userId'),
       parsed.data as unknown as IUserPreferences,
     );
@@ -86,9 +91,9 @@ export const createDataRoutes = (
   });
 
   // People management
-  app.get('/people', (c) => {
+  app.get('/people', async (c) => {
     const userId = c.get('userId');
-    let people = repo.listPeople(db, userId);
+    let people = await repo.listPeople(client, userId);
     if (people.length === 0) {
       // A brand-new account's profile may not have reached this replica yet.
       try {
@@ -96,11 +101,15 @@ export const createDataRoutes = (
       } catch (err) {
         console.error('people sync failed', err);
       }
-      people = repo.listPeople(db, userId);
+      people = await repo.listPeople(client, userId);
     }
     if (people.length === 0 && getUser(db, userId)) {
-      repo.ensureOwnerPerson(db, userId, getUser(db, userId)?.name ?? '');
-      people = repo.listPeople(db, userId);
+      await repo.ensureOwnerPerson(
+        client,
+        userId,
+        getUser(db, userId)?.name ?? '',
+      );
+      people = await repo.listPeople(client, userId);
     }
 
     return jsonWithEtag(c, peopleStamp(db, userId), people);
@@ -111,26 +120,34 @@ export const createDataRoutes = (
       return c.json({ error: errorMessageOf(parsed.error) }, 400);
     }
 
-    return c.json(repo.createPerson(db, c.get('userId'), parsed.data), 201);
+    return c.json(
+      await repo.createPerson(client, c.get('userId'), parsed.data),
+      201,
+    );
   });
 
   const person = new Hono<{ Variables: { personId: string } }>();
 
   person.use('*', async (c, next) => {
     const personId = c.req.param('personId');
-    if (!personId || !repo.personOwnedBy(db, personId, c.get('userId'))) {
+    if (
+      !personId ||
+      !(await repo.personOwnedBy(client, personId, c.get('userId')))
+    ) {
       return c.json({ error: 'Person not found' }, 404);
     }
     c.set('personId', personId);
     await next();
   });
 
-  person.get('/', (c) => {
+  person.get('/', async (c) => {
     const personId = c.get('personId');
+    const fresh = ifFresh(c, personStamp(db, personId));
+    if (fresh) {
+      return fresh;
+    }
 
-    return jsonWithEtag(c, personStamp(db, personId), () =>
-      repo.getPerson(db, personId),
-    );
+    return c.json(await repo.getPerson(client, personId));
   });
   person.patch('/', async (c) => {
     const parsed = updatePersonInputSchema.safeParse(await jsonBody(c));
@@ -138,32 +155,36 @@ export const createDataRoutes = (
       return c.json({ error: errorMessageOf(parsed.error) }, 400);
     }
 
-    return c.json(repo.updatePerson(db, c.get('personId'), parsed.data));
+    return c.json(
+      await repo.updatePerson(client, c.get('personId'), parsed.data),
+    );
   });
-  person.delete('/', (c) => {
-    if (repo.getPerson(db, c.get('personId'))?.isOwner) {
+  person.delete('/', async (c) => {
+    if ((await repo.getPerson(client, c.get('personId')))?.isOwner) {
       return c.json({ error: 'The owner cannot be deleted' }, 403);
     }
-    repo.deletePerson(db, c.get('personId'));
+    await repo.deletePerson(client, c.get('personId'));
 
     return c.body(null, 204);
   });
 
   // Settings (profile)
-  person.get('/settings', (c) => {
+  person.get('/settings', async (c) => {
     const personId = c.get('personId');
+    const fresh = ifFresh(c, personStamp(db, personId));
+    if (fresh) {
+      return fresh;
+    }
 
-    return jsonWithEtag(c, personStamp(db, personId), () =>
-      repo.getSettings(db, personId),
-    );
+    return c.json(await repo.getSettings(client, personId));
   });
   person.put('/settings', async (c) => {
     const parsed = userSettingsSchema.safeParse(await jsonBody(c));
     if (!parsed.success) {
       return c.json({ error: errorMessageOf(parsed.error) }, 400);
     }
-    repo.saveSettings(
-      db,
+    await repo.saveSettings(
+      client,
       c.get('personId'),
       parsed.data as unknown as IUserSettings,
     );
@@ -172,20 +193,22 @@ export const createDataRoutes = (
   });
 
   // Diary
-  person.get('/diary', (c) => {
+  person.get('/diary', async (c) => {
     const personId = c.get('personId');
+    const fresh = ifFresh(c, diaryStamp(db, personId));
+    if (fresh) {
+      return fresh;
+    }
 
-    return jsonWithEtag(c, diaryStamp(db, personId), () =>
-      repo.getDiary(db, personId),
-    );
+    return c.json(await repo.getDiary(client, personId));
   });
   person.put('/diary', async (c) => {
     const parsed = jsonArraySchema.safeParse(await jsonBody(c));
     if (!parsed.success) {
       return c.json({ error: 'Expected an array of rows' }, 400);
     }
-    repo.replaceDiary(
-      db,
+    await repo.replaceDiary(
+      client,
       c.get('personId'),
       parsed.data as unknown as IRowData[],
     );
@@ -218,7 +241,7 @@ export const createDataRoutes = (
 
     try {
       const rows = await retryIfBusy(() =>
-        repo.upsertDiaryEntries(db, c.get('personId'), entries),
+        repo.upsertDiaryEntries(client, c.get('personId'), entries),
       );
 
       return c.json(rows);
@@ -239,14 +262,16 @@ export const createDataRoutes = (
     const input = parsed.data as unknown as repo.IDiaryPatch;
     input.date = input.date.split('T')[0];
 
-    return c.json(repo.upsertDiaryEntry(db, c.get('personId'), input));
+    return c.json(
+      await repo.upsertDiaryEntry(client, c.get('personId'), input),
+    );
   });
-  person.delete('/diary/entries/:entryId', (c) => {
+  person.delete('/diary/entries/:entryId', async (c) => {
     const id = Number(c.req.param('entryId'));
     if (!Number.isInteger(id) || id < 1) {
       return c.json({ error: 'Invalid id' }, 400);
     }
-    if (!repo.deleteDiaryEntry(db, c.get('personId'), id)) {
+    if (!(await repo.deleteDiaryEntry(client, c.get('personId'), id))) {
       return c.json({ error: 'Not found' }, 404);
     }
 
@@ -254,20 +279,22 @@ export const createDataRoutes = (
   });
 
   // Activity categories
-  person.get('/categories', (c) => {
+  person.get('/categories', async (c) => {
     const personId = c.get('personId');
+    const fresh = ifFresh(c, categoriesStamp(db, personId));
+    if (fresh) {
+      return fresh;
+    }
 
-    return jsonWithEtag(c, categoriesStamp(db, personId), () =>
-      repo.getCategories(db, personId),
-    );
+    return c.json(await repo.getCategories(client, personId));
   });
   person.put('/categories', async (c) => {
     const parsed = jsonArraySchema.safeParse(await jsonBody(c));
     if (!parsed.success) {
       return c.json({ error: 'Expected an array of categories' }, 400);
     }
-    repo.replaceCategories(
-      db,
+    await repo.replaceCategories(
+      client,
       c.get('personId'),
       parsed.data as unknown as IActivityCategory[],
     );
@@ -276,7 +303,7 @@ export const createDataRoutes = (
   });
 
   // Calendar entries
-  person.get('/calendar/entries', (c) => {
+  person.get('/calendar/entries', async (c) => {
     const parsed = calendarDateRangeQuerySchema.safeParse({
       from: c.req.query('from'),
       to: c.req.query('to'),
@@ -286,8 +313,8 @@ export const createDataRoutes = (
     }
 
     return c.json(
-      repo.getCalendarEntries(
-        db,
+      await repo.getCalendarEntries(
+        client,
         c.get('personId'),
         parsed.data.from ?? null,
         parsed.data.to ?? null,
@@ -301,8 +328,8 @@ export const createDataRoutes = (
     }
 
     return c.json(
-      repo.createCalendarEntry(
-        db,
+      await repo.createCalendarEntry(
+        client,
         c.get('personId'),
         parsed.data.date,
         parsed.data.entry as unknown as Omit<ICalendarEntry, 'id'>,
@@ -315,8 +342,8 @@ export const createDataRoutes = (
     if (!parsed.success) {
       return c.json({ error: errorMessageOf(parsed.error) }, 400);
     }
-    const ok = repo.updateCalendarEntry(
-      db,
+    const ok = await repo.updateCalendarEntry(
+      client,
       c.get('personId'),
       c.req.param('entryId'),
       parsed.data as unknown as {
@@ -328,14 +355,18 @@ export const createDataRoutes = (
 
     return ok ? c.body(null, 204) : c.json({ error: 'Entry not found' }, 404);
   });
-  person.delete('/calendar/entries/:entryId', (c) => {
-    repo.deleteCalendarEntry(db, c.get('personId'), c.req.param('entryId'));
+  person.delete('/calendar/entries/:entryId', async (c) => {
+    await repo.deleteCalendarEntry(
+      client,
+      c.get('personId'),
+      c.req.param('entryId'),
+    );
 
     return c.body(null, 204);
   });
 
   // Calendar notes
-  person.get('/calendar/notes', (c) => {
+  person.get('/calendar/notes', async (c) => {
     const parsed = calendarDateRangeQuerySchema.safeParse({
       from: c.req.query('from'),
       to: c.req.query('to'),
@@ -345,8 +376,8 @@ export const createDataRoutes = (
     }
 
     return c.json(
-      repo.getCalendarNotes(
-        db,
+      await repo.getCalendarNotes(
+        client,
         c.get('personId'),
         parsed.data.from ?? null,
         parsed.data.to ?? null,
@@ -359,7 +390,12 @@ export const createDataRoutes = (
     if (!DATE_RE.test(date) || !parsed.success) {
       return c.json({ error: 'Invalid note' }, 400);
     }
-    repo.saveCalendarNote(db, c.get('personId'), date, parsed.data.note);
+    await repo.saveCalendarNote(
+      client,
+      c.get('personId'),
+      date,
+      parsed.data.note,
+    );
 
     return c.body(null, 204);
   });
@@ -367,7 +403,7 @@ export const createDataRoutes = (
   // Training plans + workout logs
   registerTrainingRoutes(person, db);
   registerAnalyticsRoutes(person, db);
-  registerAiPersonRoutes(person, db);
+  registerAiPersonRoutes(person, db, client);
   registerDraftRoutes(person, db);
   registerHealthRoutes(person, db);
 

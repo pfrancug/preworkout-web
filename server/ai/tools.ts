@@ -3,6 +3,7 @@
  * model never passes a person id, so it cannot read another person's data.
  */
 import type { DB } from '../db.ts';
+import type { Client } from '@libsql/client';
 
 import { tool } from 'ai';
 import { z } from 'zod';
@@ -78,8 +79,8 @@ export const getNotes = (
   }));
 };
 
-export const getProfile = (db: DB, personId: string) => {
-  const settings = getSettings(db, personId);
+export const getProfile = async (db: DB, client: Client, personId: string) => {
+  const settings = await getSettings(client, personId);
   const today = todayKey();
 
   return {
@@ -95,6 +96,7 @@ export const getProfile = (db: DB, personId: string) => {
 
 export const createPersonTools = (
   db: DB,
+  client: Client,
   personId: string,
   sink?: ProposePlanSink,
 ) => {
@@ -105,7 +107,7 @@ export const createPersonTools = (
       description:
         'Profile of the person: age, height, sex, latest weight, saved daily kcal/macro goal, today.',
       inputSchema: z.object({}),
-      execute: async () => getProfile(db, personId),
+      execute: async () => getProfile(db, client, personId),
     }),
     get_weight_trend: tool({
       description:

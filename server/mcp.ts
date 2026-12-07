@@ -9,6 +9,7 @@
  * Output is compact Markdown (no ids) to keep token use low.
  */
 import type { DB } from './db.ts';
+import type { Client } from '@libsql/client';
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
@@ -93,9 +94,9 @@ const ageFromBirthDate = (birthDate: string | null): number | null => {
   return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
 };
 
-const buildServer = (db: DB, userId: string): McpServer => {
-  const personOf = (): string => {
-    const people = listPeople(db, userId);
+const buildServer = (db: DB, client: Client, userId: string): McpServer => {
+  const personOf = async (): Promise<string> => {
+    const people = await listPeople(client, userId);
     const person = people.find((item) => item.isOwner) ?? people[0];
     if (!person) {
       throw new Error('No profile configured');
@@ -131,8 +132,8 @@ const buildServer = (db: DB, userId: string): McpServer => {
       },
       annotations: readOnly,
     },
-    ({ from, to, limit, includeHealth }) => {
-      const personId = personOf();
+    async ({ from, to, limit, includeHealth }) => {
+      const personId = await personOf();
       const log = exportWorkoutsMarkdown(
         db,
         personId,
@@ -162,15 +163,15 @@ const buildServer = (db: DB, userId: string): McpServer => {
       },
       annotations: readOnly,
     },
-    ({ from, to }) => {
+    async ({ from, to }) => {
       const end = to ?? today();
-      const personId = personOf();
+      const personId = await personOf();
 
       return text(
         diaryMarkdown(
           db,
           personId,
-          getDiary(db, personId),
+          await getDiary(client, personId),
           from ?? addDays(end, -13),
           end,
         ),
@@ -189,15 +190,15 @@ const buildServer = (db: DB, userId: string): McpServer => {
       },
       annotations: readOnly,
     },
-    ({ from, to }) => {
+    async ({ from, to }) => {
       const end = to ?? today();
-      const personId = personOf();
+      const personId = await personOf();
 
       return text(
         weightMarkdown(
           db,
           personId,
-          getDiary(db, personId),
+          await getDiary(client, personId),
           from ?? addDays(end, -89),
           end,
         ),
@@ -220,13 +221,13 @@ const buildServer = (db: DB, userId: string): McpServer => {
       },
       annotations: readOnly,
     },
-    ({ from, to, hourly }) => {
+    async ({ from, to, hourly }) => {
       const end = to ?? today();
 
       return text(
         stepsMarkdown(
           db,
-          personOf(),
+          await personOf(),
           from ?? addDays(end, -13),
           end,
           hourly ?? false,
@@ -242,10 +243,10 @@ const buildServer = (db: DB, userId: string): McpServer => {
         'Daily calorie/macro targets (with recent changes) and profile basics: name, height, sex, age (from birth date), activity factor. Body weight is not here: use get_weight.',
       annotations: readOnly,
     },
-    () => {
-      const personId = personOf();
+    async () => {
+      const personId = await personOf();
       const goal = getGoal(db, personId);
-      const settings = getSettings(db, personId);
+      const settings = await getSettings(client, personId);
       const lines = ['# Cele i profil'];
       const current = goal ? goalText(goal) : null;
       lines.push(
@@ -410,7 +411,7 @@ const buildServer = (db: DB, userId: string): McpServer => {
   return server;
 };
 
-export const createMcpRoutes = (db: DB) => {
+export const createMcpRoutes = (db: DB, client: Client) => {
   const routes = new Hono();
 
   routes.use(
@@ -464,7 +465,7 @@ export const createMcpRoutes = (db: DB) => {
       enableJsonResponse: true,
       sessionIdGenerator: undefined,
     });
-    await buildServer(db, userId).connect(transport);
+    await buildServer(db, client, userId).connect(transport);
 
     return transport.handleRequest(c.req.raw);
   });

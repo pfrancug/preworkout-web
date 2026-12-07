@@ -38,6 +38,7 @@
     "@fullcalendar/timegrid": "6.1.20",
     "@hono/node-server": "2.1.6",
     "@hookform/resolvers": "5.2.2",
+    "@libsql/client": "0.18.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@react-three/drei": "10.7.9",
     "@react-three/fiber": "9.8.2",

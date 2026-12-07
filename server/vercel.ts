@@ -33,7 +33,7 @@ const getListener = () => {
       console.log(`Applied migrations: ${opened.applied.join(', ')}`);
     }
     listener = getRequestListener(
-      createApp(opened.db, {
+      createApp(opened.db, opened.client, {
         beforeRequest: opened.sync,
         syncNow: opened.syncNow,
       }).fetch,

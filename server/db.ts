@@ -1,9 +1,11 @@
 import type Database from 'better-sqlite3';
 
+import { type Client, createClient } from '@libsql/client';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { projectRoot } from './env.ts';
 import {
@@ -490,6 +492,12 @@ const closeQuietly = (db: DB): void => {
 
 export interface IOpenedDatabase {
   db: DB;
+  /**
+   * Direct async libsql client (`@libsql/client`) over the same database,
+   * for the modules migrated off the facade (server/repository.ts). The
+   * facade `db` stays for the remaining callers during the migration.
+   */
+  client: Client;
   /** Local file, or the replica file for an embedded replica (never the URL). */
   path: string;
   applied: string[];
@@ -519,6 +527,7 @@ const openLibsql = (url: string): IOpenedDatabase => {
 
     return {
       db,
+      client: createClient({ url: pathToFileURL(path).href }),
       path,
       applied: migrate(db),
       sync: () => {},
@@ -545,6 +554,7 @@ const openLibsql = (url: string): IOpenedDatabase => {
 
     return {
       db,
+      client: createClient({ url, authToken }),
       path: 'remote DATABASE_URL',
       applied: retryIfTransientSync(() => migrate(db)),
       sync: () => {},
@@ -583,6 +593,11 @@ const openLibsql = (url: string): IOpenedDatabase => {
 
   return {
     db,
+    // Transitional: in embedded-replica mode the async client talks to the
+    // primary directly (not the local replica file), so migrated modules
+    // read/write the primary while facade modules may lag until the next
+    // sync. The default direct mode is unaffected.
+    client: createClient({ url, authToken }),
     path: `${replica} (embedded replica of DATABASE_URL)`,
     applied: retryIfTransientSync(() => migrate(db)),
     sync: () => retryIfTransientSync(() => syncIfStale()),

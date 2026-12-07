@@ -120,7 +120,7 @@ if (process.argv.includes('--xai')) {
   }
 }
 
-const { db } = openDatabase();
+const { db, client } = openDatabase();
 const personId =
   arg('person') ??
   (
@@ -133,12 +133,12 @@ if (!personId) {
 }
 
 /** System prompt, messages and options for one scenario (null = cannot run). */
-const prepare = (s: Scenario, provider: 'local' | 'xai') => {
+const prepare = async (s: Scenario, provider: 'local' | 'xai') => {
   if (s.task === 'chat') {
     return {
-      system: buildSystemPrompt(db, personId, s.lang),
+      system: await buildSystemPrompt(db, client, personId, s.lang),
       prompt: s.prompt ?? '',
-      tools: createPersonTools(db, personId),
+      tools: createPersonTools(db, client, personId),
       stopWhen: stepCountIs(AI_TASK_CONFIG.chat.maxSteps[provider]),
       temperature: AI_TASK_CONFIG.chat.temperature[provider],
     };
@@ -180,7 +180,7 @@ const prepare = (s: Scenario, provider: 'local' | 'xai') => {
     system: taskSystemPrompt(
       s.task,
       s.lang,
-      reportFacts(db, personId, s.task, range),
+      await reportFacts(db, client, personId, s.task, range),
     ),
     prompt: 'Write the report now, based on FACTS.',
     temperature: AI_TASK_CONFIG[s.task].temperature[provider],
@@ -188,7 +188,7 @@ const prepare = (s: Scenario, provider: 'local' | 'xai') => {
 };
 
 const run = async (s: Scenario, c: Candidate): Promise<Result | null> => {
-  const opts = prepare(s, c.provider);
+  const opts = await prepare(s, c.provider);
   if (!opts) {
     return null;
   }

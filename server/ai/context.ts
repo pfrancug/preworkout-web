@@ -3,6 +3,7 @@
  * (7 / 28 days), recent diary rows, active plan and recent workouts.
  */
 import type { DB } from '../db.ts';
+import type { Client } from '@libsql/client';
 
 import { PLANS_IN_USE } from '../../shared/features.ts';
 import { diaryRows } from '../analytics/body.ts';
@@ -27,7 +28,7 @@ import { getProfile } from './tools.ts';
 const RAW_DIARY_DAYS = 14;
 const RECENT_WORKOUTS = 5;
 
-export const buildFacts = (db: DB, personId: string) => {
+export const buildFacts = async (db: DB, client: Client, personId: string) => {
   const today = todayKey();
   const last7 = analyticsSummary(db, personId, resolveRange({ days: 7 }), 0);
   const last28 = analyticsSummary(db, personId, resolveRange({ days: 28 }), 10);
@@ -38,7 +39,7 @@ export const buildFacts = (db: DB, personId: string) => {
       : null;
 
   return {
-    profile: getProfile(db, personId),
+    profile: await getProfile(db, client, personId),
     last7Days: { ...last7, exercises: undefined },
     last28Days: last28,
     recentDiary: diaryRows(db, personId, {
@@ -74,14 +75,15 @@ export const buildFacts = (db: DB, personId: string) => {
   };
 };
 
-export const buildSystemPrompt = (
+export const buildSystemPrompt = async (
   db: DB,
+  client: Client,
   personId: string,
   lang: string,
   conversationSummary?: string,
-): string => {
+): Promise<string> => {
   const language = languageName(lang);
-  const facts = JSON.stringify(buildFacts(db, personId));
+  const facts = JSON.stringify(await buildFacts(db, client, personId));
 
   return [
     CHAT_PERSONA,
