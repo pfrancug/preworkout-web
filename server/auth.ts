@@ -8,7 +8,10 @@
  * as the httpOnly `pw_session` cookie (web) or as `Authorization: Bearer` (iOS).
  *
  * Local dev (no Apple config, not on Vercel): no login, every request is
- * `owner-user`.
+ * `owner-user` - but only from a loopback socket, or when the explicit
+ * `PREWORKOUT_LAN=1` opt-in is set on this process (see `ownerBypass` below).
+ * Any other non-Vercel request without Apple config gets no bypass and must
+ * present a valid session token like production.
  *
  *   GET    /api/auth/session        { required, authenticated, user, methods }
  *   GET    /api/auth/bootstrap      session + people + preferences + settings
@@ -22,6 +25,7 @@
 import type { DB } from './db.ts';
 import type { Context, Hono, MiddlewareHandler } from 'hono';
 
+import { getConnInfo } from '@hono/node-server/conninfo';
 import {
   deleteCookie,
   getCookie,
@@ -105,6 +109,41 @@ const webAppleAvailable = (): boolean => appleWebEnabled() && !!authSecret();
 const authRequired = (): boolean =>
   appleWebEnabled() || appleNativeEnabled() || !!process.env.VERCEL;
 
+/** Explicit LAN opt-in, shared with the Vite dev server (`vite.config.ts`). */
+const lanEnabled = (): boolean => process.env.PREWORKOUT_LAN === '1';
+
+/**
+ * True when the request arrived on a loopback socket. Uses the actual socket
+ * address (`getConnInfo`), never headers: `X-Forwarded-For` is spoofable on a
+ * direct connection. Requests proxied by Vite also arrive from loopback, so
+ * LAN reachability is controlled by the Vite binding (127.0.0.1 by default),
+ * not by this check alone. Unknown/missing connection info (non-Node
+ * runtimes, in-process calls) is not loopback: fail closed.
+ */
+const isLoopbackRequest = (c: Context): boolean => {
+  try {
+    const address = getConnInfo(c).remote.address?.toLowerCase() ?? '';
+    const normalized = address.startsWith('::ffff:')
+      ? address.slice('::ffff:'.length)
+      : address;
+
+    return normalized === '::1' || normalized.startsWith('127.');
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Local-dev owner bypass: outside Vercel and without Apple config every
+ * request would otherwise be auto-owned. Restricted to loopback requests, or
+ * to processes started with the explicit `PREWORKOUT_LAN=1` opt-in (`dev:all`
+ * passes the shell env to both processes; with separate terminals set it in
+ * both). Production/Vercel is unaffected: there `authRequired()` is true, so
+ * the bypass never applies.
+ */
+const ownerBypass = (c: Context): boolean =>
+  !authRequired() && (lanEnabled() || isLoopbackRequest(c));
+
 /** Same-origin path to return to after sign-in (e.g. the OAuth consent screen). */
 const safeReturnPath = (value: string | undefined): string | null =>
   value &&
@@ -182,7 +221,8 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
 
   /** Signed-in user id, or null. */
   const resolveUser = async (c: Context): Promise<string | null> => {
-    if (!authRequired()) {
+    // No bypass (non-loopback, no LAN opt-in): fall through to the token check.
+    if (ownerBypass(c)) {
       return OWNER_USER_ID;
     }
     const token = requestToken(c);

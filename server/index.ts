@@ -17,6 +17,8 @@ const { db, path, applied, sync, syncNow } = openDatabase();
 const app = createApp(db, { beforeRequest: sync, syncNow });
 
 const port = Number(process.env.API_PORT ?? 3001);
+// The API binds to loopback only, even in LAN mode: phones reach it through
+// the Vite proxy (PREWORKOUT_LAN=1 in vite.config.ts), never directly.
 const hostname = process.env.API_HOST ?? '127.0.0.1';
 
 const server = serve({ fetch: app.fetch, port, hostname }, (info) => {
@@ -25,6 +27,14 @@ const server = serve({ fetch: app.fetch, port, hostname }, (info) => {
     console.log(`Applied migrations: ${applied.join(', ')}`);
   }
   console.log(`API listening on http://${hostname}:${info.port}/api`);
+  if (process.env.PREWORKOUT_LAN === '1') {
+    console.warn(
+      'WARNING: PREWORKOUT_LAN=1 - local-dev owner bypass is also active for ' +
+        'requests proxied by Vite from the LAN. Local dev has NO login and ' +
+        'reaches the production Turso database: home network only, stop the ' +
+        'dev server when you leave. The API itself still binds loopback only.',
+    );
+  }
 });
 
 const shutdown = () => {

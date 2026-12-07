@@ -20,6 +20,15 @@ const aliases = {
 
 const apiPort = process.env.API_PORT ?? '3001';
 
+/**
+ * LAN exposure is opt-in only: the dev server binds to 127.0.0.1 by default.
+ * `PREWORKOUT_LAN=1` binds 0.0.0.0 so a phone on the same Wi-Fi can reach it
+ * (the API server applies the same flag to its local-dev owner bypass). Local
+ * dev has no login and talks to the production Turso database, so LAN mode
+ * must only ever run on a trusted home network.
+ */
+const lanEnabled = process.env.PREWORKOUT_LAN === '1';
+
 /** Virtual adapters (Hyper-V / WSL / Docker / VMs) are not reachable from a phone. */
 const VIRTUAL_ADAPTER =
   /vethernet|wsl|docker|virtualbox|vmware|hyper-v|loopback/i;
@@ -40,14 +49,23 @@ const lanUrls = (port: number): string[] =>
   );
 
 /**
- * Print the URL to open on a phone in the same Wi-Fi (`npm run dev` / `dev:all` listen on all interfaces).
- * Skipped when started with `--host localhost` (or another non-LAN host).
+ * Print the URL to open on a phone in the same Wi-Fi. Only runs when the dev
+ * server actually listens on a LAN interface (`PREWORKOUT_LAN=1`, or an
+ * explicit `--host` override); skipped on the default loopback binding.
  */
 const lanInfo = (): Plugin => ({
   configureServer: (server) => {
     const { host } = server.config.server;
     if (host !== true && host !== '0.0.0.0') {
       return;
+    }
+    if (lanEnabled) {
+      server.config.logger.warn(
+        '  WARNING: PREWORKOUT_LAN=1 - dev server exposed on the LAN (0.0.0.0). ' +
+          'Local dev has NO login and reaches the production Turso database: ' +
+          'anyone on this network can read and change all data. ' +
+          'Home network only - stop the dev server when you leave.',
+      );
     }
     server.httpServer?.once('listening', () => {
       const address = server.httpServer?.address();
@@ -134,11 +152,12 @@ export default defineConfig({
   },
   plugins: [react(), tailwindcss(), lanInfo()],
   resolve: { alias: aliases },
-  // Like SwipeStats: Vite listens on all interfaces (phone: http://<PC-LAN-IP>:5173); the API stays on 127.0.0.1
-  // behind this proxy,
-  // so a phone only ever talks to Vite (same origin, relative `/api` URLs). IP hosts pass Vite's host check.
+  // Default: loopback only (127.0.0.1). LAN exposure (phone: http://<PC-LAN-IP>:5173)
+  // only via PREWORKOUT_LAN=1 (0.0.0.0, with the startup warning above). The API
+  // stays on 127.0.0.1 behind this proxy, so a phone only ever talks to Vite
+  // (same origin, relative `/api` URLs). IP hosts pass Vite's host check.
   server: {
-    host: true,
+    host: lanEnabled ? '0.0.0.0' : '127.0.0.1',
     port: 5173,
     proxy: {
       '/api': {
