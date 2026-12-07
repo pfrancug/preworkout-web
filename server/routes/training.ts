@@ -14,7 +14,6 @@ import type { ZodType } from 'zod';
 
 import { Hono as HonoApp } from 'hono';
 
-import { PLANS_IN_USE } from '../../shared/features.ts';
 import {
   exerciseAliasesSchema,
   exerciseHiddenSchema,
@@ -461,10 +460,6 @@ export const registerTrainingRoutes = (person: PersonApp, client: Client) => {
     );
     if (missing.length > 0) {
       return `Unknown exercise: ${missing[0]}`;
-    }
-    if (!PLANS_IN_USE) {
-      // Plans are TODO: workouts are not linked to plan days for now.
-      data.planDayId = null;
     }
     if (
       data.planDayId &&
