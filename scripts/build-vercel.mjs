@@ -92,6 +92,14 @@ await build({
   target: 'node26',
 });
 
+// All migrations ship in the bundle, including the historical seed files
+// 003/009: 017 is not seed-only (it adds the muscles_primary column) and the
+// row-dependent 012 alias updates sit between 009 and 017 in migrate order.
+// A fresh production DB therefore gets the library from migrate-on-startup
+// exactly as before. The canonical seeds in db/seeds/ are the same rows in
+// idempotent form for first boots whose migration set lacks the seed
+// INSERTs; shipping them here too would duplicate ~1.6 MB for no gain, so
+// they stay out of the Vercel bundle (see docs/setup.md).
 cpSync(join(root, 'db', 'migrations'), join(func, 'migrations'), {
   recursive: true,
 });

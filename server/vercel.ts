@@ -30,6 +30,9 @@ const getListener = (): Promise<Listener> => {
     if (opened.applied.length > 0) {
       console.log(`Applied migrations: ${opened.applied.join(', ')}`);
     }
+    if (opened.seededLibrary) {
+      console.log('Seeded exercise library from db/seeds (first boot).');
+    }
 
     return getRequestListener(
       createApp(opened.client, {

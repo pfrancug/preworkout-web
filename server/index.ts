@@ -12,7 +12,8 @@ import { loadEnv } from './env.ts';
 
 loadEnv();
 
-const { client, path, applied, sync, syncNow } = await openDatabase();
+const { client, path, applied, seededLibrary, sync, syncNow } =
+  await openDatabase();
 
 const app = createApp(client, { beforeRequest: sync, syncNow });
 
@@ -25,6 +26,9 @@ const server = serve({ fetch: app.fetch, port, hostname }, (info) => {
   console.log(`Database: ${path}`);
   if (applied.length > 0) {
     console.log(`Applied migrations: ${applied.join(', ')}`);
+  }
+  if (seededLibrary) {
+    console.log('Seeded exercise library from db/seeds (first boot).');
   }
   console.log(`API listening on http://${hostname}:${info.port}/api`);
   if (process.env.PREWORKOUT_LAN === '1') {

@@ -8,6 +8,7 @@ import { dirname, isAbsolute, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { projectRoot } from './env.ts';
+import { seedExerciseLibrary } from './seeds.ts';
 import { queryAll, runSql } from './sql.ts';
 import { retryIfTransient } from './sqliteErrors.ts';
 
@@ -148,6 +149,39 @@ export const migrate = async (client: Client): Promise<string[]> => {
 };
 
 /**
+ * True when the configured migrations directory holds at least one `.sql`
+ * file. Read-only snapshot scripts (`scripts/backup-data.ts`) point
+ * `MIGRATIONS_DIR` at an empty directory so the migration runner applies
+ * nothing; first-boot seeding must apply nothing there either.
+ */
+const migrationsDirHasSqlFiles = (): boolean => {
+  try {
+    return readdirSync(migrationsDir()).some((f) => f.endsWith('.sql'));
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * First-boot path: apply pending migrations, then apply the canonical
+ * exercise-library seeds (`db/seeds/`) if the library is not seeded yet.
+ * On databases migrated by the historical seed migrations (003/009) the
+ * seed rows are already present, so seeding detects them and skips without
+ * writing — existing databases are untouched. Both steps are idempotent,
+ * so retrying the pair after a transient failure is safe.
+ */
+const migrateAndSeed = async (
+  client: Client,
+): Promise<{ applied: string[]; seededLibrary: boolean }> => {
+  const applied = await migrate(client);
+  const seededLibrary = migrationsDirHasSqlFiles()
+    ? await seedExerciseLibrary(client)
+    : false;
+
+  return { applied, seededLibrary };
+};
+
+/**
  * libsql `sync()` talks to the Turso primary (Poland → regional RTT is often
  * 150–300 ms). Calling it on every HTTP request made the single-threaded API
  * feel laggy, so a request only needs a sync when the last pull is older than
@@ -221,6 +255,8 @@ export interface IOpenedDatabase {
   /** Local file, or the replica file for an embedded replica (never the URL). */
   path: string;
   applied: string[];
+  /** True only on the first boot that applied the db/seeds exercise library. */
+  seededLibrary: boolean;
   /** Pull newest Turso writes if the last pull is older than DATABASE_SYNC_MIN_MS (default 30 s, replica mode only). */
   sync: () => void;
   /** Pull newest Turso writes now (e.g. a session another instance just created). */
@@ -237,10 +273,13 @@ const openLibsql = async (url: string): Promise<IOpenedDatabase> => {
     });
     await client.execute('PRAGMA foreign_keys = ON');
 
+    const { applied, seededLibrary } = await migrateAndSeed(client);
+
     return {
       client,
       path,
-      applied: await migrate(client),
+      applied,
+      seededLibrary,
       sync: () => {},
       syncNow: () => {},
     };
@@ -254,11 +293,15 @@ const openLibsql = async (url: string): Promise<IOpenedDatabase> => {
     // maps it to https; http with ?tls=0 maps to http) alongside plain
     // `https://`/`http://`, so no URL normalization is needed here.
     const client = createHttpClient({ url, authToken });
+    const { applied, seededLibrary } = await retryIfTransient(() =>
+      migrateAndSeed(client),
+    );
 
     return {
       client,
       path: 'remote DATABASE_URL',
-      applied: await retryIfTransient(() => migrate(client)),
+      applied,
+      seededLibrary,
       sync: () => {},
       syncNow: () => {},
     };
@@ -276,11 +319,15 @@ const openLibsql = async (url: string): Promise<IOpenedDatabase> => {
   const { syncNow, syncIfStale, syncInitial } = makeReplicaSync(client);
   await syncInitial();
   await client.execute('PRAGMA foreign_keys = ON');
+  const { applied, seededLibrary } = await retryIfTransient(() =>
+    migrateAndSeed(client),
+  );
 
   return {
     client,
     path: `${replica} (embedded replica of DATABASE_URL)`,
-    applied: await retryIfTransient(() => migrate(client)),
+    applied,
+    seededLibrary,
     sync: syncIfStale,
     syncNow,
   };

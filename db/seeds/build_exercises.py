@@ -3,10 +3,11 @@
 Usage:
   curl -L https://huggingface.co/datasets/Martjn/calisthenics_exercises/resolve/main/exercises.jsonl -o martjn.jsonl
   curl -L https://huggingface.co/datasets/RafaelJaime/calisthenics_exercises/resolve/main/data/Exercises.csv -o rafael.csv
-  python db/seeds/build_exercises.py martjn.jsonl rafael.csv > db/migrations/003_seed_exercises.sql
+  python db/seeds/build_exercises.py martjn.jsonl rafael.csv > db/seeds/exercises_calisthenics.sql
 
-The output is an SQL migration (applied once on server start). Never regenerate
-an already applied migration — write a new one for later changes.
+The output is the canonical seed file in db/seeds/ (applied by server/seeds.ts on
+first boot when the library is absent). Never regenerate an already applied
+migration — write a new one for later changes.
 
 Difficulty, measurement type, equipment (Martjn) and progression chains are
 derived heuristically from exercise names and should be reviewed by the coach.

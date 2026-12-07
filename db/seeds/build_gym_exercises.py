@@ -1,8 +1,8 @@
-"""Build db/migrations/009_seed_gym_exercises.sql from free-exercise-db.
+"""Build db/seeds/exercises_gym.sql from free-exercise-db.
 
 Usage:
   curl -L https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json -o fedb.json
-  python db/seeds/build_gym_exercises.py fedb.json > db/migrations/009_seed_gym_exercises.sql
+  python db/seeds/build_gym_exercises.py fedb.json > db/seeds/exercises_gym.sql
 
 free-exercise-db (https://github.com/yuhonas/free-exercise-db) is released under
 the Unlicense (public domain). Exercises whose normalised name already exists in

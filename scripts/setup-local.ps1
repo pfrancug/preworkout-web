@@ -245,6 +245,9 @@ if (-not $Warmup) {
 }
 
 # 8. Start -------------------------------------------------------------------------
+# Starting dev:all boots the API server, whose openDatabase() applies pending
+# migrations and then the db/seeds exercise-library seeds only when no library
+# seed rows are present yet (fresh database). Existing databases skip seeding.
 Step 'Start aplikacji' 'Starting the app'
 if ($NoStart) {
   Info 'pominiete (-NoStart); uruchom: npm run dev:all' 'skipped (-NoStart); run: npm run dev:all'
