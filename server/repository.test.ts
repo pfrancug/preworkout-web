@@ -186,6 +186,43 @@ describe('repository (direct async libsql client)', () => {
     expect((await getPreferences(client, 'user-1'))?.sidebarOpen).toBe(true);
   });
 
+  test('exercise collections persist per person and survive saves without the field', async () => {
+    const { client } = opened!;
+
+    const first = await createPerson(client, 'user-1', {
+      name: 'A',
+      exerciseCollections: ['calisthenics'],
+    });
+    const second = await createPerson(client, 'user-1', { name: 'B' });
+
+    expect(first.exerciseCollections).toEqual(['calisthenics']);
+    expect((await getSettings(client, first.id))?.exerciseCollections).toEqual([
+      'calisthenics',
+    ]);
+    expect(
+      (await getSettings(client, second.id))?.exerciseCollections,
+    ).toBeUndefined();
+
+    const settings = (await getSettings(client, first.id))!;
+    await saveSettings(client, first.id, {
+      ...settings,
+      exerciseCollections: ['free-exercise-db', 'custom'],
+    });
+    expect((await getSettings(client, first.id))?.exerciseCollections).toEqual([
+      'free-exercise-db',
+      'custom',
+    ]);
+
+    // An older payload without the field must not clear the stored selection.
+    const withoutCollections = (await getSettings(client, first.id))!;
+    delete withoutCollections.exerciseCollections;
+    await saveSettings(client, first.id, withoutCollections);
+    expect((await getSettings(client, first.id))?.exerciseCollections).toEqual([
+      'free-exercise-db',
+      'custom',
+    ]);
+  });
+
   test('diary upsert merges by date, batch and delete honor changes', async () => {
     const { client } = opened!;
     const person = await createPerson(client, 'user-1', { name: 'A' });

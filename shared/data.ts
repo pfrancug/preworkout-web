@@ -6,6 +6,7 @@
 import { z } from 'zod';
 
 import { birthDateError } from './age.ts';
+import { EXERCISE_DATASETS } from './exerciseTokens.ts';
 import { inRange, LIMITS, parseDecimalText } from './limits.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -87,6 +88,9 @@ const personFields = {
   weight: z.string({ error: 'Invalid weight' }).optional(),
   birthDate: z.string({ error: 'Invalid birthDate' }).nullable().optional(),
   activity: z.number({ error: 'Invalid activity' }).nullable().optional(),
+  exerciseCollections: z
+    .array(z.enum(EXERCISE_DATASETS, { error: 'Invalid exerciseCollections' }))
+    .optional(),
 };
 
 const personRefine =
@@ -147,6 +151,11 @@ export type IPersonInputData = z.infer<typeof createPersonInputSchema>;
 export const userSettingsSchema = z
   .looseObject({
     birthDate: z.string({ error: 'Invalid birthDate' }).nullable().optional(),
+    exerciseCollections: z
+      .array(
+        z.enum(EXERCISE_DATASETS, { error: 'Invalid exerciseCollections' }),
+      )
+      .optional(),
   })
   .superRefine((settings, ctx) => {
     if (settings.birthDate) {

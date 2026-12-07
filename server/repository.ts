@@ -1,3 +1,4 @@
+import type { ExerciseDataset } from '../shared/exerciseTokens.ts';
 import type {
   IActivityCategory,
   IAllUserData,
@@ -16,6 +17,7 @@ import type { Client, Transaction } from '@libsql/client';
 import { randomUUID } from 'node:crypto';
 
 import { resolveAge, saneLegacyAge } from '../shared/age.ts';
+import { EXERCISE_DATASETS } from '../shared/exerciseTokens.ts';
 import { isSqliteBusy, isTransientDbError } from './sqliteErrors.ts';
 import { OWNER_USER_ID } from './users.ts';
 
@@ -150,26 +152,62 @@ interface PersonListRow {
   avatar_url: string | null;
   activity: number | null;
   weight: string;
+  exercise_collections: string | null;
   created_at: string;
 }
 
-const toPerson = (r: PersonListRow): IPerson => ({
-  id: r.id,
-  isOwner: r.is_owner === 1,
-  name: r.name,
-  lastName: r.last_name ?? '',
-  age: resolveAge(r.birth_date, r.age),
-  birthDate: r.birth_date ?? null,
-  height: r.height,
-  sex: r.sex,
-  activity: r.activity ?? null,
-  weight: r.weight ?? '',
-  createdAt: r.created_at,
-  ...(r.avatar_url ? { avatarUrl: r.avatar_url } : {}),
-});
+const validExerciseCollections = (
+  values: readonly unknown[],
+): ExerciseDataset[] => {
+  const valid = new Set<string>(EXERCISE_DATASETS);
+
+  return [
+    ...new Set(
+      values.filter(
+        (value): value is ExerciseDataset =>
+          typeof value === 'string' && valid.has(value),
+      ),
+    ),
+  ];
+};
+
+const parseExerciseCollections = (
+  raw: string | null,
+): ExerciseDataset[] | undefined => {
+  if (raw === null) {
+    return undefined;
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+
+    return Array.isArray(parsed) ? validExerciseCollections(parsed) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const toPerson = (r: PersonListRow): IPerson => {
+  const exerciseCollections = parseExerciseCollections(r.exercise_collections);
+
+  return {
+    id: r.id,
+    isOwner: r.is_owner === 1,
+    name: r.name,
+    lastName: r.last_name ?? '',
+    age: resolveAge(r.birth_date, r.age),
+    birthDate: r.birth_date ?? null,
+    height: r.height,
+    sex: r.sex,
+    activity: r.activity ?? null,
+    weight: r.weight ?? '',
+    createdAt: r.created_at,
+    ...(r.avatar_url ? { avatarUrl: r.avatar_url } : {}),
+    ...(exerciseCollections ? { exerciseCollections } : {}),
+  };
+};
 
 const PERSON_COLUMNS =
-  'id, is_owner, name, last_name, age, birth_date, height, sex, avatar_url, activity, weight, created_at';
+  'id, is_owner, name, last_name, age, birth_date, height, sex, avatar_url, activity, weight, exercise_collections, created_at';
 
 /** The account's own profile first, then its people in creation order. */
 export const listPeople = async (
@@ -220,8 +258,8 @@ export const createPerson = async (
   const id = randomUUID();
   await runSql(
     client,
-    `INSERT INTO people (id, user_id, name, last_name, age, birth_date, height, sex, activity, weight)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO people (id, user_id, name, last_name, age, birth_date, height, sex, activity, weight, exercise_collections)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       userId,
@@ -233,6 +271,9 @@ export const createPerson = async (
       input.sex ?? '',
       input.activity ?? null,
       input.weight ?? '',
+      input.exerciseCollections === undefined
+        ? null
+        : JSON.stringify(validExerciseCollections(input.exerciseCollections)),
     ],
   );
 
@@ -323,6 +364,12 @@ export const updatePerson = async (
     sets.push('activity = ?');
     values.push(input.activity);
   }
+  if (input.exerciseCollections !== undefined) {
+    sets.push('exercise_collections = ?');
+    values.push(
+      JSON.stringify(validExerciseCollections(input.exerciseCollections)),
+    );
+  }
   if (sets.length > 0) {
     await runSql(
       client,
@@ -354,6 +401,7 @@ interface PersonRow {
   avatar_url: string | null;
   activity: number | null;
   weight: string;
+  exercise_collections: string | null;
 }
 
 export const getSettings = async (
@@ -362,13 +410,17 @@ export const getSettings = async (
 ): Promise<IUserSettings | null> => {
   const row = await queryOne<PersonRow>(
     client,
-    'SELECT name, last_name, age, birth_date, height, sex, avatar_url, activity, weight FROM people WHERE id = ?',
+    'SELECT name, last_name, age, birth_date, height, sex, avatar_url, activity, weight, exercise_collections FROM people WHERE id = ?',
     [personId],
   );
 
   if (!row) {
     return null;
   }
+
+  const exerciseCollections = parseExerciseCollections(
+    row.exercise_collections,
+  );
 
   return {
     name: row.name,
@@ -380,6 +432,7 @@ export const getSettings = async (
     activity: row.activity ?? null,
     weight: row.weight ?? '',
     ...(row.avatar_url ? { avatarUrl: row.avatar_url } : {}),
+    ...(exerciseCollections ? { exerciseCollections } : {}),
   };
 };
 
@@ -394,13 +447,20 @@ export const saveSettings = async (
     settings.birthDate,
     settings.age,
   );
+  // Omitted = keep the stored selection (older clients send no field).
+  const exerciseCollections =
+    settings.exerciseCollections === undefined
+      ? undefined
+      : JSON.stringify(validExerciseCollections(settings.exerciseCollections));
   await runSql(
     exec,
     `UPDATE people
      SET name = ?, last_name = ?, height = ?, sex = ?, avatar_url = ?,
          activity = ?, weight = ?, updated_at = ?${ageFields
            .map(([field]) => `, ${field} = ?`)
-           .join('')}
+           .join('')}${
+           exerciseCollections === undefined ? '' : ', exercise_collections = ?'
+         }
      WHERE id = ?`,
     [
       settings.name ?? '',
@@ -412,6 +472,7 @@ export const saveSettings = async (
       settings.weight ?? '',
       now(),
       ...ageFields.map(([, value]) => value),
+      ...(exerciseCollections === undefined ? [] : [exerciseCollections]),
       personId,
     ],
   );

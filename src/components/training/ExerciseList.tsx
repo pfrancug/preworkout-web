@@ -1,3 +1,4 @@
+import type { ExerciseDataset } from '../../../shared/exerciseTokens';
 import type { ExerciseListProps } from './types';
 import type { IExercise } from '@lib/api';
 import type { KeyboardEvent } from 'react';
@@ -16,12 +17,13 @@ import {
   EXERCISE_MODALITIES,
   NONE_VALUE,
 } from '@constants/training';
+import { useSettings } from '@contexts/useSettings';
 import { useExerciseSearch } from '@hooks/useExerciseSearch';
 import { matchesExercise } from '@lib/training';
 import { cn } from '@lib/utils';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Search } from 'lucide-react';
-import { memo, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -94,11 +96,38 @@ export const ExerciseList = ({
   className,
 }: ExerciseListProps) => {
   const { t } = useTranslation();
+  const { settings, saveSettings } = useSettings();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState(NONE_VALUE);
   const [difficulty, setDifficulty] = useState(NONE_VALUE);
   const [modality, setModality] = useState(NONE_VALUE);
   const [dataset, setDataset] = useState(NONE_VALUE);
+  /** Once the user changes the dataset, a late settings load must not override it. */
+  const datasetTouchedRef = useRef(false);
+  const storedCollections = settings.exerciseCollections ?? [];
+  const storedDataset =
+    storedCollections.length === 1
+      ? (storedCollections[0] ?? NONE_VALUE)
+      : NONE_VALUE;
+
+  useEffect(() => {
+    if (!datasetTouchedRef.current) {
+      setDataset(storedDataset);
+    }
+  }, [storedDataset]);
+
+  const handleDatasetChange = async (value: string) => {
+    datasetTouchedRef.current = true;
+    const previousDataset = dataset;
+    const exerciseCollections: ExerciseDataset[] =
+      value === NONE_VALUE ? [] : [value as ExerciseDataset];
+    setDataset(value);
+    try {
+      await saveSettings({ ...settings, exerciseCollections });
+    } catch {
+      setDataset(previousDataset);
+    }
+  };
   /** Ranked FTS5 ids; null = empty query or not ready (client filter). */
   const rankedIds = useExerciseSearch(query);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -223,7 +252,7 @@ export const ExerciseList = ({
           </SelectContent>
         </Select>
 
-        <Select onValueChange={setDataset} value={dataset}>
+        <Select onValueChange={handleDatasetChange} value={dataset}>
           <SelectTrigger
             aria-label={t('training.fields.dataset')}
             className={selectTriggerClass}

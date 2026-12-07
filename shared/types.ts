@@ -2,6 +2,7 @@
  * Data shapes shared by the frontend (src/) and the local API server (server/).
  * Pure types only — no runtime code, no path aliases.
  */
+import type { ExerciseDataset } from './exerciseTokens.ts';
 import type { IProposedTrainingPlan } from './training.ts';
 
 export interface IUserSettings {
@@ -19,6 +20,8 @@ export interface IUserSettings {
   activity: number | null;
   /** Current calculator weight (kg), or empty. Diary keeps the history. */
   weight: string;
+  /** Exercise collections (datasets) selected in exercise pickers; empty or unset = all. */
+  exerciseCollections?: ExerciseDataset[];
 }
 
 /** A profile of one account (`isOwner` = the account's own profile; the original owner's is `id = 'owner'`). */

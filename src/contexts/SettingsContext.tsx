@@ -24,6 +24,7 @@ export const defaultSettings: IUserSettings = {
   sex: '',
   activity: null,
   weight: '',
+  exerciseCollections: [],
 };
 
 export const defaultPreferences: IUserPreferences = {
