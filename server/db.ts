@@ -1,6 +1,7 @@
 import type { Executor } from './sql.ts';
+import type { Client, Config } from '@libsql/client';
 
-import { type Client, createClient } from '@libsql/client';
+import { createClient as createHttpClient } from '@libsql/client/http';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
@@ -23,6 +24,15 @@ import { retryIfTransient } from './sqliteErrors.ts';
  * and writes the replica and `syncNow`/`sync` pull from the primary.
  * `file:` URLs open a plain local libSQL file (scripts and tests only).
  * The URL and token are never logged.
+ *
+ * Entry split: the remote branch uses `createClient` from
+ * `@libsql/client/http`, which is pure JS over HTTP (no native package).
+ * The `file:` and embedded-replica branches load the main
+ * `@libsql/client` entry lazily (`createLocalClient` below): that node
+ * entry statically pulls sqlite3 -> native `libsql`, so a static import
+ * would crash the Vercel function at cold start when the native package
+ * is absent from the bundle. Local scripts/tests run under tsx with
+ * `node_modules` present, so the lazy branches resolve normally there.
  */
 
 const migrationsDir = (): string =>
@@ -193,6 +203,18 @@ const makeReplicaSync = (
   return { syncNow, syncIfStale, syncInitial };
 };
 
+/**
+ * Local-only client factory for the `file:` and embedded-replica branches.
+ * The main `@libsql/client` entry is imported lazily so loading this module
+ * never pulls sqlite3 -> native `libsql`; the Vercel function (remote
+ * branch only) therefore cold-starts without the native package.
+ */
+const createLocalClient = async (config: Config): Promise<Client> => {
+  const { createClient } = await import('@libsql/client');
+
+  return createClient(config);
+};
+
 export interface IOpenedDatabase {
   /** Direct async libsql client (`@libsql/client`). */
   client: Client;
@@ -210,7 +232,9 @@ const openLibsql = async (url: string): Promise<IOpenedDatabase> => {
     const file = url.slice('file:'.length);
     const path = isAbsolute(file) ? file : resolve(projectRoot, file);
     mkdirSync(dirname(path), { recursive: true });
-    const client = createClient({ url: pathToFileURL(path).href });
+    const client = await createLocalClient({
+      url: pathToFileURL(path).href,
+    });
     await client.execute('PRAGMA foreign_keys = ON');
 
     return {
@@ -226,7 +250,10 @@ const openLibsql = async (url: string): Promise<IOpenedDatabase> => {
 
   if (!wantsEmbeddedReplica()) {
     // Direct primary: reads and writes go to Turso over HTTP, no sync bytes.
-    const client = createClient({ url, authToken });
+    // The http entry accepts `libsql://` verbatim (its config expansion
+    // maps it to https; http with ?tls=0 maps to http) alongside plain
+    // `https://`/`http://`, so no URL normalization is needed here.
+    const client = createHttpClient({ url, authToken });
 
     return {
       client,
@@ -241,7 +268,7 @@ const openLibsql = async (url: string): Promise<IOpenedDatabase> => {
     process.env.DATABASE_REPLICA_PATH?.trim() ||
     resolve(projectRoot, 'data', 'preworkout-replica.db');
   mkdirSync(dirname(replica), { recursive: true });
-  const client = createClient({
+  const client = await createLocalClient({
     url: pathToFileURL(replica).href,
     syncUrl: url,
     authToken,

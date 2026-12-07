@@ -3,7 +3,12 @@
  * Writes a Build Output API v3 tree to `.vercel/output/`:
  *   static/              Vite SPA (built with VITE_AI_ENABLED=false)
  *   functions/api.func/  the Hono API (server/vercel.ts bundled by esbuild)
- *                        + db/migrations + server/ai/coach-notes + the native `libsql` package
+ *                        + db/migrations + server/ai/coach-notes. The remote
+ *                        DB client is `@libsql/client/http` (pure JS, bundled);
+ *                        the main `@libsql/client` node entry stays external
+ *                        and is only reached by a lazy dynamic import in the
+ *                        local file:/replica branches of `server/db.ts`,
+ *                        which the production (remote) path never executes
  *   config.json          routes: files, /api/* + /.well-known/oauth-* -> function, rest -> index.html
  * Cloud AI is xAI (never Ollama) when AI_ENABLED=true. Docs: docs/deploy-vercel.md
  */
@@ -12,22 +17,51 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
-  readdirSync,
-  readFileSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { build } from 'esbuild';
 
 const root = resolve(import.meta.dirname, '..');
 const out = join(root, '.vercel', 'output');
 const func = join(out, 'functions', 'api.func');
-/** Native / runtime-resolved packages: not bundled, copied with their dependencies. */
-const EXTERNAL = ['libsql'];
-const COPIED = ['libsql'];
+/**
+ * Packages kept out of the bundle. Only the main `@libsql/client` node
+ * entry: esbuild leaves the lazy `await import('@libsql/client')` in
+ * `server/db.ts` as a runtime import instead of bundling (and hoisting)
+ * its sqlite3 -> native `libsql` chain. That import only executes in the
+ * local `file:`/embedded-replica branches, never on the production remote
+ * path, which uses the bundled `@libsql/client/http` entry (pinned via
+ * the esbuild alias below, because an external package entry would
+ * otherwise also externalize its subpaths)
+ */
+const EXTERNAL = ['@libsql/client'];
+/**
+ * Alias target for the http entry: esbuild externalizing the package also
+ * externalizes `@libsql/client/http` subpath imports, which would leave a
+ * static (hoisted) import in the function bundle. Aliasing the subpath to
+ * its installed ESM file bundles the pure-JS http client (and its deps)
+ * while the main entry above stays a lazy runtime import. The path is the
+ * published layout of the pinned `@libsql/client` (see its `exports` map:
+ * `./http` -> `./lib-esm/http.js`); the guard fails the build loudly if a
+ * future version moves it.
+ */
+const LIBSQL_HTTP_ENTRY = join(
+  root,
+  'node_modules',
+  '@libsql',
+  'client',
+  'lib-esm',
+  'http.js',
+);
+if (!existsSync(LIBSQL_HTTP_ENTRY)) {
+  throw new Error(
+    `bundled @libsql/client/http entry missing at ${LIBSQL_HTTP_ENTRY}`,
+  );
+}
 
 // This branch ships the web app without AI entry points. Re-enable by setting this to 'true'.
 process.env.VITE_AI_ENABLED = 'false';
@@ -44,6 +78,7 @@ cpSync(join(root, 'dist'), join(out, 'static'), { recursive: true });
 
 console.log('> esbuild server/vercel.ts');
 await build({
+  alias: { '@libsql/client/http': LIBSQL_HTTP_ENTRY },
   banner: {
     js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);",
   },
@@ -72,46 +107,6 @@ for (const topic of ['progressions', 'periodization', 'nutrition']) {
       `coach-notes/${topic}.md missing or empty in the Vercel function bundle`,
     );
   }
-}
-
-/** Node-style lookup of `<dir>/node_modules/<name>/package.json` up the tree (ignores `exports`). */
-const findPackageJson = (name, fromDir) => {
-  for (let dir = fromDir; ; dir = dirname(dir)) {
-    const candidate = join(dir, 'node_modules', name, 'package.json');
-    if (existsSync(candidate)) {
-      return candidate;
-    }
-    if (dirname(dir) === dir) {
-      return null;
-    }
-  }
-};
-
-/** Copy a package (and, recursively, its dependencies + installed optional deps) into the function. */
-const copied = new Set();
-const copyPackage = (name, fromDir) => {
-  if (copied.has(name)) {
-    return;
-  }
-  const pkgJson = findPackageJson(name, fromDir);
-  if (!pkgJson) {
-    return; // optional dependency for another platform
-  }
-  copied.add(name);
-  const dir = dirname(pkgJson);
-  cpSync(dir, join(func, 'node_modules', name), { recursive: true });
-  const pkg = JSON.parse(readFileSync(pkgJson, 'utf8'));
-  for (const dep of [
-    ...Object.keys(pkg.dependencies ?? {}),
-    ...Object.keys(pkg.optionalDependencies ?? {}),
-  ]) {
-    copyPackage(dep, dir);
-  }
-};
-COPIED.forEach((name) => copyPackage(name, root));
-console.log('> copied packages: %s', [...copied].join(', '));
-if (!readdirSync(join(func, 'node_modules', '@libsql')).length) {
-  throw new Error('No native @libsql/<platform> package installed');
 }
 
 writeFileSync(
