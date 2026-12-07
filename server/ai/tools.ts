@@ -56,11 +56,13 @@ export const getNotes = async (
     client,
     `SELECT date, note, NULL AS activity FROM calendar_notes
        WHERE person_id = ? AND date BETWEEN ? AND ? AND note != ''
+         AND deleted_at IS NULL
        UNION ALL
        SELECT e.date, e.note, COALESCE(c.name, e.name) AS activity
        FROM calendar_entries e
        LEFT JOIN activity_categories c ON c.person_id = e.person_id AND c.id = e.activity_id
        WHERE e.person_id = ? AND e.date BETWEEN ? AND ? AND COALESCE(e.note, '') != ''
+         AND e.deleted_at IS NULL
        ORDER BY date DESC LIMIT ?`,
     [personId, range.from, range.to, personId, range.from, range.to, limit],
   );

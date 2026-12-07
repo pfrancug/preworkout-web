@@ -17,6 +17,7 @@ import { openDatabase } from './db.ts';
 import {
   createCalendarEntry,
   createPerson,
+  deleteCalendarEntry,
   deleteDiaryEntry,
   getCalendarEntries,
   getCalendarNotes,
@@ -315,6 +316,8 @@ describe('repository (direct async libsql client)', () => {
         fat: null,
         carbs: null,
         completed: false,
+        contentHash: expect.any(String),
+        updatedAt: expect.any(String),
       },
       {
         id: 2,
@@ -327,6 +330,8 @@ describe('repository (direct async libsql client)', () => {
         fat: null,
         carbs: null,
         completed: false,
+        contentHash: expect.any(String),
+        updatedAt: expect.any(String),
       },
     ]);
 
@@ -355,6 +360,8 @@ describe('repository (direct async libsql client)', () => {
         fat: null,
         carbs: null,
         completed: false,
+        contentHash: expect.any(String),
+        updatedAt: expect.any(String),
       },
     ]);
   });
@@ -404,6 +411,273 @@ describe('repository (direct async libsql client)', () => {
 
     await saveCalendarNote(client, person.id, '2026-02-01', '  ');
     expect(await getCalendarNotes(client, person.id)).toEqual({});
+  });
+
+  test('sync foundations: migration 030 columns exist on audited tables', async () => {
+    const { client } = opened!;
+    const columnsOf = async (table: string): Promise<string[]> => {
+      const result = await client.execute(`PRAGMA table_info(${table})`);
+
+      return result.rows.map((r) => String(r.name));
+    };
+
+    expect(await columnsOf('diary_entries')).toEqual(
+      expect.arrayContaining([
+        'updated_at',
+        'deleted_at',
+        'client_uuid',
+        'content_hash',
+        'sync_conflict_at',
+      ]),
+    );
+    expect(await columnsOf('calendar_entries')).toEqual(
+      expect.arrayContaining([
+        'updated_at',
+        'deleted_at',
+        'client_uuid',
+        'content_hash',
+        'sync_conflict_at',
+      ]),
+    );
+    expect(await columnsOf('calendar_notes')).toEqual(
+      expect.arrayContaining(['updated_at', 'deleted_at']),
+    );
+    expect(await columnsOf('nutrition_goals')).toEqual(
+      expect.arrayContaining(['updated_at', 'deleted_at']),
+    );
+    expect(await columnsOf('nutrition_goal_history')).toEqual(
+      expect.arrayContaining(['updated_at', 'deleted_at']),
+    );
+    expect(await columnsOf('exercises')).toEqual(
+      expect.arrayContaining(['updated_at', 'deleted_at']),
+    );
+  });
+
+  test('diary sync: identical resubmission (uuid+hash) is a no-op', async () => {
+    const { client } = opened!;
+    const person = await createPerson(client, 'user-1', { name: 'A' });
+    const payload = {
+      clientUuid: 'diary-uuid-1',
+      date: '2026-03-01',
+      weight: 80,
+      kcal: 2000,
+    };
+
+    const first = await upsertDiaryEntry(client, person.id, payload);
+    expect(first.clientUuid).toBe('diary-uuid-1');
+    expect(first.contentHash).toEqual(expect.any(String));
+    expect(first.updatedAt).toEqual(expect.any(String));
+
+    const again = await upsertDiaryEntry(client, person.id, payload);
+    expect(again.id).toBe(first.id);
+    expect(again.updatedAt).toBe(first.updatedAt);
+    expect(await getDiary(client, person.id)).toHaveLength(1);
+  });
+
+  test('diary sync: divergent content for one date keeps both rows flagged', async () => {
+    const { client } = opened!;
+    const person = await createPerson(client, 'user-1', { name: 'A' });
+
+    const first = await upsertDiaryEntry(client, person.id, {
+      clientUuid: 'diary-uuid-a',
+      date: '2026-03-02',
+      weight: 80,
+      kcal: 2000,
+    });
+    // Same date from another device (new client UUID), different content.
+    const second = await upsertDiaryEntry(client, person.id, {
+      clientUuid: 'diary-uuid-b',
+      date: '2026-03-02',
+      weight: 81,
+      kcal: 2100,
+    });
+
+    expect(second.id).not.toBe(first.id);
+    const rows = await getDiary(client, person.id);
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.kcal).sort()).toEqual([2000, 2100]);
+    for (const row of rows) {
+      expect(row.syncConflictAt).toEqual(expect.any(String));
+    }
+    expect(rows[0]?.syncConflictAt).toBe(rows[1]?.syncConflictAt);
+
+    // Same UUID, different content: also kept as a second flagged row.
+    const third = await upsertDiaryEntry(client, person.id, {
+      clientUuid: 'diary-uuid-a',
+      date: '2026-03-02',
+      weight: 82,
+      kcal: 2200,
+    });
+    expect(third.id).not.toBe(first.id);
+    expect(third.syncConflictAt).toEqual(expect.any(String));
+    expect(await getDiary(client, person.id)).toHaveLength(3);
+
+    // Identical content under a new UUID for the same date deduplicates.
+    const dupe = await upsertDiaryEntry(client, person.id, {
+      clientUuid: 'diary-uuid-c',
+      date: '2026-03-02',
+      weight: 80,
+      kcal: 2000,
+    });
+    expect(dupe.id).toBe(first.id);
+    expect(await getDiary(client, person.id)).toHaveLength(3);
+  });
+
+  test('diary soft delete: hidden by default, visible when requested', async () => {
+    const { client } = opened!;
+    const person = await createPerson(client, 'user-1', { name: 'A' });
+    const saved = await upsertDiaryEntry(client, person.id, {
+      date: '2026-03-03',
+      weight: 79,
+    });
+
+    expect(await deleteDiaryEntry(client, person.id, saved.id)).toBe(true);
+    expect(await deleteDiaryEntry(client, person.id, saved.id)).toBe(false);
+    expect(await getDiary(client, person.id)).toEqual([]);
+
+    const withDeleted = await getDiary(client, person.id, {
+      includeDeleted: true,
+    });
+    expect(withDeleted).toHaveLength(1);
+    expect(withDeleted[0]?.deletedAt).toEqual(expect.any(String));
+  });
+
+  test('calendar sync: identical resubmission dedupes, divergent keeps both', async () => {
+    const { client } = opened!;
+    const person = await createPerson(client, 'user-1', { name: 'A' });
+    const payload = {
+      id: 'entry-uuid-1',
+      type: 'activity' as const,
+      time: '10:00',
+      name: 'Run',
+    };
+
+    const first = await createCalendarEntry(
+      client,
+      person.id,
+      '2026-04-01',
+      payload,
+    );
+    expect(first.id).toBe('entry-uuid-1');
+    expect(first.updatedAt).toEqual(expect.any(String));
+
+    const again = await createCalendarEntry(
+      client,
+      person.id,
+      '2026-04-01',
+      payload,
+    );
+    expect(again.id).toBe(first.id);
+    expect(again.updatedAt).toBe(first.updatedAt);
+
+    const divergent = await createCalendarEntry(
+      client,
+      person.id,
+      '2026-04-01',
+      {
+        ...payload,
+        name: 'Ride',
+      },
+    );
+    expect(divergent.id).not.toBe(first.id);
+    expect(divergent.clientUuid).toBe('entry-uuid-1');
+    expect(divergent.syncConflictAt).toEqual(expect.any(String));
+
+    const entries = await getCalendarEntries(client, person.id);
+    const day = Object.values(entries['2026-04-01'] ?? {});
+    expect(day).toHaveLength(2);
+    expect(day.find((e) => e.id === first.id)?.syncConflictAt).toBe(
+      divergent.syncConflictAt,
+    );
+  });
+
+  test('calendar soft delete and note tombstone round-trip', async () => {
+    const { client } = opened!;
+    const person = await createPerson(client, 'user-1', { name: 'A' });
+    const entry = await createCalendarEntry(client, person.id, '2026-04-02', {
+      type: 'custom',
+      time: null,
+      name: 'Dentist',
+    });
+
+    await deleteCalendarEntry(client, person.id, entry.id);
+    expect(await getCalendarEntries(client, person.id)).toEqual({});
+    const withDeleted = await getCalendarEntries(
+      client,
+      person.id,
+      null,
+      null,
+      { includeDeleted: true },
+    );
+    expect(withDeleted['2026-04-02']?.[entry.id]?.deletedAt).toEqual(
+      expect.any(String),
+    );
+
+    await saveCalendarNote(client, person.id, '2026-04-02', 'hello');
+    await saveCalendarNote(client, person.id, '2026-04-02', ' ');
+    expect(await getCalendarNotes(client, person.id)).toEqual({});
+    expect(
+      await getCalendarNotes(client, person.id, null, null, {
+        includeDeleted: true,
+      }),
+    ).toEqual({ '2026-04-02': 'hello' });
+
+    // Saving again resurrects the tombstone.
+    await saveCalendarNote(client, person.id, '2026-04-02', 'back');
+    expect(await getCalendarNotes(client, person.id)).toEqual({
+      '2026-04-02': 'back',
+    });
+
+    // Re-creating a soft-deleted entry under the same client UUID resurrects
+    // its tombstone instead of colliding with the PK.
+    const recreated = await createCalendarEntry(
+      client,
+      person.id,
+      '2026-04-02',
+      {
+        id: entry.id,
+        type: 'custom',
+        time: null,
+        name: 'Dentist',
+      },
+    );
+    expect(recreated.id).toBe(entry.id);
+    expect(recreated.deletedAt).toBeUndefined();
+    expect(
+      (await getCalendarEntries(client, person.id))['2026-04-02']?.[entry.id]
+        ?.name,
+    ).toBe('Dentist');
+  });
+
+  test('calendar patch bumps updated_at only on real change', async () => {
+    const { client } = opened!;
+    const person = await createPerson(client, 'user-1', { name: 'A' });
+    const entry = await createCalendarEntry(client, person.id, '2026-04-03', {
+      type: 'custom',
+      time: '09:00',
+      name: 'Yoga',
+    });
+    const before = (await getCalendarEntries(client, person.id))[
+      '2026-04-03'
+    ]?.[entry.id];
+    expect(before?.updatedAt).toEqual(expect.any(String));
+
+    expect(
+      await updateCalendarEntry(client, person.id, entry.id, { note: 'mat' }),
+    ).toBe(true);
+    const after = (await getCalendarEntries(client, person.id))['2026-04-03']?.[
+      entry.id
+    ];
+    expect(after?.note).toBe('mat');
+    expect(after?.contentHash).not.toBe(before?.contentHash);
+
+    expect(
+      await updateCalendarEntry(client, person.id, entry.id, { note: 'mat' }),
+    ).toBe(true);
+    const repeated = (await getCalendarEntries(client, person.id))[
+      '2026-04-03'
+    ]?.[entry.id];
+    expect(repeated?.updatedAt).toBe(after?.updatedAt);
   });
 
   test('chat messages replace round-trip', async () => {

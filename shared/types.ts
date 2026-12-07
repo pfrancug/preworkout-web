@@ -73,6 +73,16 @@ export interface ICalendarEntry {
   timeEnd?: string | null;
   /** Optional note for this occurrence */
   note?: string;
+  /** Client-supplied UUID of this record (sync dedupe identity); null on legacy rows. */
+  clientUuid?: string | null;
+  /** Server-computed hash of the content fields (identical resubmission detection). */
+  contentHash?: string | null;
+  /** ISO timestamp of the last write; null on rows written before sync foundations. */
+  updatedAt?: string | null;
+  /** Set when divergent content for the same logical record was kept alongside this row. */
+  syncConflictAt?: string | null;
+  /** Soft-delete timestamp; only present when deleted rows are explicitly requested. */
+  deletedAt?: string | null;
 }
 
 export type ICalendarEntries = {
@@ -93,6 +103,16 @@ export interface IRowData {
   fat: number | null;
   carbs: number | null;
   completed?: boolean;
+  /** Client-supplied UUID of this record (sync dedupe identity); null on legacy rows. */
+  clientUuid?: string | null;
+  /** Server-computed hash of the content fields (identical resubmission detection). */
+  contentHash?: string | null;
+  /** ISO timestamp of the last write; null on rows written before sync foundations. */
+  updatedAt?: string | null;
+  /** Set when divergent content for the same logical record was kept alongside this row. */
+  syncConflictAt?: string | null;
+  /** Soft-delete timestamp; only present when deleted rows are explicitly requested. */
+  deletedAt?: string | null;
 }
 
 /** AI chat message as stored. `attachedDataset` keeps the diary rows sent with the message. */

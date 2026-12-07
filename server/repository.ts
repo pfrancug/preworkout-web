@@ -1,16 +1,12 @@
 import type {
   IActivityCategory,
   IAllUserData,
-  ICalendarEntries,
-  ICalendarEntry,
-  ICalendarNotes,
   IChatMessage,
 } from '../shared/types.ts';
 import type { Executor } from './repository-db.ts';
 import type { Client } from '@libsql/client';
 
-import { randomUUID } from 'node:crypto';
-
+import { insertEntry, saveCalendarNote } from './repository-calendar.ts';
 import {
   now,
   queryAll,
@@ -18,12 +14,8 @@ import {
   runSql,
   withWriteTx,
 } from './repository-db.ts';
-import { replaceDiaryTx } from './repository-diary.ts';
-import {
-  personExists,
-  savePreferencesTx,
-  saveSettings,
-} from './repository-people.ts';
+import { replaceDiaryTx } from './repository-diary-write.ts';
+import { savePreferencesTx, saveSettings } from './repository-people.ts';
 import { OWNER_USER_ID } from './users.ts';
 // People/settings/preferences - implementation in ./repository-people.ts;
 // re-exported here so existing callers keep importing from ./repository.ts.
@@ -43,17 +35,30 @@ export {
   updatePerson,
 } from './repository-people.ts';
 
-// Diary - implementation in ./repository-diary.ts; re-exported here so
-// existing callers keep importing from ./repository.ts.
+// Diary - reads in ./repository-diary.ts, writes in
+// ./repository-diary-write.ts; re-exported here so existing callers keep
+// importing from ./repository.ts.
 
 export type { IDiaryPatch } from './repository-diary.ts';
+export { getDiary } from './repository-diary.ts';
 export {
   deleteDiaryEntry,
-  getDiary,
   replaceDiary,
   upsertDiaryEntries,
   upsertDiaryEntry,
-} from './repository-diary.ts';
+} from './repository-diary-write.ts';
+
+// Calendar entries/notes - implementation in ./repository-calendar.ts;
+// re-exported here so existing callers keep importing from ./repository.ts.
+
+export {
+  createCalendarEntry,
+  deleteCalendarEntry,
+  getCalendarEntries,
+  getCalendarNotes,
+  saveCalendarNote,
+  updateCalendarEntry,
+} from './repository-calendar.ts';
 
 // Activity categories
 
@@ -124,183 +129,6 @@ export const replaceCategories = async (
 ): Promise<void> => {
   await withWriteTx(client, (tx) =>
     replaceCategoriesTx(tx, personId, categories),
-  );
-};
-
-// Calendar entries
-
-interface EntryRow {
-  id: string;
-  date: string;
-  type: ICalendarEntry['type'];
-  activity_id: string | null;
-  name: string | null;
-  icon: string | null;
-  color: string | null;
-  time: string | null;
-  time_end: string | null;
-  note: string | null;
-}
-
-const toEntry = (r: EntryRow): ICalendarEntry => ({
-  id: r.id,
-  type: r.type,
-  time: r.time,
-  ...(r.activity_id != null ? { activityId: r.activity_id } : {}),
-  ...(r.name != null ? { name: r.name } : {}),
-  ...(r.icon != null ? { icon: r.icon } : {}),
-  ...(r.color != null ? { color: r.color } : {}),
-  ...(r.time_end != null ? { timeEnd: r.time_end } : {}),
-  ...(r.note != null ? { note: r.note } : {}),
-});
-
-export const getCalendarEntries = async (
-  client: Executor,
-  personId: string,
-  from: string | null = null,
-  to: string | null = null,
-): Promise<ICalendarEntries> => {
-  const rows = await queryAll<EntryRow>(
-    client,
-    `SELECT id, date, type, activity_id, name, icon, color, time, time_end, note
-     FROM calendar_entries WHERE person_id = ?
-       AND (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?)
-     ORDER BY date, rowid`,
-    [personId, from, from, to, to],
-  );
-
-  const result: ICalendarEntries = {};
-  for (const r of rows) {
-    (result[r.date] ??= {})[r.id] = toEntry(r);
-  }
-
-  return result;
-};
-
-const insertEntry = async (
-  exec: Executor,
-  personId: string,
-  date: string,
-  entry: ICalendarEntry,
-): Promise<void> => {
-  await runSql(
-    exec,
-    `INSERT INTO calendar_entries
-       (person_id, id, date, type, activity_id, name, icon, color, time, time_end, note)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      personId,
-      entry.id,
-      date,
-      entry.type,
-      entry.activityId ?? null,
-      entry.name ?? null,
-      entry.icon ?? null,
-      entry.color ?? null,
-      entry.time ?? null,
-      entry.timeEnd ?? null,
-      entry.note?.trim() ? entry.note.trim() : null,
-    ],
-  );
-};
-
-export const createCalendarEntry = async (
-  client: Executor,
-  personId: string,
-  date: string,
-  data: Omit<ICalendarEntry, 'id'>,
-): Promise<ICalendarEntry> => {
-  const entry: ICalendarEntry = { ...data, id: randomUUID() };
-  await insertEntry(client, personId, date, entry);
-
-  return entry;
-};
-
-export const updateCalendarEntry = async (
-  client: Executor,
-  personId: string,
-  entryId: string,
-  patch: { note?: string; time?: string | null; timeEnd?: string | null },
-): Promise<boolean> => {
-  const sets: string[] = [];
-  const values: (string | null)[] = [];
-
-  if (patch.note !== undefined) {
-    sets.push('note = ?');
-    values.push(patch.note.trim() ? patch.note.trim() : null);
-  }
-  if (patch.time !== undefined) {
-    sets.push('time = ?');
-    values.push(patch.time);
-  }
-  if (patch.timeEnd !== undefined) {
-    sets.push('time_end = ?');
-    values.push(patch.timeEnd);
-  }
-  if (sets.length === 0) {
-    return await personExists(client, personId);
-  }
-
-  const changes = await runSql(
-    client,
-    `UPDATE calendar_entries SET ${sets.join(', ')} WHERE person_id = ? AND id = ?`,
-    [...values, personId, entryId],
-  );
-
-  return changes > 0;
-};
-
-export const deleteCalendarEntry = async (
-  client: Executor,
-  personId: string,
-  entryId: string,
-): Promise<void> => {
-  await runSql(
-    client,
-    'DELETE FROM calendar_entries WHERE person_id = ? AND id = ?',
-    [personId, entryId],
-  );
-};
-
-// Calendar notes
-
-export const getCalendarNotes = async (
-  client: Executor,
-  personId: string,
-  from: string | null = null,
-  to: string | null = null,
-): Promise<ICalendarNotes> => {
-  const rows = await queryAll<{ date: string; note: string }>(
-    client,
-    `SELECT date, note FROM calendar_notes WHERE person_id = ?
-       AND (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?)
-     ORDER BY date`,
-    [personId, from, from, to, to],
-  );
-
-  return Object.fromEntries(rows.map((r) => [r.date, r.note]));
-};
-
-export const saveCalendarNote = async (
-  exec: Executor,
-  personId: string,
-  date: string,
-  note: string,
-): Promise<void> => {
-  if (!note.trim()) {
-    await runSql(
-      exec,
-      'DELETE FROM calendar_notes WHERE person_id = ? AND date = ?',
-      [personId, date],
-    );
-
-    return;
-  }
-  await runSql(
-    exec,
-    `INSERT INTO calendar_notes (person_id, date, note) VALUES (?, ?, ?)
-     ON CONFLICT (person_id, date) DO UPDATE SET note = excluded.note`,
-    [personId, date, note.trim()],
   );
 };
 

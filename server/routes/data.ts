@@ -190,12 +190,17 @@ export const createDataRoutes = (
   // Diary
   person.get('/diary', async (c) => {
     const personId = c.get('personId');
-    const fresh = ifFresh(c, await diaryStamp(client, personId));
-    if (fresh) {
-      return fresh;
+    const includeDeleted =
+      c.req.query('includeDeleted') === '1' ||
+      c.req.query('includeDeleted') === 'true';
+    if (!includeDeleted) {
+      const fresh = ifFresh(c, await diaryStamp(client, personId));
+      if (fresh) {
+        return fresh;
+      }
     }
 
-    return c.json(await repo.getDiary(client, personId));
+    return c.json(await repo.getDiary(client, personId, { includeDeleted }));
   });
   person.put('/diary', async (c) => {
     const parsed = jsonArraySchema.safeParse(await jsonBody(c));
@@ -313,6 +318,11 @@ export const createDataRoutes = (
         c.get('personId'),
         parsed.data.from ?? null,
         parsed.data.to ?? null,
+        {
+          includeDeleted:
+            c.req.query('includeDeleted') === '1' ||
+            c.req.query('includeDeleted') === 'true',
+        },
       ),
     );
   });
@@ -327,7 +337,9 @@ export const createDataRoutes = (
         client,
         c.get('personId'),
         parsed.data.date,
-        parsed.data.entry as unknown as Omit<ICalendarEntry, 'id'>,
+        parsed.data.entry as unknown as Omit<ICalendarEntry, 'id'> & {
+          id?: string;
+        },
       ),
       201,
     );
@@ -376,6 +388,11 @@ export const createDataRoutes = (
         c.get('personId'),
         parsed.data.from ?? null,
         parsed.data.to ?? null,
+        {
+          includeDeleted:
+            c.req.query('includeDeleted') === '1' ||
+            c.req.query('includeDeleted') === 'true',
+        },
       ),
     );
   });

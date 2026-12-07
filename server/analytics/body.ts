@@ -29,7 +29,8 @@ export const diaryRows = async (
   const rows = await queryAll<DiaryRow>(
     client,
     `SELECT date, weight, kcal, protein, fat, carbs, completed FROM diary_entries
-       WHERE person_id = ? AND date BETWEEN ? AND ? ORDER BY date, id`,
+       WHERE person_id = ? AND date BETWEEN ? AND ? AND deleted_at IS NULL
+       ORDER BY date, id`,
     [personId, range.from, range.to],
   );
   const byDate = new Map(rows.map((r) => [r.date, r]));
@@ -48,7 +49,7 @@ export const latestWeight = async (
   (await queryOne<{ date: string; weight: number }>(
     client,
     `SELECT date, weight FROM diary_entries
-       WHERE person_id = ? AND date <= ? AND weight > 0
+       WHERE person_id = ? AND date <= ? AND weight > 0 AND deleted_at IS NULL
        ORDER BY date DESC, id DESC LIMIT 1`,
     [personId, to],
   )) ?? null;

@@ -177,6 +177,13 @@ const optionalNumber = (field: string) =>
 export const diaryPatchSchema = z
   .object({
     id: z.number({ error: 'Invalid id' }).nullable().optional(),
+    clientUuid: z
+      .string({ error: 'Invalid clientUuid' })
+      .trim()
+      .min(1, 'Invalid clientUuid')
+      .max(128, 'Invalid clientUuid')
+      .nullable()
+      .optional(),
     date: z.string({ error: 'Invalid date' }),
     weight: optionalNumber('weight'),
     kcal: optionalNumber('kcal'),
@@ -247,7 +254,22 @@ export const calendarEntryCreateSchema = z
   .object({
     date: z.string({ error: 'Invalid entry' }),
     entry: z
-      .looseObject({ type: z.string({ error: 'Invalid entry type' }) })
+      .looseObject({
+        type: z.string({ error: 'Invalid entry type' }),
+        id: z
+          .string({ error: 'Invalid entry id' })
+          .trim()
+          .min(1, 'Invalid entry id')
+          .max(128, 'Invalid entry id')
+          .optional(),
+        clientUuid: z
+          .string({ error: 'Invalid clientUuid' })
+          .trim()
+          .min(1, 'Invalid clientUuid')
+          .max(128, 'Invalid clientUuid')
+          .nullable()
+          .optional(),
+      })
       .optional(),
   })
   .superRefine((input, ctx) => {

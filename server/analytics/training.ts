@@ -33,6 +33,7 @@ export const calendarActivities = async (
        LEFT JOIN activity_categories c
          ON c.person_id = e.person_id AND c.id = e.activity_id
        WHERE e.person_id = @personId AND e.date BETWEEN @from AND @to
+         AND e.deleted_at IS NULL
          AND NOT EXISTS (SELECT 1 FROM workout_sessions w
            WHERE w.person_id = e.person_id AND w.calendar_entry_id = e.id)
        UNION ALL
@@ -41,6 +42,7 @@ export const calendarActivities = async (
        FROM workout_sessions w
        LEFT JOIN calendar_entries e
          ON e.person_id = w.person_id AND e.id = w.calendar_entry_id
+         AND e.deleted_at IS NULL
        LEFT JOIN activity_categories c
          ON c.person_id = w.person_id AND c.id = w.category_id
        LEFT JOIN activity_categories ce
