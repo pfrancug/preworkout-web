@@ -6,6 +6,7 @@ import type {
   ICalendarEntry,
   IProposedTrainingPlan,
 } from '@lib/api';
+import type { ReactNode } from 'react';
 
 export interface ActivityNoteModalProps {
   modalView: ModalView;
@@ -67,4 +68,9 @@ export interface RightPanelContextProps {
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
   toggle: () => void;
+}
+
+export interface AuthShellProps {
+  children: ReactNode;
+  className?: string;
 }

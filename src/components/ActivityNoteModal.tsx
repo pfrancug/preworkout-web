@@ -46,7 +46,7 @@ export const ActivityNoteModal = ({
     >
       <DialogContent
         className={
-          'flex max-h-[90vh] flex-col gap-5 overflow-y-auto sm:max-w-md'
+          'flex max-h-[90dvh] flex-col gap-5 overflow-y-auto sm:max-w-md'
         }
       >
         {showDayView && (

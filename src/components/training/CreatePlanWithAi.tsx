@@ -2,6 +2,12 @@ import type { IAiJob, ITrainingPlan } from '@lib/api';
 
 import { DisabledAiControl } from '@components/DisabledAiControl';
 import { Button } from '@components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@components/ui/dialog';
 import { AI_ENABLED } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useSettings } from '@contexts/useSettings';
@@ -128,62 +134,64 @@ export const CreatePlanWithAi = () => {
         </DisabledAiControl>
       )}
 
-      {open && (
-        <div
-          onClick={close}
-          role={'presentation'}
-          className={
-            'fixed inset-0 z-50 flex items-center justify-center bg-background/70 p-4 backdrop-blur-sm'
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) {
+            close();
           }
+        }}
+      >
+        <DialogContent
+          className={'rounded-3xl px-6 py-8 sm:max-w-md'}
+          showCloseButton={false}
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            role={'status'}
-            className={
-              'w-full max-w-md rounded-3xl border border-border bg-background px-6 py-8 shadow-xl'
-            }
-          >
-            {error ? (
-              <div className={'space-y-4 text-center'}>
-                <p className={'text-sm text-destructive'}>{error}</p>
-                <div className={'flex justify-center gap-2'}>
-                  <Button onClick={() => void run()}>
-                    {t('training.plans.createWithAiRetry')}
-                  </Button>
-                  <Button onClick={close} variant={'outline'}>
-                    {t('training.plans.createWithAiCancel')}
-                  </Button>
-                </div>
+          <DialogTitle className={'sr-only'}>
+            {t('training.plans.creatingWithAi')}
+          </DialogTitle>
+          <DialogDescription className={'sr-only'}>
+            {t('training.plans.creatingWithAiHint')}
+          </DialogDescription>
+          {error ? (
+            <div className={'space-y-4 text-center'}>
+              <p className={'text-sm text-destructive'}>{error}</p>
+              <div className={'flex justify-center gap-2'}>
+                <Button onClick={() => void run()}>
+                  {t('training.plans.createWithAiRetry')}
+                </Button>
+                <Button onClick={close} variant={'outline'}>
+                  {t('training.plans.createWithAiCancel')}
+                </Button>
               </div>
-            ) : (
-              <div className={'flex flex-col items-center gap-4 text-center'}>
-                <div className={'relative h-16 w-16'}>
-                  <span
-                    className={
-                      'absolute inset-0 animate-ping rounded-full bg-primary/15'
-                    }
-                  />
-                  <span
-                    className={
-                      'absolute inset-2 flex items-center justify-center rounded-full bg-primary/10'
-                    }
-                  >
-                    <Sparkles className={'h-6 w-6 text-primary'} />
-                  </span>
-                </div>
-                <div className={'space-y-1'}>
-                  <p className={'text-lg font-semibold tracking-tight'}>
-                    {t('training.plans.creatingWithAi')}
-                  </p>
-                  <p className={'text-sm text-muted-foreground'}>
-                    {t('training.plans.creatingWithAiHint')}
-                  </p>
-                </div>
+            </div>
+          ) : (
+            <div className={'flex flex-col items-center gap-4 text-center'}>
+              <div className={'relative h-16 w-16'}>
+                <span
+                  className={
+                    'absolute inset-0 animate-ping rounded-full bg-primary/15'
+                  }
+                />
+                <span
+                  className={
+                    'absolute inset-2 flex items-center justify-center rounded-full bg-primary/10'
+                  }
+                >
+                  <Sparkles className={'h-6 w-6 text-primary'} />
+                </span>
               </div>
-            )}
-          </div>
-        </div>
-      )}
+              <div className={'space-y-1'}>
+                <p className={'text-lg font-semibold tracking-tight'}>
+                  {t('training.plans.creatingWithAi')}
+                </p>
+                <p className={'text-sm text-muted-foreground'}>
+                  {t('training.plans.creatingWithAiHint')}
+                </p>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 };

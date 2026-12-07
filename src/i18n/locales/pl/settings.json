@@ -76,6 +76,8 @@
       "description": "Zdefiniuj własne typy aktywności z ikoną i nazwą. Pojawią się w kalendarzu.",
       "pickIcon": "Wybierz ikonę",
       "pickColor": "Wybierz kolor",
+      "pickColorAndIcon": "Wybierz kolor i ikonę",
+      "colorOption": "Kolor {{hex}}",
       "namePlaceholder": "Nazwa kategorii",
       "addSuccess": "Kategoria dodana!",
       "editSuccess": "Kategoria zaktualizowana!",

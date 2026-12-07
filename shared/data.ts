@@ -263,3 +263,21 @@ export const calendarEntryPatchSchema = z.looseObject({
 export const calendarNoteSchema = z.object({
   note: z.string({ error: 'Invalid note' }),
 });
+
+/** Optional inclusive `from`/`to` date range for calendar list queries. */
+export const calendarDateRangeQuerySchema = z
+  .object({
+    from: z
+      .string({ error: 'Invalid date' })
+      .regex(DATE_RE, 'Invalid date')
+      .optional(),
+    to: z
+      .string({ error: 'Invalid date' })
+      .regex(DATE_RE, 'Invalid date')
+      .optional(),
+  })
+  .superRefine((input, ctx) => {
+    if (input.from && input.to && input.from > input.to) {
+      addIssue(ctx, 'Invalid date range', []);
+    }
+  });

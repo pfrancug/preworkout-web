@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 
 export const DiaryPage = () => {
   const { t } = useTranslation();
-  const { dataSet, setDataSet, dirty, saving, save } = useDataSet();
+  const { dataSet, setDataSet, dirty, saving, save, isLoading } = useDataSet();
 
   const columns = useMemo(() => getColumns(t), [t]);
 
@@ -35,6 +35,7 @@ export const DiaryPage = () => {
         <DataTable
           columns={columns}
           dataSet={dataSet}
+          isLoading={isLoading}
           setDataSet={setDataSet}
         />
       </div>

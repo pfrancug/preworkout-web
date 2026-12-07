@@ -151,7 +151,7 @@ export const EditableCell = ({
           <PopoverTrigger asChild>
             <div
               className={
-                'flex h-6 cursor-pointer items-center rounded-sm border border-border/50 px-1 text-sm'
+                'flex h-6 cursor-pointer items-center rounded-sm border border-border/50 px-1 text-sm [@media(pointer:coarse)]:min-h-11'
               }
             >
               {dateObj
@@ -193,7 +193,7 @@ export const EditableCell = ({
         type={'number'}
         value={value === null ? '' : String(value)}
         className={
-          'h-6 w-full min-w-0 rounded-sm border-border/50 bg-transparent px-1 py-0 text-sm shadow-none focus-visible:ring-1'
+          'h-6 w-full min-w-0 rounded-sm border-border/50 bg-transparent px-1 py-0 text-sm shadow-none focus-visible:ring-1 [@media(pointer:coarse)]:min-h-11'
         }
       />
     );
@@ -222,8 +222,8 @@ export const EditableCell = ({
       onClick={startEditing}
       className={
         row.original.completed
-          ? 'flex h-6 items-center px-1 text-muted-foreground'
-          : 'flex h-6 cursor-pointer items-center rounded px-1 hover:bg-muted'
+          ? 'flex h-6 items-center px-1 text-muted-foreground [@media(pointer:coarse)]:min-h-11'
+          : 'flex h-6 cursor-pointer items-center rounded px-1 hover:bg-muted [@media(pointer:coarse)]:min-h-11'
       }
     >
       {displayValue}

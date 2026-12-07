@@ -76,6 +76,8 @@
       "description": "Define custom activity types with an icon and name. These appear on your calendar.",
       "pickIcon": "Choose an icon",
       "pickColor": "Choose a color",
+      "pickColorAndIcon": "Choose color and icon",
+      "colorOption": "Color {{hex}}",
       "namePlaceholder": "Category name",
       "addSuccess": "Category added!",
       "editSuccess": "Category updated!",

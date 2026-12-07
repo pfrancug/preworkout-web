@@ -13,6 +13,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from '@components/ui/chart';
+import { Skeleton } from '@components/ui/skeleton';
 import { recentCalendarDays, toDateKey } from '@lib/diary';
 import { dateFormatter } from '@lib/utils';
 import { TrendingDown, TrendingUp } from 'lucide-react';
@@ -121,15 +122,12 @@ export const SparkChart = memo(function SparkChart({
   const isWeight = value === 'weight';
 
   const displayValue = useMemo(() => {
-    if (!data) {
-      return '0.0';
-    }
     const sum = valuesInWindow.reduce((acc, v) => acc + v, 0);
     const avg = valuesInWindow.length > 0 ? sum / valuesInWindow.length : 0;
     const formatted = avg.toFixed(1);
 
     return formatted.endsWith('.0') ? formatted.slice(0, -2) : formatted;
-  }, [data, valuesInWindow]);
+  }, [valuesInWindow]);
 
   const weightRange = useMemo(() => {
     if (!isWeight) {
@@ -169,6 +167,9 @@ export const SparkChart = memo(function SparkChart({
 
   const text = textMap[value];
   const gradientId = `fill-${value}`;
+  // `data` is null only until the diary loads (MainPage passes it through
+  // untouched); show a neutral placeholder instead of a false zero.
+  const isLoading = data === null;
 
   return (
     <Card
@@ -202,24 +203,33 @@ export const SparkChart = memo(function SparkChart({
         </div>
 
         <CardTitle className={'text-2xl font-semibold tabular-nums'}>
-          {isWeight && weightRange ? (
+          {isLoading ? (
             <>
-              <span className={'text-muted-foreground'}>
-                {`${weightRange.first} - `}
-              </span>
-              {`${weightRange.last} `}
+              <Skeleton className={'h-7 w-24'} />
+              <span className={'sr-only'}>{t('common.loading')}</span>
             </>
           ) : (
-            displayValue
+            <>
+              {isWeight && weightRange ? (
+                <>
+                  <span className={'text-muted-foreground'}>
+                    {`${weightRange.first} - `}
+                  </span>
+                  {`${weightRange.last} `}
+                </>
+              ) : (
+                displayValue
+              )}
+              <span className={'text-sm font-normal text-muted-foreground'}>
+                {text.unit}
+              </span>
+            </>
           )}
-          <span className={'text-sm font-normal text-muted-foreground'}>
-            {text.unit}
-          </span>
         </CardTitle>
       </CardHeader>
 
       <div
-        className={'px-2 pb-2 lg:px-4 lg:pb-3'}
+        className={'relative px-2 pb-2 lg:px-4 lg:pb-3'}
         onMouseEnter={() => setShowTooltip(true)}
         onMouseLeave={() => setShowTooltip(false)}
       >
@@ -276,6 +286,14 @@ export const SparkChart = memo(function SparkChart({
             />
           </AreaChart>
         </ChartContainer>
+
+        {isLoading && (
+          <Skeleton
+            className={
+              'absolute inset-x-2 bottom-2 h-[48px] lg:inset-x-4 lg:bottom-3'
+            }
+          />
+        )}
       </div>
     </Card>
   );

@@ -22,7 +22,7 @@ export const ExercisePicker = ({
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className={'flex h-[80vh] flex-col sm:max-w-2xl'}>
+      <DialogContent className={'flex h-[80dvh] flex-col sm:max-w-2xl'}>
         <DialogHeader>
           <DialogTitle>{t('training.picker.title')}</DialogTitle>
         </DialogHeader>

@@ -346,14 +346,14 @@ export const TodayPanel = () => {
             }
 
             return (
-              <button
+              <Button
+                className={'gap-1.5 px-2 text-xs font-medium'}
                 key={entry.id}
                 onClick={() => toggleActivity(entry.activityId!)}
+                size={'sm'}
                 title={getActivityCategoryDisplayName(category.name, t)}
                 type={'button'}
-                className={
-                  'flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors hover:opacity-80'
-                }
+                variant={'ghost'}
                 style={{
                   backgroundColor: `${ACTIVITY_COLOR_MAP[category.color] ?? '#888'}26`,
                   color: ACTIVITY_COLOR_MAP[category.color],
@@ -364,20 +364,21 @@ export const TodayPanel = () => {
                 <span>{getActivityCategoryDisplayName(category.name, t)}</span>
 
                 <X className={'ml-0.5 h-3 w-3 opacity-60'} />
-              </button>
+              </Button>
             );
           })}
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button
+              <Button
+                aria-label={t('calendar.addActivity')}
+                className={'border-dashed'}
+                size={'icon-sm'}
                 type={'button'}
-                className={
-                  'flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-dashed border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
-                }
+                variant={'outline'}
               >
                 <Plus className={'h-3.5 w-3.5'} />
-              </button>
+              </Button>
             </DropdownMenuTrigger>
 
             <DropdownMenuContent align={'start'} sideOffset={4}>

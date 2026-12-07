@@ -26,6 +26,7 @@ import {
   weightMarkdown,
 } from './health/markdown.ts';
 import { MCP_SCOPE, resourceMetadataUrl, verifyAccessToken } from './oauth.ts';
+import { createRateLimiter, rateLimitMiddleware } from './rate-limit.ts';
 import { getDiary, getSettings, listPeople } from './repository.ts';
 import { listExercises, listHiddenExerciseIds } from './training/exercises.ts';
 import { exportWorkoutsMarkdown } from './training/workoutExport.ts';
@@ -426,6 +427,15 @@ export const createMcpRoutes = (db: DB) => {
       ],
       exposeHeaders: ['WWW-Authenticate', 'Mcp-Session-Id'],
     }),
+  );
+
+  // Per-IP token bucket, after CORS so preflight is not counted:
+  // 60 burst, then 1/s sustained (MCP clients make a few tool calls per task).
+  routes.use(
+    '/mcp',
+    rateLimitMiddleware(
+      createRateLimiter({ capacity: 60, refillIntervalMs: 1_000 }),
+    ),
   );
 
   routes.all('/mcp', async (c) => {

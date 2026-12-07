@@ -1,3 +1,4 @@
+import { Button } from '@components/ui/button';
 import { type ReactNode, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -12,6 +13,12 @@ export const LegalLayout = ({
   const { t, i18n } = useTranslation();
   const lang = i18n.language.startsWith('pl') ? 'pl' : 'en';
 
+  // The document language always follows the app i18n language, including
+  // after leaving the legal pages (no restore to a stale pre-mount value).
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   useEffect(() => {
     const html = document.documentElement;
     const body = document.body;
@@ -20,7 +27,6 @@ export const LegalLayout = ({
       html: html.style.overflow,
       body: body.style.overflow,
       root: root?.style.overflow ?? '',
-      lang: html.lang,
     };
     html.style.overflow = 'auto';
     body.style.overflow = 'auto';
@@ -28,7 +34,6 @@ export const LegalLayout = ({
       root.style.overflow = 'auto';
     }
     document.title = `${title} · PreWorkout`;
-    html.lang = lang;
 
     return () => {
       html.style.overflow = prev.html;
@@ -37,9 +42,8 @@ export const LegalLayout = ({
         root.style.overflow = prev.root;
       }
       document.title = 'PreWorkout';
-      html.lang = prev.lang || 'en';
     };
-  }, [title, lang]);
+  }, [title]);
 
   const changeLang = (next: 'pl' | 'en') => {
     i18n.changeLanguage(next);
@@ -54,47 +58,56 @@ export const LegalLayout = ({
             'mx-auto flex max-w-2xl items-center justify-between gap-3'
           }
         >
-          <Link className={'text-lg font-semibold tracking-tight'} to={'/'}>
-            {'PreWorkout\r'}
+          <Link
+            to={'/'}
+            className={
+              'rounded-sm text-lg font-semibold tracking-tight outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+            }
+          >
+            {'PreWorkout'}
           </Link>
-          <nav className={'flex items-center gap-3 text-sm'}>
+          <nav className={'flex items-center gap-1 text-sm'}>
             <Link
-              className={'text-muted-foreground hover:text-foreground'}
               to={'/privacy'}
+              className={
+                'rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+              }
             >
               {t('legal.nav.privacy')}
             </Link>
             <Link
-              className={'text-muted-foreground hover:text-foreground'}
               to={'/support'}
+              className={
+                'rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+              }
             >
               {t('legal.nav.support')}
             </Link>
             <span aria-hidden={'true'} className={'text-muted-foreground'}>
-              {'·\r'}
+              {'·'}
             </span>
-            <button
+            <Button
+              aria-label={t('legal.nav.polish')}
+              aria-pressed={lang === 'pl'}
+              className={lang === 'pl' ? 'font-semibold' : undefined}
               onClick={() => changeLang('pl')}
+              size={'sm'}
               type={'button'}
-              className={
-                lang === 'pl'
-                  ? 'font-semibold'
-                  : 'text-muted-foreground hover:text-foreground'
-              }
+              variant={'ghost'}
             >
-              {'PL\r'}
-            </button>
-            <button
+              {'PL'}
+            </Button>
+            <Button
+              aria-label={t('legal.nav.english')}
+              aria-pressed={lang === 'en'}
+              className={lang === 'en' ? 'font-semibold' : undefined}
               onClick={() => changeLang('en')}
+              size={'sm'}
               type={'button'}
-              className={
-                lang === 'en'
-                  ? 'font-semibold'
-                  : 'text-muted-foreground hover:text-foreground'
-              }
+              variant={'ghost'}
             >
-              {'EN\r'}
-            </button>
+              {'EN'}
+            </Button>
           </nav>
         </div>
       </header>

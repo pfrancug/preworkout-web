@@ -2,6 +2,7 @@ import type { DataTableProps } from './types';
 import type { IRow } from '@app-types/types';
 import type { SortingState } from '@tanstack/react-table';
 
+import { Skeleton } from '@components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -24,8 +25,14 @@ import { DataTablePagination } from './DataTablePagination';
 import { DataTableToolbar } from './DataTableToolbar';
 
 const EMPTY_ARRAY: IRow[] = [];
+const LOADING_ROWS = Array.from({ length: 6 }, (_, index) => index);
 
-export const DataTable = ({ columns, dataSet, setDataSet }: DataTableProps) => {
+export const DataTable = ({
+  columns,
+  dataSet,
+  isLoading = false,
+  setDataSet,
+}: DataTableProps) => {
   const { t } = useTranslation();
   const [sorting, setSorting] = useState<SortingState>([
     { id: 'date', desc: true },
@@ -92,6 +99,23 @@ export const DataTable = ({ columns, dataSet, setDataSet }: DataTableProps) => {
     },
     meta: tableMeta,
   });
+
+  // While the diary loads, show a skeleton instead of the false empty
+  // state (`table.noResults` is only for a loaded, empty diary).
+  if (isLoading) {
+    return (
+      <div aria-busy={true} className={'space-y-4'}>
+        <span className={'sr-only'}>{t('common.loading')}</span>
+        <Skeleton className={'h-10 w-full'} />
+        <div className={'space-y-2 rounded-xl border p-4'}>
+          {LOADING_ROWS.map((row) => (
+            <Skeleton className={'h-10 w-full'} key={row} />
+          ))}
+        </div>
+        <Skeleton className={'h-8 w-40'} />
+      </div>
+    );
+  }
 
   return (
     <div className={'space-y-4'}>

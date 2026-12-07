@@ -5,6 +5,7 @@ import type { Dispatch, SetStateAction } from 'react';
 export interface DataTableProps {
   columns: ColumnDef<IRow>[];
   dataSet: IRow[] | null;
+  isLoading?: boolean;
   setDataSet: Dispatch<SetStateAction<IRow[] | null>>;
 }
 

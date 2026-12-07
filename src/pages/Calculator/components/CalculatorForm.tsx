@@ -42,7 +42,7 @@ export const CalculatorForm = ({ values, onChange }: CalculatorFormProps) => {
           </div>
         </div>
 
-        <div className={'grid grid-cols-3 gap-4'}>
+        <div className={'grid gap-4 min-[480px]:grid-cols-3'}>
           <div className={'space-y-2'}>
             <Label htmlFor={'age'}>{t('calculator.form.age')}</Label>
 

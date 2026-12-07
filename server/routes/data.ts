@@ -12,6 +12,7 @@ import type { z } from 'zod';
 import { Hono } from 'hono';
 
 import {
+  calendarDateRangeQuerySchema,
   calendarEntryCreateSchema,
   calendarEntryPatchSchema,
   calendarNoteSchema,
@@ -279,9 +280,24 @@ export const createDataRoutes = (
   });
 
   // Calendar entries
-  person.get('/calendar/entries', (c) =>
-    c.json(repo.getCalendarEntries(db, c.get('personId'))),
-  );
+  person.get('/calendar/entries', (c) => {
+    const parsed = calendarDateRangeQuerySchema.safeParse({
+      from: c.req.query('from'),
+      to: c.req.query('to'),
+    });
+    if (!parsed.success) {
+      return c.json({ error: errorMessageOf(parsed.error) }, 400);
+    }
+
+    return c.json(
+      repo.getCalendarEntries(
+        db,
+        c.get('personId'),
+        parsed.data.from ?? null,
+        parsed.data.to ?? null,
+      ),
+    );
+  });
   person.post('/calendar/entries', async (c) => {
     const parsed = calendarEntryCreateSchema.safeParse(await jsonBody(c));
     if (!parsed.success) {
@@ -323,9 +339,24 @@ export const createDataRoutes = (
   });
 
   // Calendar notes
-  person.get('/calendar/notes', (c) =>
-    c.json(repo.getCalendarNotes(db, c.get('personId'))),
-  );
+  person.get('/calendar/notes', (c) => {
+    const parsed = calendarDateRangeQuerySchema.safeParse({
+      from: c.req.query('from'),
+      to: c.req.query('to'),
+    });
+    if (!parsed.success) {
+      return c.json({ error: errorMessageOf(parsed.error) }, 400);
+    }
+
+    return c.json(
+      repo.getCalendarNotes(
+        db,
+        c.get('personId'),
+        parsed.data.from ?? null,
+        parsed.data.to ?? null,
+      ),
+    );
+  });
   person.put('/calendar/notes/:date', async (c) => {
     const date = c.req.param('date');
     const parsed = calendarNoteSchema.safeParse(await jsonBody(c));

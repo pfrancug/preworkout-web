@@ -1,7 +1,9 @@
 import type { IAuthSession } from '@lib/api';
 import type { ReactNode } from 'react';
 
+import { AuthShell } from '@components/AuthShell';
 import { Loader } from '@components/Loader';
+import { Button } from '@components/ui/button';
 import { TESTFLIGHT_URL } from '@constants/links';
 import { ACTIVE_PERSON_STORAGE_KEY } from '@constants/owner';
 import { appleSignInUrl } from '@lib/api';
@@ -17,8 +19,6 @@ import { useTranslation } from 'react-i18next';
 
 type GateState = 'checking' | 'open' | 'locked';
 
-const ORBITRY_FONT = 'Inter, "Segoe UI", system-ui, sans-serif' as const;
-
 /** Page to come back to after Sign in with Apple (e.g. the OAuth consent screen). */
 const returnPath = (): string | undefined => {
   const path = `${window.location.pathname}${window.location.search}`;
@@ -33,8 +33,8 @@ const applySession = (s: IAuthSession): boolean =>
  * Sign-in screen of a deployed instance: Sign in with Apple. Locally the
  * server reports `required: false` and the app renders directly.
  *
- * Visual language follows the app theme (ember primary, Inter) with
- * PreWorkout branding.
+ * Visual language follows the app theme (ember primary, Geist via AuthShell)
+ * with PreWorkout branding.
  */
 export const AuthGate = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation();
@@ -91,71 +91,41 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
   }
 
   return (
-    <div
-      style={{ fontFamily: ORBITRY_FONT }}
-      className={
-        'relative flex h-dvh items-center justify-center overflow-hidden bg-background px-4 py-8 text-foreground'
-      }
-    >
-      <div
-        aria-hidden={'true'}
-        className={'pointer-events-none absolute inset-0 overflow-hidden'}
-      >
-        <div
-          className={
-            'absolute -top-36 left-1/2 h-[16rem] w-[22rem] -translate-x-1/2 rounded-full bg-primary/8 blur-[80px]'
-          }
-        />
-        <div
-          className={
-            'absolute -bottom-24 -right-16 h-80 w-80 rounded-full bg-primary/15 blur-3xl'
-          }
-        />
-        <div
-          className={
-            'absolute inset-0 bg-[radial-gradient(ellipse_at_top,color-mix(in_srgb,var(--glow)_45%,transparent),transparent_40%)]'
-          }
-        />
-      </div>
-
-      <div
-        className={
-          'relative z-10 flex w-full max-w-md max-h-full flex-col gap-6'
-        }
-      >
-        <header className={'flex flex-col items-center text-center'}>
-          <div className={'flex items-center gap-3 sm:gap-3.5'}>
-            <div
-              className={
-                'flex size-12 shrink-0 items-center justify-center rounded-[9px] bg-gradient-to-b from-primary to-primary-deep text-primary-foreground shadow-md sm:size-14 sm:rounded-[10px]'
-              }
-            >
-              <Dumbbell aria-hidden={'true'} className={'size-7 sm:size-8'} />
-            </div>
-            <h1
-              className={
-                'text-[28px] font-semibold leading-none tracking-tight sm:text-[34px]'
-              }
-            >
-              {t('app.name')}
-            </h1>
+    <AuthShell className={'max-h-full gap-6'}>
+      <header className={'flex flex-col items-center text-center'}>
+        <div className={'flex items-center gap-3 sm:gap-3.5'}>
+          <div
+            className={
+              'flex size-12 shrink-0 items-center justify-center rounded-[9px] bg-gradient-to-b from-primary to-primary-deep text-primary-foreground shadow-md sm:size-14 sm:rounded-[10px]'
+            }
+          >
+            <Dumbbell aria-hidden={'true'} className={'size-7 sm:size-8'} />
           </div>
-          <p
+          <h1
             className={
-              'mt-3 max-w-[22rem] text-[13px] leading-snug text-muted-foreground sm:mt-3.5 sm:text-[14px]'
+              'text-[28px] font-semibold leading-none tracking-tight sm:text-[34px]'
             }
           >
-            {apple ? t('auth.descriptionApple') : t('auth.description')}
-          </p>
-        </header>
+            {t('app.name')}
+          </h1>
+        </div>
+        <p
+          className={
+            'mt-3 max-w-[22rem] text-[13px] leading-snug text-muted-foreground sm:mt-3.5 sm:text-[14px]'
+          }
+        >
+          {apple ? t('auth.descriptionApple') : t('auth.description')}
+        </p>
+      </header>
 
-        {apple && (
-          <a
-            href={appleSignInUrl('signin', returnPath())}
-            className={
-              'inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-white text-[13px] font-semibold text-black transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
-            }
-          >
+      {apple && (
+        <Button
+          asChild
+          className={
+            'h-11 w-full bg-white text-[13px] font-semibold text-black hover:bg-white/90'
+          }
+        >
+          <a href={appleSignInUrl('signin', returnPath())}>
             <svg
               aria-hidden={'true'}
               className={'size-4'}
@@ -170,59 +140,58 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
             </svg>
             {t('auth.apple')}
           </a>
-        )}
+        </Button>
+      )}
 
-        {error && <p className={'text-[13px] text-destructive'}>{error}</p>}
+      {error && <p className={'text-[13px] text-destructive'}>{error}</p>}
 
-        <aside
-          className={'rounded-lg border border-primary/30 bg-primary/10 p-4'}
-        >
-          <div className={'flex gap-3'}>
-            <div
+      <aside
+        className={'rounded-lg border border-primary/30 bg-primary/10 p-4'}
+      >
+        <div className={'flex gap-3'}>
+          <div
+            className={
+              'flex size-8 shrink-0 items-center justify-center rounded-md bg-gradient-to-b from-primary to-primary-deep text-primary-foreground'
+            }
+          >
+            <Smartphone aria-hidden={'true'} className={'size-4'} />
+          </div>
+          <div className={'min-w-0 flex-1'}>
+            <h2
               className={
-                'flex size-8 shrink-0 items-center justify-center rounded-md bg-gradient-to-b from-primary to-primary-deep text-primary-foreground'
+                'text-[14px] font-semibold leading-snug tracking-tight'
               }
             >
-              <Smartphone aria-hidden={'true'} className={'size-4'} />
-            </div>
-            <div className={'min-w-0 flex-1'}>
-              <h2
-                className={
-                  'text-[14px] font-semibold leading-snug tracking-tight'
-                }
-              >
-                {t('auth.iosNotice.headline')}
-              </h2>
-              <p
-                className={
-                  'mt-1 text-[12px] leading-relaxed text-muted-foreground'
-                }
-              >
-                {t('auth.iosNotice.body')}
-              </p>
+              {t('auth.iosNotice.headline')}
+            </h2>
+            <p
+              className={
+                'mt-1 text-[12px] leading-relaxed text-muted-foreground'
+              }
+            >
+              {t('auth.iosNotice.body')}
+            </p>
+            <Button asChild className={'mt-3'} size={'sm'}>
               <a
                 href={TESTFLIGHT_URL}
                 rel={'noopener noreferrer'}
                 target={'_blank'}
-                className={
-                  'mt-3 inline-flex h-8 items-center justify-center rounded-md bg-primary px-2.5 text-[12px] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
-                }
               >
                 {t('auth.iosNotice.cta')}
               </a>
-            </div>
+            </Button>
           </div>
-        </aside>
+        </div>
+      </aside>
 
-        <p
-          className={
-            'text-center text-[12px] leading-relaxed text-muted-foreground'
-          }
-        >
-          <span className={'block'}>{t('auth.aiNotice')}</span>
-          <span className={'block'}>{t('auth.aiNoticeMore')}</span>
-        </p>
-      </div>
-    </div>
+      <p
+        className={
+          'text-center text-[12px] leading-relaxed text-muted-foreground'
+        }
+      >
+        <span className={'block'}>{t('auth.aiNotice')}</span>
+        <span className={'block'}>{t('auth.aiNoticeMore')}</span>
+      </p>
+    </AuthShell>
   );
 };

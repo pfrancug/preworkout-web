@@ -99,7 +99,8 @@ export const AppLayout = ({ chatContent, children }: AppLayoutProps) => {
               <div className={'ml-auto'}>
                 {isMobile ? (
                   <Button
-                    className={'-mr-1 size-7'}
+                    aria-label={t('nav.chat')}
+                    className={'-mr-1 size-7 [@media(pointer:coarse)]:size-11'}
                     disabled={isChat}
                     onClick={() => navigate('/chat')}
                     size={'icon'}
@@ -110,10 +111,13 @@ export const AppLayout = ({ chatContent, children }: AppLayoutProps) => {
                 ) : (
                   <RightPanelTrigger disabled={isChat}>
                     <Button
-                      className={'-mr-1 size-7'}
+                      aria-label={t('nav.chat')}
                       disabled={isChat}
                       size={'icon'}
                       variant={'ghost'}
+                      className={
+                        '-mr-1 size-7 [@media(pointer:coarse)]:size-11'
+                      }
                     >
                       <MessageSquare className={'h-4 w-4'} />
                     </Button>

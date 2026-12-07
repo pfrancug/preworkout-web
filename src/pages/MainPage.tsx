@@ -23,7 +23,9 @@ export const MainPage = () => {
       <LiveHomeCard />
 
       {/* Spark charts */}
-      <div className={'grid grid-cols-2 gap-4 lg:gap-8'}>
+      <div
+        className={'grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:gap-8'}
+      >
         <SparkChart data={dataSet} value={'weight'} />
 
         <SparkChart data={dataSet} value={'kcal'} />

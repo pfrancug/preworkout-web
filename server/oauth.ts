@@ -29,6 +29,8 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 
+import { createRateLimiter, rateLimitMiddleware } from './rate-limit.ts';
+
 export const MCP_SCOPE = 'mcp:read';
 
 const ACCESS_TTL_S = 60 * 60;
@@ -454,6 +456,29 @@ export const createOAuthPublicRoutes = (db: DB) => {
   routes.use('/oauth/register', apiCors);
   routes.use('/oauth/token', apiCors);
   routes.use('/oauth/revoke', apiCors);
+
+  // Per-IP token buckets (registered after CORS, so preflight is not counted).
+  // Registration is a one-off per MCP client: 5 burst, then 1/min. Authorize
+  // and token follow human/client pace: 20 burst then 1 per 3s, and 30 burst
+  // then 1 per 2s. See server/rate-limit.ts for the per-instance limitation.
+  routes.use(
+    '/oauth/register',
+    rateLimitMiddleware(
+      createRateLimiter({ capacity: 5, refillIntervalMs: 60_000 }),
+    ),
+  );
+  routes.use(
+    '/oauth/authorize',
+    rateLimitMiddleware(
+      createRateLimiter({ capacity: 20, refillIntervalMs: 3_000 }),
+    ),
+  );
+  routes.use(
+    '/oauth/token',
+    rateLimitMiddleware(
+      createRateLimiter({ capacity: 30, refillIntervalMs: 2_000 }),
+    ),
+  );
 
   routes.post('/oauth/register', async (c) => {
     const body = (await c.req.json().catch(() => null)) as Record<

@@ -9,6 +9,7 @@ import { cn } from '@lib/utils';
 import { useTranslation } from 'react-i18next';
 
 import { ActivityIcon } from './ActivityIcon';
+import { Button } from './ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 
 export const IconColorPicker = ({
@@ -22,18 +23,18 @@ export const IconColorPicker = ({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button
+        <Button
+          aria-label={t('settings.categories.pickColorAndIcon')}
+          size={'icon'}
           type={'button'}
-          className={
-            'flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-card transition-colors hover:bg-accent'
-          }
+          variant={'outline'}
         >
           <ActivityIcon
             className={'h-5 w-5'}
             iconId={icon}
             style={{ color: ACTIVITY_COLOR_MAP[color] }}
           />
-        </button>
+        </Button>
       </PopoverTrigger>
 
       <PopoverContent align={'start'} className={'w-auto p-3'}>
@@ -43,12 +44,16 @@ export const IconColorPicker = ({
 
         <div className={'mb-3 grid grid-cols-5 gap-2'}>
           {ACTIVITY_COLORS.map(({ id, hex }) => (
-            <button
+            <Button
+              aria-label={t('settings.categories.colorOption', { hex })}
+              aria-pressed={color === id}
               key={id}
               onClick={() => onColorChange(id)}
+              size={'icon'}
               type={'button'}
+              variant={'outline'}
               className={cn(
-                'flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border transition-colors hover:bg-accent',
+                'rounded-lg',
                 color === id ? 'border-primary bg-primary/10' : 'border-border',
               )}
             >
@@ -56,7 +61,7 @@ export const IconColorPicker = ({
                 className={'h-5 w-5 rounded-sm'}
                 style={{ backgroundColor: hex }}
               />
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -69,12 +74,16 @@ export const IconColorPicker = ({
             // Intentionally does NOT close the popover — users often pick
             // an icon and then switch the color, so keeping it open avoids
             // having to re-open the picker.
-            <button
+            <Button
+              aria-label={t(labelKey)}
+              aria-pressed={icon === id}
               key={id}
+              size={'icon'}
               title={t(labelKey)}
               type={'button'}
+              variant={'outline'}
               className={cn(
-                'flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border transition-colors hover:bg-accent',
+                'rounded-lg',
                 icon === id ? 'border-primary bg-primary/10' : 'border-border',
               )}
               onClick={() => {
@@ -85,7 +94,7 @@ export const IconColorPicker = ({
                 className={'h-5 w-5'}
                 style={{ color: ACTIVITY_COLOR_MAP[color] }}
               />
-            </button>
+            </Button>
           ))}
         </div>
       </PopoverContent>

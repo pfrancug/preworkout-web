@@ -1,17 +1,22 @@
 import type { ModalView, TimePreset } from './calendar/types';
 import type { FullCalendarViewProps } from './types';
 import type { IFullCalendarEventMeta } from '@app-types/types';
-import type { DateSelectArg, EventClickArg } from '@fullcalendar/core';
+import type {
+  CalendarApi,
+  DateSelectArg,
+  EventClickArg,
+} from '@fullcalendar/core';
 import type { DateClickArg } from '@fullcalendar/interaction';
 
 import { useSettings } from '@contexts/useSettings';
 import plLocale from '@fullcalendar/core/locales/pl';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import interactionPlugin from '@fullcalendar/interaction';
+import listPlugin from '@fullcalendar/list';
 import FullCalendar from '@fullcalendar/react';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import { useCalendarData } from '@hooks/useCalendarData';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
@@ -24,6 +29,10 @@ import {
 
 const formatDateKey = (date: Date): string =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+// Below the sm breakpoint the month/week grids squeeze event chips; the
+// list view stays readable, so narrow screens start (and switch) to it.
+const NARROW_CALENDAR_QUERY = '(max-width: 639px)';
 
 export const FullCalendarView = ({
   userId: propUserId,
@@ -53,6 +62,7 @@ export const FullCalendarView = ({
   });
 
   const [modalView, setModalView] = useState<ModalView | null>(null);
+  const calendarApiRef = useRef<CalendarApi | null>(null);
 
   // Clear pending note saves when selected date changes or component unmounts
   useEffect(() => {
@@ -174,10 +184,28 @@ export const FullCalendarView = ({
     [modalDate, calendarNotes],
   );
 
-  const initialView =
+  const preferenceView =
     preferences.defaultCalendarView === 'week'
       ? 'timeGridWeek'
       : 'dayGridMonth';
+  const initialView = window.matchMedia(NARROW_CALENDAR_QUERY).matches
+    ? 'listWeek'
+    : preferenceView;
+
+  // Crossing the narrow breakpoint switches views (list on phones, the
+  // preferred grid on wider screens); manual toolbar switches between
+  // crossings are left alone.
+  useEffect(() => {
+    const media = window.matchMedia(NARROW_CALENDAR_QUERY);
+    const onChange = () => {
+      calendarApiRef.current?.changeView(
+        media.matches ? 'listWeek' : preferenceView,
+      );
+    };
+    media.addEventListener('change', onChange);
+
+    return () => media.removeEventListener('change', onChange);
+  }, [preferenceView]);
 
   return (
     <>
@@ -198,13 +226,21 @@ export const FullCalendarView = ({
           initialView={initialView}
           locale={i18n.language}
           locales={[plLocale]}
-          plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
           select={handleSelect}
           selectable={!readOnly}
           headerToolbar={{
             left: 'prev,next today',
             center: 'title',
-            right: 'dayGridMonth,timeGridWeek',
+            right: 'dayGridMonth,timeGridWeek,listWeek',
+          }}
+          plugins={[
+            dayGridPlugin,
+            timeGridPlugin,
+            interactionPlugin,
+            listPlugin,
+          ]}
+          ref={(instance) => {
+            calendarApiRef.current = instance?.getApi() ?? null;
           }}
           selectAllow={(info) =>
             info.start.toDateString() === info.end.toDateString() ||

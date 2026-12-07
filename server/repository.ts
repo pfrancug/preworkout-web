@@ -743,13 +743,17 @@ const toEntry = (r: EntryRow): ICalendarEntry => ({
 export const getCalendarEntries = (
   db: DB,
   personId: string,
+  from: string | null = null,
+  to: string | null = null,
 ): ICalendarEntries => {
   const rows = db
     .prepare(
       `SELECT id, date, type, activity_id, name, icon, color, time, time_end, note
-       FROM calendar_entries WHERE person_id = ? ORDER BY date, rowid`,
+       FROM calendar_entries WHERE person_id = ?
+         AND (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?)
+       ORDER BY date, rowid`,
     )
-    .all(personId) as EntryRow[];
+    .all(personId, from, from, to, to) as EntryRow[];
 
   const result: ICalendarEntries = {};
   for (const r of rows) {
@@ -843,14 +847,21 @@ export const deleteCalendarEntry = (
 
 // Calendar notes
 
-export const getCalendarNotes = (db: DB, personId: string): ICalendarNotes =>
+export const getCalendarNotes = (
+  db: DB,
+  personId: string,
+  from: string | null = null,
+  to: string | null = null,
+): ICalendarNotes =>
   Object.fromEntries(
     (
       db
         .prepare(
-          'SELECT date, note FROM calendar_notes WHERE person_id = ? ORDER BY date',
+          `SELECT date, note FROM calendar_notes WHERE person_id = ?
+             AND (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?)
+           ORDER BY date`,
         )
-        .all(personId) as { date: string; note: string }[]
+        .all(personId, from, from, to, to) as { date: string; note: string }[]
     ).map((r) => [r.date, r.note]),
   );
 

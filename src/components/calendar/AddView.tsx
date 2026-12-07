@@ -158,16 +158,15 @@ export const AddView = ({
     <>
       <DialogHeader>
         <div className={'flex items-center gap-2'}>
-          <button
+          <Button
             aria-label={t('calendar.back')}
             onClick={onBack}
+            size={'icon-sm'}
             type={'button'}
-            className={
-              'cursor-pointer text-muted-foreground transition-colors hover:text-foreground'
-            }
+            variant={'ghost'}
           >
             <ArrowLeft className={'h-4 w-4'} />
-          </button>
+          </Button>
           <DialogTitle className={'text-base'}>{formattedDate}</DialogTitle>
         </div>
       </DialogHeader>
@@ -254,11 +253,13 @@ export const AddView = ({
               const isSelected = watchedActivityId === category.id;
 
               return (
-                <button
+                <Button
+                  aria-pressed={isSelected}
                   key={category.id}
                   type={'button'}
+                  variant={'outline'}
                   className={cn(
-                    'flex w-full cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors',
+                    'w-full justify-start gap-3 rounded-lg py-2.5 text-sm',
                     isSelected
                       ? 'border-transparent'
                       : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground',
@@ -290,21 +291,22 @@ export const AddView = ({
                   <span className={'flex-1 text-left'}>
                     {getActivityCategoryDisplayName(category.name, t)}
                   </span>
-                </button>
+                </Button>
               );
             })}
           </div>
           {!showAllCategories && remainingCategories.length > 0 && (
-            <button
+            <Button
+              aria-expanded={showAllCategories}
+              className={'w-full gap-1 text-xs text-muted-foreground'}
               onClick={() => setShowAllCategories(true)}
+              size={'sm'}
               type={'button'}
-              className={
-                'flex w-full items-center justify-center gap-1 rounded-lg py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground'
-              }
+              variant={'ghost'}
             >
               <ChevronDown className={'h-3.5 w-3.5'} />
               {t('calendar.showAllActivities')}
-            </button>
+            </Button>
           )}
 
           {errors.activityId && (

@@ -2,7 +2,9 @@
   "legal": {
     "nav": {
       "privacy": "Privacy",
-      "support": "Support"
+      "support": "Support",
+      "polish": "Polish",
+      "english": "English"
     },
     "privacy": {
       "title": "Privacy Policy",
