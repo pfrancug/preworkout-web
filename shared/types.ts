@@ -115,6 +115,27 @@ export interface IRowData {
   deletedAt?: string | null;
 }
 
+/** Tables whose records can carry a sync conflict (migration 030). */
+export type ISyncConflictTable = 'diary' | 'calendar';
+
+/**
+ * Kept diary record returned by the sync-conflict resolve endpoint: the
+ * regular diary fields (with the conflict marker cleared) plus the additive
+ * resolution marker.
+ */
+export interface ISyncConflictDiaryResolution extends IRowData {
+  syncConflictResolved: true;
+}
+
+/**
+ * Kept calendar record returned by the sync-conflict resolve endpoint: the
+ * regular calendar fields (with the conflict marker cleared) plus the
+ * additive resolution marker.
+ */
+export interface ISyncConflictCalendarResolution extends ICalendarEntry {
+  syncConflictResolved: true;
+}
+
 /** AI chat message as stored. `attachedDataset` keeps the diary rows sent with the message. */
 export interface IChatMessage<TDataset = unknown> {
   attachedDataset?: TDataset[];

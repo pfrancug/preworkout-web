@@ -43,6 +43,7 @@ import { getUser } from '../users.ts';
 import { registerAnalyticsRoutes } from './analytics.ts';
 import { registerDraftRoutes } from './drafts.ts';
 import { registerHealthRoutes } from './health.ts';
+import { registerSyncConflictRoutes } from './syncConflicts.ts';
 import { registerTrainingRoutes } from './training.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -418,6 +419,7 @@ export const createDataRoutes = (
   registerAiPersonRoutes(person, client);
   registerDraftRoutes(person, client);
   registerHealthRoutes(person, client);
+  registerSyncConflictRoutes(person, client);
 
   app.route('/people/:personId', person);
 

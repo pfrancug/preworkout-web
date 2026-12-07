@@ -60,6 +60,15 @@ export {
   updateCalendarEntry,
 } from './repository-calendar.ts';
 
+// Sync conflicts - resolution in ./repository-sync-conflicts.ts; re-exported
+// here so existing callers keep importing from ./repository.ts.
+
+export type {
+  ISyncConflictResolveRequest,
+  ISyncConflictResolveResult,
+} from './repository-sync-conflicts.ts';
+export { resolveSyncConflict } from './repository-sync-conflicts.ts';
+
 // Activity categories
 
 interface CategoryRow {

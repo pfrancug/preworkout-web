@@ -33,6 +33,7 @@ import {
   replaceCategories,
   replaceDiary,
   replaceMessages,
+  resolveSyncConflict,
   saveCalendarNote,
   savePreferences,
   saveSettings,
@@ -589,6 +590,153 @@ describe('repository (direct async libsql client)', () => {
     expect(day.find((e) => e.id === first.id)?.syncConflictAt).toBe(
       divergent.syncConflictAt,
     );
+  });
+
+  test('sync conflict resolution: diary both ways, replay no-op, cross-person rejected', async () => {
+    const { client } = opened!;
+    const person = await createPerson(client, 'user-1', { name: 'A' });
+    const other = await createPerson(client, 'user-1', { name: 'B' });
+
+    const seedPair = async (date: string) => {
+      const first = await upsertDiaryEntry(client, person.id, {
+        clientUuid: `resolve-${date}-a`,
+        date,
+        weight: 80,
+        kcal: 2000,
+      });
+      const second = await upsertDiaryEntry(client, person.id, {
+        clientUuid: `resolve-${date}-b`,
+        date,
+        weight: 81,
+        kcal: 2100,
+      });
+
+      return { first, second };
+    };
+
+    // Keep the first record; the loser becomes a tombstone.
+    const pairA = await seedPair('2026-03-10');
+    const keptA = await resolveSyncConflict(client, person.id, {
+      table: 'diary',
+      keepId: pairA.first.id,
+      dropId: pairA.second.id,
+    });
+    expect(keptA.outcome).toBe('resolved');
+    const keptARecord = keptA.outcome === 'resolved' ? keptA.record : undefined;
+    expect(keptARecord?.id).toBe(pairA.first.id);
+    expect(keptARecord?.syncConflictAt).toBeUndefined();
+    expect((await getDiary(client, person.id)).map((r) => r.id)).toContain(
+      pairA.first.id,
+    );
+
+    // Replay: same kept record, no writes (updated_at stable), loser stays gone.
+    const replay = await resolveSyncConflict(client, person.id, {
+      table: 'diary',
+      keepId: pairA.first.id,
+      dropId: pairA.second.id,
+    });
+    expect(replay.outcome).toBe('resolved');
+    const replayRecord =
+      replay.outcome === 'resolved' ? replay.record : undefined;
+    expect(replayRecord?.id).toBe(pairA.first.id);
+    expect(replayRecord?.updatedAt).toBe(keptARecord?.updatedAt);
+    const withDeleted = await getDiary(client, person.id, {
+      includeDeleted: true,
+    });
+    const loserA = withDeleted.find((r) => r.id === pairA.second.id);
+    expect(loserA?.deletedAt).toEqual(expect.any(String));
+    expect(loserA?.syncConflictAt).toEqual(expect.any(String));
+
+    // Keep the second record of a fresh pair.
+    const pairB = await seedPair('2026-03-11');
+    const keptB = await resolveSyncConflict(client, person.id, {
+      table: 'diary',
+      keepId: pairB.second.id,
+      dropId: pairB.first.id,
+    });
+    expect(keptB.outcome).toBe('resolved');
+    expect(keptB.outcome === 'resolved' ? keptB.record.id : undefined).toBe(
+      pairB.second.id,
+    );
+
+    // Cross-person: the pair does not exist under the other person.
+    const pairC = await seedPair('2026-03-12');
+    const cross = await resolveSyncConflict(client, other.id, {
+      table: 'diary',
+      keepId: pairC.first.id,
+      dropId: pairC.second.id,
+    });
+    expect(cross.outcome).toBe('not_found');
+    const pairCRows = (await getDiary(client, person.id)).filter(
+      (r) => r.date === '2026-03-12',
+    );
+    expect(pairCRows).toHaveLength(2);
+
+    // Mismatched pair: unrelated dates without markers are rejected.
+    const lone = await upsertDiaryEntry(client, person.id, {
+      date: '2026-03-13',
+      weight: 70,
+    });
+    const mismatched = await resolveSyncConflict(client, person.id, {
+      table: 'diary',
+      keepId: pairC.first.id,
+      dropId: lone.id,
+    });
+    expect(mismatched.outcome).toBe('invalid');
+  });
+
+  test('sync conflict resolution: calendar pair resolves and loser is a tombstone', async () => {
+    const { client } = opened!;
+    const person = await createPerson(client, 'user-1', { name: 'A' });
+
+    const first = await createCalendarEntry(client, person.id, '2026-04-10', {
+      id: 'resolve-cal-1',
+      type: 'custom',
+      time: null,
+      name: 'One',
+    });
+    const second = await createCalendarEntry(client, person.id, '2026-04-10', {
+      id: 'resolve-cal-1',
+      type: 'custom',
+      time: null,
+      name: 'Two',
+    });
+
+    const kept = await resolveSyncConflict(client, person.id, {
+      table: 'calendar',
+      keepId: second.id,
+      dropId: first.id,
+    });
+    expect(kept.outcome).toBe('resolved');
+    const keptRecord = kept.outcome === 'resolved' ? kept.record : undefined;
+    expect(keptRecord?.id).toBe(second.id);
+    expect(keptRecord?.syncConflictAt).toBeUndefined();
+
+    const visible = await getCalendarEntries(client, person.id);
+    expect(Object.keys(visible['2026-04-10'] ?? {})).toEqual([second.id]);
+    const withDeleted = await getCalendarEntries(
+      client,
+      person.id,
+      null,
+      null,
+      {
+        includeDeleted: true,
+      },
+    );
+    expect(withDeleted['2026-04-10']?.[first.id]?.deletedAt).toEqual(
+      expect.any(String),
+    );
+
+    // Replay keeps the same record and does not resurrect the loser.
+    const replay = await resolveSyncConflict(client, person.id, {
+      table: 'calendar',
+      keepId: second.id,
+      dropId: first.id,
+    });
+    expect(replay.outcome).toBe('resolved');
+    expect(
+      (await getCalendarEntries(client, person.id))['2026-04-10']?.[first.id],
+    ).toBeUndefined();
   });
 
   test('calendar soft delete and note tombstone round-trip', async () => {

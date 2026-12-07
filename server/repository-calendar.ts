@@ -14,7 +14,7 @@ import { calendarContentHash, normalizeClientUuid } from './syncConflict.ts';
 
 // Calendar entries
 
-interface EntryRow {
+export interface EntryRow {
   id: string;
   date: string;
   type: ICalendarEntry['type'];
@@ -32,10 +32,10 @@ interface EntryRow {
   sync_conflict_at: string | null;
 }
 
-const ENTRY_COLUMNS =
+export const ENTRY_COLUMNS =
   'id, date, type, activity_id, name, icon, color, time, time_end, note, updated_at, deleted_at, client_uuid, content_hash, sync_conflict_at';
 
-const toEntry = (r: EntryRow): ICalendarEntry => ({
+export const toEntry = (r: EntryRow): ICalendarEntry => ({
   id: r.id,
   type: r.type,
   time: r.time,

@@ -312,3 +312,41 @@ export const calendarDateRangeQuerySchema = z
       addIssue(ctx, 'Invalid date range', []);
     }
   });
+
+/**
+ * Sync-conflict resolve body (POST /people/:personId/sync-conflicts/:recordId/resolve):
+ * `:recordId` in the URL is the record to keep; `dropId` is the conflicting
+ * record to soft-delete. Diary ids are positive integers, calendar ids are
+ * entry id strings.
+ */
+export const syncConflictResolveSchema = z
+  .object({
+    table: z.enum(['diary', 'calendar'], { error: 'Invalid table' }),
+    dropId: z.union([z.number(), z.string()], {
+      error: 'Invalid dropId',
+    }),
+  })
+  .superRefine((input, ctx) => {
+    if (input.table === 'diary') {
+      if (
+        typeof input.dropId !== 'number' ||
+        !Number.isInteger(input.dropId) ||
+        input.dropId < 1
+      ) {
+        addIssue(ctx, 'Invalid dropId', ['dropId']);
+      }
+
+      return;
+    }
+    if (
+      typeof input.dropId !== 'string' ||
+      !input.dropId.trim() ||
+      input.dropId.trim().length > 128
+    ) {
+      addIssue(ctx, 'Invalid dropId', ['dropId']);
+    }
+  });
+
+export type ISyncConflictResolveData = z.infer<
+  typeof syncConflictResolveSchema
+>;
