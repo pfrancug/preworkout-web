@@ -30,7 +30,9 @@
       "title": "Mifflin-St Jeor Equation",
       "description": "The Mifflin-St Jeor equation is considered the most accurate for calculating basal metabolic rate (BMR).",
       "note": "TDEE = BMR × Activity Factor",
-      "howItWorks": "How is this calculated?"
+      "howItWorks": "How is this calculated?",
+      "formulaMale": "BMR = 10 × weight + 6.25 × height - 5 × age + 5",
+      "formulaFemale": "BMR = 10 × weight + 6.25 × height - 5 × age - 161"
     },
     "results": {
       "title": "Your Results",

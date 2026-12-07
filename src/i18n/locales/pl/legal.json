@@ -1,0 +1,47 @@
+{
+  "legal": {
+    "nav": {
+      "privacy": "Prywatność",
+      "support": "Wsparcie"
+    },
+    "privacy": {
+      "title": "Polityka prywatności",
+      "effective": "Obowiązuje od 26 listopada 2026 r.",
+      "introBeforeSite": "Ta polityka opisuje, jak PreWorkout (aplikacja internetowa i aplikacja na iPhone’a pod adresem",
+      "introAfterSite": ") przetwarza Twoje dane. Administratorem jest Piotr Francug. Jeśli masz pytania, napisz na",
+      "introAfterEmail": ".",
+      "appleTitle": "Logowanie przez Apple",
+      "appleBody": "Do konta logujesz się wyłącznie przez Sign in with Apple. Otrzymujemy od Apple identyfikator Twojego Apple ID oraz — jeśli je udostępnisz przy pierwszym logowaniu — imię i nazwisko oraz adres e-mail (albo ukryty adres przekazywany przez Apple). Nie korzystamy z logowania hasłem.",
+      "dataTitle": "Jakie dane przechowujemy",
+      "dataBody": "Na Twoim koncie zapisujemy dane potrzebne do działania dziennika treningowego i kalkulatora: profil (imię, opcjonalne nazwisko, wiek, wzrost, płeć, poziom aktywności, waga), treningi i ćwiczenia, cele żywieniowe, wpisy dziennika (w tym waga i ewentualne posiłki) oraz ustawienia aplikacji. Dane są powiązane z Twoim kontem i wybranym profilem.",
+      "storageTitle": "Gdzie są przechowywane",
+      "storageBody": "Dane konta przechowujemy w bazie Turso (libSQL), z której korzysta serwer aplikacji. Aplikacja jest hostowana na platformie Vercel. Dostawcy ci przetwarzają dane wyłącznie w zakresie niezbędnym do hostingu i przechowywania, na nasze zlecenie.",
+      "healthTitle": "Apple Health i waga",
+      "healthBody": "W aplikacji na iPhone’a możesz zezwolić na odczyt i zapis wagi w Apple Health (HealthKit). Jeśli wyrazisz zgodę, importujemy wcześniejsze pomiary wagi i na bieżąco synchronizujemy je w obie strony między PreWorkout a aplikacją Health. Dane z Health wykorzystujemy wyłącznie do pokazywania i zapisywania Twojej wagi w aplikacji. Nie udostępniamy danych z Health podmiotom trzecim, nie wykorzystujemy ich do reklamy ani marketingu i nie sprzedajemy ich. Dostęp możesz w każdej chwili wyłączyć w ustawieniach iOS (Zdrowie / Health). Wersja przeglądarkowa nie łączy się z Health.",
+      "noAdsTitle": "Czego nie robimy",
+      "noAdsBody": "Nie sprzedajemy Twoich danych. Nie używamy ich do reklam. Nie śledzimy Cię w innych aplikacjach ani na innych stronach w celach marketingowych.",
+      "mcpTitle": "Aplikacje AI (MCP)",
+      "mcpBody": "Opcjonalnie możesz połączyć zewnętrzną aplikację AI (np. Claude, ChatGPT, Cursor) przez MCP. Dostaje ona tylko dostęp do odczytu danych Twojego konta, na który sam się zgodzisz, i możesz go w każdej chwili odwołać w Ustawieniach → MCP. Dane odczytane przez taką aplikację przetwarza jej dostawca na własnych zasadach.",
+      "deleteTitle": "Usuwanie konta",
+      "deleteBeforeEmail": "Konto i wszystkie powiązane dane możesz usunąć w aplikacji (Profil → Ustawienia → Usuń konto) albo pisząc na",
+      "deleteAfterEmail": ". Usunięcie jest trwałe i obejmuje profile, treningi, wpisy dziennika i własne ćwiczenia. Przy usuwaniu konta unieważniamy też token logowania Apple, jeśli jest dostępny. Konto właściciela serwisu, które zawiera dane administracyjne, nie może zostać usunięte z poziomu aplikacji.",
+      "rightsTitle": "Twoje prawa",
+      "rightsBeforeEmail": "Możesz poprosić o dostęp do swoich danych, ich sprostowanie albo usunięcie. Wystarczy wiadomość na",
+      "rightsAfterEmail": ".",
+      "changesTitle": "Zmiany tej polityki",
+      "changesBeforeSite": "Jeśli coś istotnego się zmieni, zaktualizujemy tę stronę i datę obowiązywania. Aktualna wersja jest zawsze pod adresem",
+      "changesAfterSite": "."
+    },
+    "support": {
+      "title": "Wsparcie",
+      "introBeforeEmail": "Potrzebujesz pomocy z PreWorkout? Napisz na",
+      "introAfterEmail": ". Odpowiadamy zwykle w ciągu kilku dni.",
+      "accountTitle": "Konto i logowanie",
+      "accountBody": "Aplikacja loguje wyłącznie przez Sign in with Apple. Jeśli nie możesz się zalogować, sprawdź, czy używasz tego samego Apple ID, a potem daj nam znać.",
+      "deleteTitle": "Usunięcie konta",
+      "deleteBeforeLink": "Konto usuniesz w aplikacji: Profil → Ustawienia → Usuń konto. Możesz też poprosić o to mailowo. Szczegóły znajdziesz w",
+      "deleteAfterLink": ".",
+      "privacyLink": "polityce prywatności"
+    }
+  }
+}

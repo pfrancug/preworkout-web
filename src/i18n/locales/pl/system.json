@@ -5,7 +5,7 @@
     "live": "na żywo · odświeżanie co 5 s",
     "problem": "wymaga uwagi",
     "stepLabel": "Krok {{n}}: {{name}}",
-    "pipeline": "Pipeline AI",
+    "pipeline": "Potok AI",
     "pipelineSummary": "{{ok}} z {{total}} kroków gotowe",
     "steps": {
       "data": {

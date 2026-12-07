@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from '@components/ui/select';
 import { Textarea } from '@components/ui/textarea';
+import { getActivityCategoryDisplayName } from '@constants/activities';
 import { NONE_VALUE } from '@constants/training';
 import { ClipboardList } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -82,7 +83,7 @@ export const WorkoutSessionFields = ({
 
               {visible.map((c) => (
                 <SelectItem key={c.id} value={c.id}>
-                  {c.name}
+                  {getActivityCategoryDisplayName(c.name, t)}
                 </SelectItem>
               ))}
             </SelectContent>

@@ -25,7 +25,7 @@ import { toast } from 'sonner';
 /** Exercise library browser: search, details, progression, custom exercises. */
 export const ExercisesPage = () => {
   const { t } = useTranslation();
-  const { exercises, byId } = useExercises();
+  const { exercises, byId, error, retry } = useExercises();
   // ?id= selects an exercise (links from the exercise cards)
   const [searchParams] = useSearchParams();
   const linkedId = searchParams.get('id');
@@ -81,6 +81,15 @@ export const ExercisesPage = () => {
           </Button>
         }
       />
+
+      {error && (
+        <div className={'flex items-center gap-3'}>
+          <p className={'text-sm text-destructive'}>{t('common.loadError')}</p>
+          <Button onClick={() => void retry()} size={'sm'} variant={'outline'}>
+            {t('common.retry')}
+          </Button>
+        </div>
+      )}
 
       <ExerciseList
         byId={byId}

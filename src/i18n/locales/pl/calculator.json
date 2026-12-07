@@ -30,7 +30,9 @@
       "title": "Równanie Mifflin-St Jeor",
       "description": "Równanie Mifflin-St Jeor jest uważane za najdokładniejsze do obliczania podstawowej przemiany materii (BMR).",
       "note": "TDEE = BMR × Współczynnik aktywności",
-      "howItWorks": "Jak to jest obliczane?"
+      "howItWorks": "Jak to jest obliczane?",
+      "formulaMale": "BMR = 10 × waga + 6.25 × wzrost - 5 × wiek + 5",
+      "formulaFemale": "BMR = 10 × waga + 6.25 × wzrost - 5 × wiek - 161"
     },
     "results": {
       "title": "Twoje wyniki",
@@ -46,7 +48,7 @@
     },
     "goal": {
       "title": "Cel dzienny",
-      "description": "Zapisany cel aktywnej osoby. Dashboard i raporty AI pokazują, ile zalogowanych dni mieściło się w ±10% celu obowiązującego danego dnia (zmiany są zapisywane w historii).",
+      "description": "Zapisany cel aktywnej osoby. Pulpit i raporty AI pokazują, ile zalogowanych dni mieściło się w ±10% celu obowiązującego danego dnia (zmiany są zapisywane w historii).",
       "kcal": "Kalorie (kcal)",
       "protein": "Białko (g)",
       "fat": "Tłuszcz (g)",

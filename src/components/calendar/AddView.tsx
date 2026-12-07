@@ -11,7 +11,10 @@ import { Checkbox } from '@components/ui/checkbox';
 import { DialogHeader, DialogTitle } from '@components/ui/dialog';
 import { Input } from '@components/ui/input';
 import { Textarea } from '@components/ui/textarea';
-import { ACTIVITY_COLOR_MAP } from '@constants/activities';
+import {
+  ACTIVITY_COLOR_MAP,
+  getActivityCategoryDisplayName,
+} from '@constants/activities';
 import { EN_DASH } from '@constants/display';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { randomId } from '@lib/id';
@@ -284,7 +287,9 @@ export const AddView = ({
                     className={'h-4 w-4 shrink-0'}
                     iconId={category.icon}
                   />
-                  <span className={'flex-1 text-left'}>{category.name}</span>
+                  <span className={'flex-1 text-left'}>
+                    {getActivityCategoryDisplayName(category.name, t)}
+                  </span>
                 </button>
               );
             })}

@@ -8,6 +8,7 @@ import { WorkoutExerciseView } from '@components/training/view/WorkoutExerciseVi
 import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
 import { Card, CardContent } from '@components/ui/card';
+import { getActivityCategoryDisplayName } from '@constants/activities';
 import { AI_ENABLED } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useActivityCategoryList } from '@hooks/useActivityCategoryList';
@@ -193,7 +194,11 @@ const WorkoutView = ({ workoutId }: { workoutId: string }) => {
           </span>
         )}
 
-        {category && <Badge variant={'outline'}>{category.name}</Badge>}
+        {category && (
+          <Badge variant={'outline'}>
+            {getActivityCategoryDisplayName(category.name, t)}
+          </Badge>
+        )}
 
         {plan && day && (
           <Badge variant={'secondary'}>{`${plan.name}: ${day.name}`}</Badge>

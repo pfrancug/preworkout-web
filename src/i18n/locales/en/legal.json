@@ -1,0 +1,47 @@
+{
+  "legal": {
+    "nav": {
+      "privacy": "Privacy",
+      "support": "Support"
+    },
+    "privacy": {
+      "title": "Privacy Policy",
+      "effective": "Effective 26 November 2026.",
+      "introBeforeSite": "This policy explains how PreWorkout (the website and the iPhone app at",
+      "introAfterSite": ") handles your data. The controller is Piotr Francug. If you have questions, write to",
+      "introAfterEmail": ".",
+      "appleTitle": "Sign in with Apple",
+      "appleBody": "You sign in only with Sign in with Apple. We receive an Apple ID identifier from Apple and, if you share them on first sign-in, your name and email address (or a Hide My Email address provided by Apple). There is no password sign-in.",
+      "dataTitle": "The data we store",
+      "dataBody": "We store the data needed to run the training log and calculator: your profile (first name, optional last name, age, height, sex, activity level, weight), workouts and exercises, nutrition goals, diary entries (including weight and any meals you log), and app settings. The data is tied to your account and the profile you select.",
+      "storageTitle": "Where it is stored",
+      "storageBody": "Account data is stored in a Turso (libSQL) database used by the app server. The app is hosted on Vercel. These providers process data only as needed to host and store the service, on our behalf.",
+      "healthTitle": "Apple Health and body weight",
+      "healthBody": "On iPhone you can allow PreWorkout to read and write body weight in Apple Health (HealthKit). If you grant access, we import past weight samples and keep weight in sync both ways between PreWorkout and the Health app. Health data is used only to show and save your weight in the app. We do not share Health data with third parties, we do not use it for advertising or marketing, and we do not sell it. You can revoke access at any time in iOS Settings (Health). The website does not connect to Health.",
+      "noAdsTitle": "What we do not do",
+      "noAdsBody": "We do not sell your data. We do not use it for ads. We do not track you across other apps or websites for marketing.",
+      "mcpTitle": "AI apps (MCP)",
+      "mcpBody": "You can optionally connect a third-party AI app (for example Claude, ChatGPT or Cursor) over MCP. It gets only the read-only access to your account data that you grant, and you can revoke it at any time in Settings → MCP. Data read by such an app is processed by its provider under their own terms.",
+      "deleteTitle": "Deleting your account",
+      "deleteBeforeEmail": "You can delete your account and all associated data in the app (Profile → Settings → Delete account) or by writing to",
+      "deleteAfterEmail": ". Deletion is permanent and includes profiles, workouts, diary entries and custom exercises. When the account is deleted we also revoke the Apple sign-in token when one is available. The site owner account, which holds administrative data, cannot be deleted from the app.",
+      "rightsTitle": "Your rights",
+      "rightsBeforeEmail": "You can ask for access to your data, to correct it, or to delete it. Email",
+      "rightsAfterEmail": ".",
+      "changesTitle": "Changes to this policy",
+      "changesBeforeSite": "If something material changes, we will update this page and the effective date. The current version is always at",
+      "changesAfterSite": "."
+    },
+    "support": {
+      "title": "Support",
+      "introBeforeEmail": "Need help with PreWorkout? Write to",
+      "introAfterEmail": ". We usually reply within a few days.",
+      "accountTitle": "Account and sign-in",
+      "accountBody": "The app signs in only with Sign in with Apple. If you cannot sign in, check that you are using the same Apple ID, then let us know.",
+      "deleteTitle": "Deleting your account",
+      "deleteBeforeLink": "You can delete your account in the app: Profile → Settings → Delete account. You can also ask us by email. Details are in the",
+      "deleteAfterLink": ".",
+      "privacyLink": "privacy policy"
+    }
+  }
+}

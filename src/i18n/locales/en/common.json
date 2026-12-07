@@ -15,7 +15,13 @@
     "waitingForNetwork": "Waiting for network",
     "success": "Success",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "loadError": "Could not load data. Try again.",
+    "retry": "Try again",
+    "close": "Close",
+    "sidebar": "Sidebar",
+    "mobileSidebarDescription": "Displays the mobile sidebar.",
+    "toggleSidebar": "Toggle Sidebar"
   },
   "app": {
     "name": "PreWorkout",

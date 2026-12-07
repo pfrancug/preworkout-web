@@ -1,3 +1,4 @@
+import type { ResourceErrorListener } from './store';
 import type {
   IExercise,
   IExerciseInput,
@@ -33,7 +34,12 @@ const loadExercises = (): Promise<IExercise[]> => syncExerciseLibrary();
 
 export const subscribeToExercises = (
   callback: (data: IExercise[]) => void,
-): (() => void) => subscribeResource(EXERCISES_KEY, loadExercises, callback);
+  onError?: ResourceErrorListener,
+): (() => void) =>
+  subscribeResource(EXERCISES_KEY, loadExercises, callback, onError);
+
+export const refreshExercises = (): Promise<void> =>
+  invalidateResource(EXERCISES_KEY);
 
 export const createExercise = async (
   input: IExerciseInput,
@@ -93,8 +99,14 @@ const loadPlans = (personId: string): Promise<ITrainingPlanSummary[]> =>
 export const subscribeToPlans = (
   personId: string,
   callback: (data: ITrainingPlanSummary[]) => void,
+  onError?: ResourceErrorListener,
 ): (() => void) =>
-  subscribeResource(plansKey(personId), () => loadPlans(personId), callback);
+  subscribeResource(
+    plansKey(personId),
+    () => loadPlans(personId),
+    callback,
+    onError,
+  );
 
 export const loadPlan = (
   personId: string,
@@ -172,12 +184,17 @@ const loadWorkouts = (personId: string): Promise<IWorkoutSummary[]> =>
 export const subscribeToWorkouts = (
   personId: string,
   callback: (data: IWorkoutSummary[]) => void,
+  onError?: ResourceErrorListener,
 ): (() => void) =>
   subscribeResource(
     workoutsKey(personId),
     () => loadWorkouts(personId),
     callback,
+    onError,
   );
+
+export const refreshWorkouts = (personId: string): Promise<void> =>
+  invalidateResource(workoutsKey(personId));
 
 const notFoundAsNull = (error: unknown): null => {
   if (error instanceof ApiError && error.status === 404) {

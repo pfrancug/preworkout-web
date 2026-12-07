@@ -1,3 +1,4 @@
+import type { ResourceErrorListener } from './store';
 import type {
   IAiStatus,
   IAnalyticsSummary,
@@ -26,17 +27,20 @@ const loadAnalyticsSummary = (
 
 /**
  * Live stats: refetched after diary, calendar, workout or goal changes.
- * The callback gets `null` when loading failed.
+ * A failed load goes to `onError` (null on success); it is no longer
+ * disguised as a `null` payload the caller cannot tell from "no data".
  */
 export const subscribeToAnalyticsSummary = (
   personId: string,
   days: number,
   callback: (data: IAnalyticsSummary | null) => void,
+  onError?: ResourceErrorListener,
 ): (() => void) =>
   subscribeResource(
     analyticsKey(personId, days),
-    () => loadAnalyticsSummary(personId, days).catch(() => null),
+    () => loadAnalyticsSummary(personId, days),
     callback,
+    onError,
   );
 
 /** Refresh every open stats view of a person (never throws). */
@@ -76,14 +80,16 @@ export const subscribeToMuscleBalance = (
   metric: MuscleMetric,
   modalities: string[],
   callback: (data: IMuscleBalance | null) => void,
+  onError?: ResourceErrorListener,
 ): (() => void) => {
   const list = [...modalities].sort();
   const key = muscleKey(personId, range.from, range.to, metric, list.join(','));
 
   return subscribeResource(
     key,
-    () => loadMuscleBalance(personId, range, metric, list).catch(() => null),
+    () => loadMuscleBalance(personId, range, metric, list),
     callback,
+    onError,
   );
 };
 
@@ -141,6 +147,7 @@ export const deleteGoalHistory = async (
 export const subscribeToGoalHistory = (
   personId: string,
   callback: (data: INutritionGoalVersion[]) => void,
+  onError?: ResourceErrorListener,
 ): (() => void) =>
   subscribeResource(
     `${goalKey(personId)}:history`,
@@ -148,6 +155,7 @@ export const subscribeToGoalHistory = (
       request<INutritionGoalVersion[]>(
         'GET',
         `${personPath(personId)}/goals/history`,
-      ).catch(() => []),
+      ),
     callback,
+    onError,
   );

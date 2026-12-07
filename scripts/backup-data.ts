@@ -6,7 +6,7 @@
  * Turso connection and written as JSON (no embedded replica, so a backup
  * does not count against the monthly sync quota).
  *
- *   npx tsx scripts/backup-data.ts
+ *   npm run db:backup
  */
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

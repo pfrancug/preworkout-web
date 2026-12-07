@@ -1,19 +1,17 @@
 import { type ReactNode, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-
-import { type LegalLang } from './legal';
 
 export const LegalLayout = ({
   title,
-  lang,
-  onLang,
   children,
 }: {
   title: string;
-  lang: LegalLang;
-  onLang: (lang: LegalLang) => void;
   children: ReactNode;
 }) => {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language.startsWith('pl') ? 'pl' : 'en';
+
   useEffect(() => {
     const html = document.documentElement;
     const body = document.body;
@@ -22,6 +20,7 @@ export const LegalLayout = ({
       html: html.style.overflow,
       body: body.style.overflow,
       root: root?.style.overflow ?? '',
+      lang: html.lang,
     };
     html.style.overflow = 'auto';
     body.style.overflow = 'auto';
@@ -38,9 +37,14 @@ export const LegalLayout = ({
         root.style.overflow = prev.root;
       }
       document.title = 'PreWorkout';
-      html.lang = 'en';
+      html.lang = prev.lang || 'en';
     };
   }, [title, lang]);
+
+  const changeLang = (next: 'pl' | 'en') => {
+    i18n.changeLanguage(next);
+    localStorage.setItem('i18nextLng', next);
+  };
 
   return (
     <div className={'min-h-dvh bg-background text-foreground'}>
@@ -58,19 +62,19 @@ export const LegalLayout = ({
               className={'text-muted-foreground hover:text-foreground'}
               to={'/privacy'}
             >
-              {lang === 'pl' ? 'Prywatność' : 'Privacy'}
+              {t('legal.nav.privacy')}
             </Link>
             <Link
               className={'text-muted-foreground hover:text-foreground'}
               to={'/support'}
             >
-              {lang === 'pl' ? 'Wsparcie' : 'Support'}
+              {t('legal.nav.support')}
             </Link>
             <span aria-hidden={'true'} className={'text-muted-foreground'}>
               {'·\r'}
             </span>
             <button
-              onClick={() => onLang('pl')}
+              onClick={() => changeLang('pl')}
               type={'button'}
               className={
                 lang === 'pl'
@@ -81,7 +85,7 @@ export const LegalLayout = ({
               {'PL\r'}
             </button>
             <button
-              onClick={() => onLang('en')}
+              onClick={() => changeLang('en')}
               type={'button'}
               className={
                 lang === 'en'

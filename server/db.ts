@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
 
+import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, resolve } from 'node:path';
@@ -40,11 +41,28 @@ export const resolveDbPath = (): string => {
   return isAbsolute(configured) ? configured : resolve(projectRoot, configured);
 };
 
-/** Apply pending `db/migrations/*.sql` files in name order, each in a transaction. */
+const migrationChecksum = (bytes: Buffer): string =>
+  createHash('sha256').update(bytes).digest('hex');
+
+const hasChecksumColumn = (db: DB): boolean =>
+  (
+    db.prepare('PRAGMA table_info(schema_migrations)').all() as {
+      name: string;
+    }[]
+  ).some((row) => row.name === 'checksum');
+
+/**
+ * Apply pending `db/migrations/*.sql` files in name order, each in a transaction.
+ * Every applied migration records the sha256 of its file in the nullable
+ * `checksum` column (added by migration 028; rows applied before that stay
+ * NULL until the backfill below fills them from the repo files). The column
+ * may not exist yet on databases that predate 028, so recording checks for it
+ * per migration — 028 itself adds the column during its own transaction.
+ */
 const migrate = (db: DB): string[] => {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
-    name TEXTihRIMARY KEY,
-    applied_at TEXTiNOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    name TEXT PRIMARY KEY,
+    applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
   )`);
 
   const applied = new Set(
@@ -59,19 +77,51 @@ const migrate = (db: DB): string[] => {
     .filter((f) => f.endsWith('.sql'))
     .sort();
 
+  const recordMigration = (file: string, checksum: string): void => {
+    if (hasChecksumColumn(db)) {
+      db.prepare(
+        'INSERT INTO schema_migrations (name, checksum) VALUES (?, ?)',
+      ).run(file, checksum);
+    } else {
+      db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(file);
+    }
+  };
+
   const newlyApplied: string[] = [];
-  const record = db.prepare('INSERT INTO schema_migrations (name) VALUES (?)');
 
   for (const file of files) {
     if (applied.has(file)) {
       continue;
     }
-    const sql = readFileSync(resolve(dir, file), 'utf-8');
+    const bytes = readFileSync(resolve(dir, file));
+    const checksum = migrationChecksum(bytes);
     db.transaction(() => {
-      db.exec(sql);
-      record.run(file);
+      db.exec(bytes.toString('utf-8'));
+      recordMigration(file, checksum);
     })();
     newlyApplied.push(file);
+  }
+
+  // Backfill NULL checksums (migrations applied before checksum recording
+  // existed) from the repo files; idempotent and a no-op in backup snapshots
+  // (empty migrations dir). Rows without a repo file keep NULL.
+  if (hasChecksumColumn(db)) {
+    const missing = db
+      .prepare(
+        'SELECT name FROM schema_migrations WHERE checksum IS NULL ORDER BY name',
+      )
+      .all() as { name: string }[];
+    const backfill = db.prepare(
+      'UPDATE schema_migrations SET checksum = ? WHERE name = ? AND checksum IS NULL',
+    );
+    for (const row of missing) {
+      if (files.includes(row.name)) {
+        backfill.run(
+          migrationChecksum(readFileSync(resolve(dir, row.name))),
+          row.name,
+        );
+      }
+    }
   }
 
   return newlyApplied;

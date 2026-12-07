@@ -26,7 +26,7 @@ export const WorkoutsPage = () => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { activePersonId } = useActivePerson();
-  const { workouts, loading } = useWorkouts();
+  const { workouts, loading, error, retry } = useWorkouts();
   const { plans } = usePlans();
   const [loadedPlan, setLoadedPlan] = useState<ITrainingPlan | null>(null);
 
@@ -170,7 +170,16 @@ export const WorkoutsPage = () => {
         {t('training.workouts.export')}
       </a>
 
-      {!loading && workouts.length === 0 && (
+      {error && (
+        <div className={'flex items-center gap-3'}>
+          <p className={'text-sm text-destructive'}>{t('common.loadError')}</p>
+          <Button onClick={() => void retry()} size={'sm'} variant={'outline'}>
+            {t('common.retry')}
+          </Button>
+        </div>
+      )}
+
+      {!loading && !error && workouts.length === 0 && (
         <p className={'text-sm text-muted-foreground'}>
           {t('training.workouts.empty')}
         </p>

@@ -49,7 +49,7 @@ export const Equation = memo(function Equation() {
                 {t('calculator.form.male')}
                 {':'}
               </span>{' '}
-              {'BMR = 10 × weight + 6.25 × height - 5 × age + 5'}
+              {t('calculator.equation.formulaMale')}
             </p>
 
             <p className={'text-sm font-mono'}>
@@ -57,7 +57,7 @@ export const Equation = memo(function Equation() {
                 {t('calculator.form.female')}
                 {':'}
               </span>{' '}
-              {'BMR = 10 × weight + 6.25 × height - 5 × age - 161'}
+              {t('calculator.equation.formulaFemale')}
             </p>
           </div>
 

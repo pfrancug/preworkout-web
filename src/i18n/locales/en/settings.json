@@ -91,7 +91,34 @@
       "archiveSuccess": "Category archived.",
       "unarchiveSuccess": "Category unarchived.",
       "archivedTitle": "Archived",
-      "archivedDescription": "Archived categories are hidden from the calendar dropdown but their data is preserved."
+      "archivedDescription": "Archived categories are hidden from the calendar dropdown but their data is preserved.",
+      "icons": {
+        "dumbbell": "Dumbbell",
+        "running": "Running",
+        "cycling": "Cycling",
+        "swimming": "Swimming",
+        "cardio": "Cardio",
+        "hiit": "HIIT",
+        "climbing": "Climbing",
+        "yoga": "Yoga",
+        "martialArts": "Martial Arts",
+        "competition": "Competition",
+        "ballSports": "Ball Sports",
+        "timedWorkout": "Timed Workout",
+        "powerTraining": "Power Training",
+        "precision": "Precision",
+        "breathing": "Breathing",
+        "coldExposure": "Cold Exposure",
+        "sprint": "Sprint",
+        "restDay": "Rest Day",
+        "stretching": "Stretching",
+        "other": "Other"
+      },
+      "defaults": {
+        "run": "Run",
+        "workout": "Workout",
+        "personalTraining": "Personal Training"
+      }
     },
     "personalInfo": {
       "title": "Personal Information",

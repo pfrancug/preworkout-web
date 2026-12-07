@@ -15,11 +15,17 @@
     "peopleLoadError": "Nie udało się wczytać osób. Spróbuj ponownie.",
     "success": "Sukces",
     "yes": "Tak",
-    "no": "Nie"
+    "no": "Nie",
+    "loadError": "Nie udało się wczytać danych. Spróbuj ponownie.",
+    "retry": "Spróbuj ponownie",
+    "close": "Zamknij",
+    "sidebar": "Panel boczny",
+    "mobileSidebarDescription": "Pokazuje panel boczny na urządzeniach mobilnych.",
+    "toggleSidebar": "Przełącz panel boczny"
   },
   "app": {
     "name": "PreWorkout",
-    "tagline": "Fuel Your Gains"
+    "tagline": "Paliwo dla Twoich postępów"
   },
   "nav": {
     "tracking": "Śledzenie",

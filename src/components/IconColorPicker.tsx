@@ -65,13 +65,13 @@ export const IconColorPicker = ({
         </p>
 
         <div className={'grid grid-cols-5 gap-2'}>
-          {AVAILABLE_ICONS.map(({ id, icon: Icon, label }) => (
+          {AVAILABLE_ICONS.map(({ id, icon: Icon, labelKey }) => (
             // Intentionally does NOT close the popover — users often pick
             // an icon and then switch the color, so keeping it open avoids
             // having to re-open the picker.
             <button
               key={id}
-              title={label}
+              title={t(labelKey)}
               type={'button'}
               className={cn(
                 'flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border transition-colors hover:bg-accent',

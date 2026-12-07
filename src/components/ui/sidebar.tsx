@@ -26,6 +26,7 @@ import { cva } from 'class-variance-authority';
 import { PanelLeftIcon } from 'lucide-react';
 import { Slot } from 'radix-ui';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { SidebarContext, useSidebar } from './sidebar-context';
 
@@ -152,6 +153,7 @@ const Sidebar = ({
   collapsible?: 'offcanvas' | 'icon' | 'none';
 }) => {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  const { t } = useTranslation();
 
   if (collapsible === 'none') {
     return (
@@ -186,10 +188,10 @@ const Sidebar = ({
           }
         >
           <SheetHeader className={'sr-only'}>
-            <SheetTitle>{'Sidebar'}</SheetTitle>
+            <SheetTitle>{t('common.sidebar')}</SheetTitle>
 
             <SheetDescription>
-              {'Displays the mobile sidebar.'}
+              {t('common.mobileSidebarDescription')}
             </SheetDescription>
           </SheetHeader>
 
@@ -256,6 +258,7 @@ const SidebarTrigger = ({
   ...props
 }: ComponentProps<typeof Button>) => {
   const { toggleSidebar } = useSidebar();
+  const { t } = useTranslation();
 
   return (
     <Button
@@ -272,22 +275,23 @@ const SidebarTrigger = ({
     >
       <PanelLeftIcon />
 
-      <span className={'sr-only'}>{'Toggle Sidebar'}</span>
+      <span className={'sr-only'}>{t('common.toggleSidebar')}</span>
     </Button>
   );
 };
 
 const SidebarRail = ({ className, ...props }: ComponentProps<'button'>) => {
   const { toggleSidebar } = useSidebar();
+  const { t } = useTranslation();
 
   return (
     <button
-      aria-label={'Toggle Sidebar'}
+      aria-label={t('common.toggleSidebar')}
       data-sidebar={'rail'}
       data-slot={'sidebar-rail'}
       onClick={toggleSidebar}
       tabIndex={-1}
-      title={'Toggle Sidebar'}
+      title={t('common.toggleSidebar')}
       className={cn(
         'hover:after:bg-sidebar-border absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] sm:flex',
         'in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize',

@@ -30,7 +30,7 @@
       "ai": {
         "title": "Asystent AI",
         "description": "Wybierz, kto odpowiada w czacie: xAI Grok (chmura) albo lokalny model przez Ollamę (dane zostają na tym komputerze).",
-        "noFallback": "Nie ma automatycznego przełączania: gdy wybrany provider jest niedostępny, czat pokaże błąd.",
+        "noFallback": "Nie ma automatycznego przełączania: gdy wybrany dostawca jest niedostępny, czat pokaże błąd.",
         "ready": "Gotowe",
         "readyLocal": "Gotowe ({{url}})",
         "installed": "Pobrane modele: {{models}}",
@@ -91,7 +91,34 @@
       "archiveSuccess": "Kategoria zarchiwizowana.",
       "unarchiveSuccess": "Kategoria przywrócona.",
       "archivedTitle": "Zarchiwizowane",
-      "archivedDescription": "Zarchiwizowane kategorie są ukryte w kalendarzu, ale ich dane są zachowane."
+      "archivedDescription": "Zarchiwizowane kategorie są ukryte w kalendarzu, ale ich dane są zachowane.",
+      "icons": {
+        "dumbbell": "Hantle",
+        "running": "Bieganie",
+        "cycling": "Jazda na rowerze",
+        "swimming": "Pływanie",
+        "cardio": "Cardio",
+        "hiit": "HIIT",
+        "climbing": "Wspinaczka",
+        "yoga": "Joga",
+        "martialArts": "Sztuki walki",
+        "competition": "Zawody",
+        "ballSports": "Sporty z piłką",
+        "timedWorkout": "Trening na czas",
+        "powerTraining": "Trening siłowy",
+        "precision": "Precyzja",
+        "breathing": "Oddychanie",
+        "coldExposure": "Ekspozycja na zimno",
+        "sprint": "Sprint",
+        "restDay": "Dzień odpoczynku",
+        "stretching": "Rozciąganie",
+        "other": "Inne"
+      },
+      "defaults": {
+        "run": "Bieg",
+        "workout": "Trening",
+        "personalTraining": "Trening personalny"
+      }
     },
     "personalInfo": {
       "title": "Dane osobowe",

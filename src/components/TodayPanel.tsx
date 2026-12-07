@@ -19,7 +19,11 @@ import { Input } from '@components/ui/input';
 import { Label } from '@components/ui/label';
 import { Switch } from '@components/ui/switch';
 import { Textarea } from '@components/ui/textarea';
-import { ACTIVITY_COLOR_MAP, DEFAULT_CATEGORIES } from '@constants/activities';
+import {
+  ACTIVITY_COLOR_MAP,
+  DEFAULT_CATEGORIES,
+  getActivityCategoryDisplayName,
+} from '@constants/activities';
 import { EM_DASH } from '@constants/display';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useDataSet } from '@contexts/useDataSet';
@@ -345,7 +349,7 @@ export const TodayPanel = () => {
               <button
                 key={entry.id}
                 onClick={() => toggleActivity(entry.activityId!)}
-                title={category.name}
+                title={getActivityCategoryDisplayName(category.name, t)}
                 type={'button'}
                 className={
                   'flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors hover:opacity-80'
@@ -357,7 +361,7 @@ export const TodayPanel = () => {
               >
                 <ActivityIcon className={'h-4 w-4'} iconId={category.icon} />
 
-                <span>{category.name}</span>
+                <span>{getActivityCategoryDisplayName(category.name, t)}</span>
 
                 <X className={'ml-0.5 h-3 w-3 opacity-60'} />
               </button>
@@ -394,7 +398,9 @@ export const TodayPanel = () => {
                       }}
                     />
 
-                    <span>{category.name}</span>
+                    <span>
+                      {getActivityCategoryDisplayName(category.name, t)}
+                    </span>
                   </DropdownMenuItem>
                 ))}
 

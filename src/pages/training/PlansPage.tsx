@@ -23,7 +23,7 @@ export const PlansPage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { activePersonId } = useActivePerson();
-  const { plans, loading } = usePlans();
+  const { plans, loading, error, retry } = usePlans();
   const { active: planJobs, jobs: recentPlanJobs } = useAiJobs('create-plan');
   const [toDelete, setToDelete] = useState<ITrainingPlanSummary | null>(null);
   const generating = planJobs.length > 0;
@@ -84,7 +84,16 @@ export const PlansPage = () => {
         />
       )}
 
-      {!loading && plans.length === 0 && !generating && (
+      {error && (
+        <div className={'flex items-center gap-3'}>
+          <p className={'text-sm text-destructive'}>{t('common.loadError')}</p>
+          <Button onClick={() => void retry()} size={'sm'} variant={'outline'}>
+            {t('common.retry')}
+          </Button>
+        </div>
+      )}
+
+      {!loading && !error && plans.length === 0 && !generating && (
         <p className={'text-sm text-muted-foreground'}>
           {t('training.plans.empty')}
         </p>

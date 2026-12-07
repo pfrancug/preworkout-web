@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "build:vercel": "node scripts/build-vercel.mjs",
     "compare:models": "tsx scripts/compare-models.ts",
+    "db:backup": "tsx scripts/backup-data.ts",
     "db:cloud": "tsx scripts/cloud-db.ts",
     "db:usage": "tsx scripts/turso-usage.ts",
     "dev": "vite",

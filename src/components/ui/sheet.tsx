@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import { cn } from '@lib/utils';
 import { XIcon } from 'lucide-react';
 import { Dialog as SheetPrimitive } from 'radix-ui';
+import { useTranslation } from 'react-i18next';
 
 const Sheet = ({ ...props }: ComponentProps<typeof SheetPrimitive.Root>) => {
   return <SheetPrimitive.Root data-slot={'sheet'} {...props} />;
@@ -52,6 +53,8 @@ const SheetContent = ({
   side?: 'top' | 'right' | 'bottom' | 'left';
   showCloseButton?: boolean;
 }) => {
+  const { t } = useTranslation();
+
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -82,7 +85,7 @@ const SheetContent = ({
           >
             <XIcon className={'size-4'} />
 
-            <span className={'sr-only'}>{'Close'}</span>
+            <span className={'sr-only'}>{t('common.close')}</span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Content>

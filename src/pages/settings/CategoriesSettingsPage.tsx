@@ -19,6 +19,7 @@ import {
   ACTIVITY_COLOR_MAP,
   ACTIVITY_COLORS,
   DEFAULT_CATEGORIES,
+  getActivityCategoryDisplayName,
 } from '@constants/activities';
 import { useActivePerson } from '@contexts/useActivePerson';
 import {
@@ -295,7 +296,7 @@ export const CategoriesSettingsPage = () => {
                   </div>
 
                   <span className={'flex-1 text-sm font-medium'}>
-                    {category.name}
+                    {getActivityCategoryDisplayName(category.name, t)}
                   </span>
 
                   <Button
@@ -419,7 +420,7 @@ export const CategoriesSettingsPage = () => {
                   </div>
 
                   <span className={'flex-1 text-sm font-medium'}>
-                    {category.name}
+                    {getActivityCategoryDisplayName(category.name, t)}
                   </span>
 
                   <Badge variant={'outline'}>

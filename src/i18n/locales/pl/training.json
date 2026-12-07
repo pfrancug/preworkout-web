@@ -283,7 +283,7 @@
       "title": "Szybki zapis",
       "description": "Wklej notatki z treningu tak, jak je zapisujesz — model AI odczyta literówki i skróty, znajdzie każde ćwiczenie w bibliotece, a Ty sprawdzisz wynik, zanim trafi do edytora treningu.",
       "notes": "Notatki z treningu",
-      "placeholder": "9.11.2026 2:30h\nchest to bar pullups 8,8,8 - 3min\npullover + straight bar dips 6,6,6 - 3 min\nfree handstand session - floor / paralettes - 45 minutes session\ntransition freestyle, 1 rep: l-sit pullup -> pull-over -> straight bar dip -> tuck front lever",
+      "placeholder": "9.11.2026 2:30h\nchest to bar pullups 8,8,8 - 3min\npullover + straight bar dips 6,6,6 - 3 min\nwolna sesja stania na rękach - podłoga / paraletki - 45 minutes session\nprzejście freestyle, 1 powt.: l-sit pullup -> pull-over -> straight bar dip -> tuck front lever",
       "hint": "Pierwsza linia: data (D.M.RRRR) i czas trwania. „8,8,8” = serie, „ - 3min” = przerwa, „A + B” = superseria, „A -> B” = jedna seria-kombinacja, „45 minutes session” = blok na czas.",
       "parse": "Odczytaj notatki",
       "parsing": "{{model}} czyta notatki i szuka ćwiczeń w bibliotece…",
