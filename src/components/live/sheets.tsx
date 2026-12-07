@@ -135,11 +135,11 @@ export const ExercisesSheet = ({
       >
         <div className={'flex items-center gap-1 pr-1.5'}>
           <button
+            onClick={() => setExpanded(isOpen ? null : id)}
+            type={'button'}
             className={
               'flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-left'
             }
-            onClick={() => setExpanded(isOpen ? null : id)}
-            type={'button'}
           >
             {status === 'done' ? (
               <span

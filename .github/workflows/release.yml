@@ -26,7 +26,7 @@ jobs:
 
           tag = os.environ["TAG_NAME"]
           version = tag[1:] if tag.startswith("v") else tag
-          changelog = Path("CHANGELOG.md")
+          changelog = Path("changelog.md")
           notes = Path("release-notes.md")
           text = changelog.read_text(encoding="utf-8") if changelog.exists() else ""
           pattern = r"^## \[" + re.escape(version) + r"\][^\n]*\n(.*?)(?=^## \[|\Z)"

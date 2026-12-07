@@ -3,7 +3,7 @@
  * Writes a Build Output API v3 tree to `.vercel/output/`:
  *   static/              Vite SPA (built with VITE_AI_ENABLED=false)
  *   functions/api.func/  the Hono API (server/vercel.ts bundled by esbuild)
- *                        + db/migrations + docs/coach + the native `libsql` package
+ *                        + db/migrations + server/ai/coach-notes + the native `libsql` package
  *   config.json          routes: files, /api/* + /.well-known/oauth-* -> function, rest -> index.html
  * Cloud AI is xAI (never Ollama) when AI_ENABLED=true. Docs: docs/deploy-vercel.md
  */
@@ -56,7 +56,7 @@ await build({
 cpSync(join(root, 'db', 'migrations'), join(func, 'migrations'), {
   recursive: true,
 });
-cpSync(join(root, 'docs', 'coach'), join(func, 'docs', 'coach'), {
+cpSync(join(root, 'server', 'ai', 'coach-notes'), join(func, 'coach-notes'), {
   recursive: true,
 });
 
@@ -105,7 +105,7 @@ writeFileSync(
   JSON.stringify(
     {
       handler: 'index.mjs',
-      includeFiles: ['docs/coach/**'],
+      includeFiles: ['coach-notes/**'],
       launcherType: 'Nodejs',
       maxDuration: 300, // Hobby Fluid compute max (chat + tools can exceed 60s)
       // Turso primary is aws-eu-central-1; pin next to it (and to PL users).

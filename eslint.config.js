@@ -41,6 +41,9 @@ const baseRules = {
 
 export default defineConfig([
   {
+    ignores: ['.vercel/output/**', 'dist/**'],
+  },
+  {
     files: ['src/**/*.{ts,tsx}'],
     extends: [
       js.configs.recommended,

@@ -16,7 +16,7 @@ export interface AiTaskConfig {
   output: 'stream' | 'object';
   /** What code computes and hands to the model before it is called */
   prefetch: string[];
-  /** Coach method notes (docs/coach) added to the prompt */
+  /** Coach method notes (server/ai/coach-notes) added to the prompt */
   coach: CoachTopic[];
   /** Where the result is saved */
   savedTo: string;

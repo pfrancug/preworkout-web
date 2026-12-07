@@ -35,3 +35,7 @@ backups/
 
 # Generated Turso usage reports
 reports/
+
+# Local-only documentation and agent notes (kept on disk, not tracked)
+docs/
+.agents/

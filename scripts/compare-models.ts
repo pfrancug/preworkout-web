@@ -9,7 +9,7 @@
  *   --xai               also run the xAI model (needs XAI_API_KEY)
  *   --only id1,id2      only these scenario ids
  *   --person <id>       person id (default: the first person)
- *   --out <file>        report path (default: data/model-comparison-<time>.md)
+ *   --out <file>        report path (default: docs/research/model-comparison-<time>.md)
  *
  * The database is opened read-only: nothing is saved (reports and proposals
  * are only printed into the report). Each model is loaded by Ollama in turn,
@@ -19,8 +19,8 @@ import type { LanguageModel } from 'ai';
 
 import { createXai } from '@ai-sdk/xai';
 import { Output, stepCountIs, streamText } from 'ai';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 
 import { buildSystemPrompt } from '../server/ai/context.ts';
 import { proposalSchema } from '../server/ai/planAdjust.ts';
@@ -260,7 +260,7 @@ db.close();
 const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
 const out = resolve(
   projectRoot,
-  arg('out') ?? `data/model-comparison-${stamp}.md`,
+  arg('out') ?? `docs/research/model-comparison-${stamp}.md`,
 );
 const lines: string[] = [
   `# Model comparison ${new Date().toLocaleString('pl-PL')}`,
@@ -297,5 +297,6 @@ for (const s of scenarios) {
     );
   }
 }
+mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, `${lines.join('\n')}\n`, 'utf8');
 console.log(`\nRaport / report: ${out}`);

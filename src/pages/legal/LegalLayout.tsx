@@ -70,24 +70,24 @@ export const LegalLayout = ({
               {'·\r'}
             </span>
             <button
+              onClick={() => onLang('pl')}
+              type={'button'}
               className={
                 lang === 'pl'
                   ? 'font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
               }
-              onClick={() => onLang('pl')}
-              type={'button'}
             >
               {'PL\r'}
             </button>
             <button
+              onClick={() => onLang('en')}
+              type={'button'}
               className={
                 lang === 'en'
                   ? 'font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
               }
-              onClick={() => onLang('en')}
-              type={'button'}
             >
               {'EN\r'}
             </button>

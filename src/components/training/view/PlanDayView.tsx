@@ -65,11 +65,11 @@ export const PlanDayView = ({
     <div className={'rounded-xl border border-border/50'}>
       <div className={'flex items-center gap-1 pr-1.5'}>
         <button
+          onClick={() => setOpen((value) => !value)}
+          type={'button'}
           className={
             'flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-left'
           }
-          onClick={() => setOpen((value) => !value)}
-          type={'button'}
         >
           <ChevronDown
             className={cn(

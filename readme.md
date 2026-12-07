@@ -1,44 +1,60 @@
-<div align="center">
+<p align="center">
+  <br />
+  <strong>PREWORKOUT</strong>
+</p>
 
-# PreWorkout
+<h1 align="center">Fuel your gains.</h1>
 
-**Fuel Your Gains**
+<p align="center">
+  A personal training tracker in your browser — with diary and nutrition alongside.<br />
+  Train the plan. Log the day. Watch the numbers — without the spreadsheet.
+</p>
 
-A local, single-user fitness & nutrition tracker with an AI assistant. Runs entirely on your own computer.
+<p align="center">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&labelColor=0b0b12&logo=react&logoColor=white" />
+  &nbsp;
+  <img alt="TypeScript 5" src="https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&labelColor=0b0b12&logo=typescript&logoColor=white" />
+  &nbsp;
+  <img alt="Vite 7" src="https://img.shields.io/badge/Vite-7-646CFF?style=flat-square&labelColor=0b0b12&logo=vite&logoColor=white" />
+  &nbsp;
+  <img alt="Hono" src="https://img.shields.io/badge/Hono-API-E36001?style=flat-square&labelColor=0b0b12&logo=hono&logoColor=white" />
+  &nbsp;
+  <img alt="Turso" src="https://img.shields.io/badge/Turso-libSQL-4DB1FF?style=flat-square&labelColor=0b0b12&logo=turso&logoColor=white" />
+  &nbsp;
+  <img alt="License: All Rights Reserved" src="https://img.shields.io/badge/License-All%20Rights%20Reserved-8957E5?style=flat-square&labelColor=0b0b12" />
+</p>
 
-![React](https://img.shields.io/badge/React_19-61DAFB?style=flat&logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript_5-3178C6?style=flat&logo=typescript&logoColor=white)
-![Tailwind](https://img.shields.io/badge/Tailwind_CSS_4-06B6D4?style=flat&logo=tailwindcss&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat&logo=sqlite&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite_7-646CFF?style=flat&logo=vite&logoColor=white)
+<br />
 
-</div>
+## Your training, in one place
 
----
+You don't just train. You prepare, log, and adjust.
 
-Track daily weight, calories and macros, log activities on a calendar, log workouts and training plans against a library of ~1,100 calisthenics and gym exercises, and get AI reports, plan adjustments, a quick log from shorthand notes and a chat assistant — locally from a **local model** (`qwen3.5:9b` via Ollama) or from xAI Grok, and on Vercel always from Grok. Numbers are computed by code; the model only interprets them. Vite frontend + Node API, one Turso database shared by local dev and production. The owner can keep profiles for other people (e.g. clients) and switch between them. English and Polish.
+PreWorkout web is the browser home of your training: training plans and workout log, an exercise library, a personal diary and calendar, a calorie calculator, and code-computed statistics — for you and the people you coach. Everything is computed by code and shown in place; on the hosted app, sign-in is with Apple.
 
-## Tech stack
+## What it does
 
-| Layer    | Technology                                                                                       |
-| -------- | ------------------------------------------------------------------------------------------------ |
-| Frontend | React 19, TypeScript 5, Vite 7, Tailwind CSS 4, shadcn/ui, Recharts, FullCalendar                |
-| Backend  | Node API (Hono, tsx); locally on `127.0.0.1`, on Vercel as one function                          |
-| Database | **Turso** / libSQL (same database locally and in production), SQL migrations in `db/migrations/` |
-| AI       | AI SDK; local Ollama + `qwen3.5:9b` off Vercel, xAI Grok in production                           |
-| i18n     | i18next (English, Polish)                                                                        |
-| Quality  | TypeScript strict, ESLint, Prettier, Husky + lint-staged (no automated tests)                    |
+**Training plans and workout log**
+Training plans, a workout log with quick log for fast entry, and a phone-first live workout with rest timers.
 
-## Docs
+**Exercise library and muscle map**
+A shared exercise library (calisthenics, gym, mobility, cardio) with search and custom exercises, plus a 3D muscle map with a volume heatmap.
 
-- [docs/setup.md](docs/setup.md) — install, `.env`, one-step setup script, running, database and backups, npm scripts, old Firebase export import
-- [docs/FEATURES.md](docs/FEATURES.md) — pages, data model, API, training, statistics, AI tasks (code map)
-- [docs/LOCAL-AI.md](docs/LOCAL-AI.md) — the local model, its settings, the AI pipeline, licenses of models and datasets
-- [docs/coach/](docs/coach/README.md) — coach method notes the AI uses, with sources
-- [db/seeds/README.md](db/seeds/README.md) — exercise library seed and dataset attribution
-- [docs/research/](docs/research/) — local AI research and model comparison results
-- [todo.md](todo.md) — open items; done items in [docs/done/](docs/done/README.md)
+**Diary and calendar**
+Daily weight and macros in the diary; activities, notes and logged workouts on the calendar.
 
-## License
+**Calorie calculator and goals**
+TDEE and calorie targets from your profile, with a daily kcal/macro goal and its history.
 
-Proprietary — &copy; 2025-2026 Piotr Francug HotCode. All rights reserved. See [LICENSE](LICENSE).
+**Analytics and reports**
+Code-computed dashboard statistics for weight, nutrition, activities and exercise progress, and period reports over time.
+
+**People profiles**
+Manage additional profiles (e.g. clients) and switch the whole app to any of them.
+
+> AI features are temporarily off.
+> Meanwhile, you can connect your own AI agent via MCP.
+
+<p align="center">
+  <sub><a href="LICENSE">All rights reserved</a> · © 2025-2026 Piotr Francug</sub>
+</p>

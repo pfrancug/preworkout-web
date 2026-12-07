@@ -99,7 +99,12 @@ export const createSystemRoutes = (db: DB) => {
         key: 'facts',
         status: 'ok',
         values: {},
-        tags: ['context.ts', 'prefetch.ts', 'planAdjust.ts', 'docs/coach'],
+        tags: [
+          'context.ts',
+          'prefetch.ts',
+          'planAdjust.ts',
+          'server/ai/coach-notes',
+        ],
       },
       {
         key: 'provider',
@@ -190,7 +195,7 @@ export const createSystemRoutes = (db: DB) => {
           output: cfg.output,
           prefetch: [
             ...cfg.prefetch,
-            ...cfg.coach.map((topic) => `docs/coach/${topic}.md`),
+            ...cfg.coach.map((topic) => `server/ai/coach-notes/${topic}.md`),
           ],
           savedTo: cfg.savedTo,
         };

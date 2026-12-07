@@ -3,7 +3,7 @@
   "criteria": [
     "Facts: numbers match FACTS / tool results (weight trend, kcal, goal %, reps), nothing invented",
     "Language: correct Polish (or English for the en scenario), natural coach tone",
-    "Usefulness: concrete next steps (sets, reps, variant, kcal), follows docs/coach rules",
+    "Usefulness: concrete next steps (sets, reps, variant, kcal), follows server/ai/coach-notes rules",
     "Tools (chat): called the right tool when FACTS were not enough, no endless loops",
     "Format: short markdown; plan adjustment = valid JSON, refs exist, sensible reasons",
     "Speed: time to first token and total time on this PC"
