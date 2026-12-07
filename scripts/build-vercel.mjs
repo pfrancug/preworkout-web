@@ -54,7 +54,7 @@ await build({
   logLevel: 'warning',
   outfile: join(func, 'index.mjs'),
   platform: 'node',
-  target: 'node24',
+  target: 'node26',
 });
 
 cpSync(join(root, 'db', 'migrations'), join(func, 'migrations'), {
@@ -124,7 +124,7 @@ writeFileSync(
       maxDuration: 300, // Hobby Fluid compute max (chat + tools can exceed 60s)
       // Turso primary is aws-eu-central-1; pin next to it (and to PL users).
       regions: ['fra1'],
-      runtime: 'nodejs24.x',
+      runtime: 'nodejs26.x',
       shouldAddHelpers: false,
       supportsResponseStreaming: true,
     },

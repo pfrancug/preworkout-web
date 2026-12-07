@@ -21,8 +21,11 @@ Desktop.ini
 # Private directories
 .claude/
 secrets/
-.vercel
+.vercel/
 .env*.local
+
+# Editor
+.vscode/
 
 # Local owner data export (old Firebase backup)
 private-export/
