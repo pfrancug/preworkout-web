@@ -5,7 +5,7 @@
  *   POST /api/people/:personId/proposals/:id/accept      body {indexes?: number[]}
  *   POST /api/people/:personId/proposals/:id/reject
  */
-import type { DB } from '../../db.ts';
+import type { Client } from '@libsql/client';
 import type { Context, Hono } from 'hono';
 
 import { Output, streamText } from 'ai';
@@ -44,7 +44,7 @@ const adjustRequestSchema = z.object({
 const USER_MESSAGE =
   'Propose the plan changes now, as JSON matching the schema.';
 
-export const registerProposalRoutes = (person: PersonApp, db: DB) => {
+export const registerProposalRoutes = (person: PersonApp, client: Client) => {
   // Plans are TODO: AI plan adjustment is off (plans stay viewable / editable).
   person.use('/plans/:planId/ai/adjust', async (c, next) =>
     PLANS_IN_USE
@@ -62,8 +62,10 @@ export const registerProposalRoutes = (person: PersonApp, db: DB) => {
       : c.json({ error: 'Plan adjustment is disabled' }, 403),
   );
 
-  person.get('/plans/:planId/proposals', (c) =>
-    c.json(listProposals(db, c.get('personId'), c.req.param('planId'))),
+  person.get('/plans/:planId/proposals', async (c) =>
+    c.json(
+      await listProposals(client, c.get('personId'), c.req.param('planId')),
+    ),
   );
 
   person.post('/plans/:planId/ai/adjust', async (c) => {
@@ -75,7 +77,7 @@ export const registerProposalRoutes = (person: PersonApp, db: DB) => {
     }
     const body = parsed.data;
     const personId = c.get('personId');
-    const plan = getPlan(db, personId, c.req.param('planId'));
+    const plan = await getPlan(client, personId, c.req.param('planId'));
     if (!plan) {
       return c.json({ error: 'Plan not found' }, 404);
     }
@@ -83,7 +85,7 @@ export const registerProposalRoutes = (person: PersonApp, db: DB) => {
       return c.json({ error: 'The plan has no days yet' }, 400);
     }
 
-    const existing = runningJob(db, personId, 'plan-adjust');
+    const existing = await runningJob(client, personId, 'plan-adjust');
     if (existing && existing.planId === plan.id) {
       return c.json(
         { error: 'A plan adjustment is already running', job: existing },
@@ -101,7 +103,7 @@ export const registerProposalRoutes = (person: PersonApp, db: DB) => {
       throw error;
     }
 
-    const job = createJob(db, personId, {
+    const job = await createJob(client, personId, {
       kind: 'plan-adjust',
       lang: body.lang,
       provider: resolved.provider,
@@ -118,7 +120,7 @@ export const registerProposalRoutes = (person: PersonApp, db: DB) => {
             days: null,
           })
         : resolveRange({ days: RESULTS_DAYS });
-    const facts = adjustmentFacts(db, personId, plan, range);
+    const facts = await adjustmentFacts(client, personId, plan, range);
 
     return aiSseResponse({
       resolved,
@@ -139,7 +141,7 @@ export const registerProposalRoutes = (person: PersonApp, db: DB) => {
           maxRetries: 0,
           abortSignal,
         }),
-      onComplete: (text) => {
+      onComplete: async (text) => {
         let json: unknown;
         try {
           json = JSON.parse(text);
@@ -152,16 +154,21 @@ export const registerProposalRoutes = (person: PersonApp, db: DB) => {
             'The model answer did not match the proposal schema; try again.',
           );
         }
-        const result = resolveProposal(db, plan, output.data, c.get('userId'));
+        const result = await resolveProposal(
+          client,
+          plan,
+          output.data,
+          c.get('userId'),
+        );
 
-        const proposal = saveProposal(db, personId, plan, {
+        const proposal = await saveProposal(client, personId, plan, {
           provider: resolved.provider,
           model: resolved.modelId,
           lang: body.lang.slice(0, 5),
           instructions: body.instructions ?? '',
           ...result,
         });
-        finishJob(db, personId, job.id, {
+        await finishJob(client, personId, job.id, {
           status: 'done',
           planId: plan.id,
           proposalId: String(proposal.id),
@@ -169,10 +176,10 @@ export const registerProposalRoutes = (person: PersonApp, db: DB) => {
 
         return { proposal };
       },
-      onSettled: ({ error }) => {
-        const current = getJob(db, personId, job.id);
+      onSettled: async ({ error }) => {
+        const current = await getJob(client, personId, job.id);
         if (current && current.status === 'running') {
-          finishJob(db, personId, job.id, {
+          await finishJob(client, personId, job.id, {
             status: error ? 'error' : 'done',
             error: error ? errorMessage(error) : null,
             planId: plan.id,
@@ -189,8 +196,8 @@ export const registerProposalRoutes = (person: PersonApp, db: DB) => {
     const indexes = Array.isArray(raw.indexes)
       ? raw.indexes.filter((i): i is number => Number.isInteger(i))
       : undefined;
-    const result = decideProposal(
-      db,
+    const result = await decideProposal(
+      client,
       c.get('personId') as string,
       Number(c.req.param('id')),
       { accept, indexes },

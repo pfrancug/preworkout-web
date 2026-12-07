@@ -1,7 +1,8 @@
 /** Training frequency from calendar activities + the workout log (no double counting). */
 import type { IDateRange, ITrainingSummary } from '../../shared/analytics.ts';
-import type { DB } from '../db.ts';
+import type { Executor } from '../sql.ts';
 
+import { queryAll } from '../sql.ts';
 import { diffDays, mean, round } from './dates.ts';
 
 interface ActivityRow {
@@ -20,14 +21,14 @@ interface WorkoutRow {
  * where a workout linked to an entry counts once (as the workout). Name =
  * category name, custom name, or "Workout".
  */
-export const calendarActivities = (
-  db: DB,
+export const calendarActivities = async (
+  client: Executor,
   personId: string,
   range: IDateRange,
-): ActivityRow[] =>
-  db
-    .prepare(
-      `SELECT e.date, COALESCE(c.name, e.name, e.activity_id) AS name
+): Promise<ActivityRow[]> =>
+  queryAll<ActivityRow>(
+    client,
+    `SELECT e.date, COALESCE(c.name, e.name, e.activity_id) AS name
        FROM calendar_entries e
        LEFT JOIN activity_categories c
          ON c.person_id = e.person_id AND c.id = e.activity_id
@@ -47,21 +48,21 @@ export const calendarActivities = (
        WHERE w.person_id = @personId
          AND COALESCE(e.date, w.date) BETWEEN @from AND @to
        ORDER BY date`,
-    )
-    .all({ personId, from: range.from, to: range.to }) as ActivityRow[];
+    { personId, from: range.from, to: range.to },
+  );
 
-export const trainingSummary = (
-  db: DB,
+export const trainingSummary = async (
+  client: Executor,
   personId: string,
   range: IDateRange,
-): ITrainingSummary => {
-  const activities = calendarActivities(db, personId, range);
-  const workouts = db
-    .prepare(
-      `SELECT date, duration_min, rpe FROM workout_sessions
+): Promise<ITrainingSummary> => {
+  const activities = await calendarActivities(client, personId, range);
+  const workouts = await queryAll<WorkoutRow>(
+    client,
+    `SELECT date, duration_min, rpe FROM workout_sessions
        WHERE person_id = ? AND date BETWEEN ? AND ? ORDER BY date`,
-    )
-    .all(personId, range.from, range.to) as WorkoutRow[];
+    [personId, range.from, range.to],
+  );
 
   const counts = new Map<string, number>();
   for (const a of activities) {

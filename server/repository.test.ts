@@ -72,14 +72,13 @@ const useDbFile = (path: string): void => {
   delete process.env.DATABASE_EMBEDDED_REPLICA;
 };
 
-beforeAll(() => {
+beforeAll(async () => {
   originalDbUrl = process.env.DATABASE_URL;
   templateDir = mkdtempSync(join(tmpdir(), 'preworkout-repository-template-'));
   templatePath = join(templateDir, 'template.db');
   useDbFile(templatePath);
-  const template = openDatabase();
+  const template = await openDatabase();
   template.client.close();
-  template.db.close();
 }, 60_000);
 
 afterAll(async () => {
@@ -101,7 +100,7 @@ beforeEach(async () => {
   const path = join(fixtureDir, 'test.db');
   copyFileSync(templatePath!, path);
   useDbFile(path);
-  const result = openDatabase();
+  const result = await openDatabase();
   opened = result;
   await result.client.execute({
     sql: 'INSERT INTO users (id) VALUES (?)',
@@ -111,7 +110,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   opened?.client.close();
-  opened?.db.close();
   opened = null;
   if (fixtureDir) {
     const dir = fixtureDir;

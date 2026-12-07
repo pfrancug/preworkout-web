@@ -8,7 +8,6 @@
  * 401 with `WWW-Authenticate: Bearer resource_metadata=...` (RFC 9728).
  * Output is compact Markdown (no ids) to keep token use low.
  */
-import type { DB } from './db.ts';
 import type { Client } from '@libsql/client';
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -94,7 +93,7 @@ const ageFromBirthDate = (birthDate: string | null): number | null => {
   return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
 };
 
-const buildServer = (db: DB, client: Client, userId: string): McpServer => {
+const buildServer = (client: Client, userId: string): McpServer => {
   const personOf = async (): Promise<string> => {
     const people = await listPeople(client, userId);
     const person = people.find((item) => item.isOwner) ?? people[0];
@@ -134,8 +133,8 @@ const buildServer = (db: DB, client: Client, userId: string): McpServer => {
     },
     async ({ from, to, limit, includeHealth }) => {
       const personId = await personOf();
-      const log = exportWorkoutsMarkdown(
-        db,
+      const log = await exportWorkoutsMarkdown(
+        client,
         personId,
         from ?? null,
         to ?? null,
@@ -147,7 +146,7 @@ const buildServer = (db: DB, client: Client, userId: string): McpServer => {
       const end = to ?? today();
 
       return text(
-        `${log}\n\n${healthWorkoutsMarkdown(db, personId, from ?? addDays(end, -29), end)}`,
+        `${log}\n\n${await healthWorkoutsMarkdown(client, personId, from ?? addDays(end, -29), end)}`,
       );
     },
   );
@@ -168,8 +167,8 @@ const buildServer = (db: DB, client: Client, userId: string): McpServer => {
       const personId = await personOf();
 
       return text(
-        diaryMarkdown(
-          db,
+        await diaryMarkdown(
+          client,
           personId,
           await getDiary(client, personId),
           from ?? addDays(end, -13),
@@ -195,8 +194,8 @@ const buildServer = (db: DB, client: Client, userId: string): McpServer => {
       const personId = await personOf();
 
       return text(
-        weightMarkdown(
-          db,
+        await weightMarkdown(
+          client,
           personId,
           await getDiary(client, personId),
           from ?? addDays(end, -89),
@@ -225,8 +224,8 @@ const buildServer = (db: DB, client: Client, userId: string): McpServer => {
       const end = to ?? today();
 
       return text(
-        stepsMarkdown(
-          db,
+        await stepsMarkdown(
+          client,
           await personOf(),
           from ?? addDays(end, -13),
           end,
@@ -245,7 +244,7 @@ const buildServer = (db: DB, client: Client, userId: string): McpServer => {
     },
     async () => {
       const personId = await personOf();
-      const goal = getGoal(db, personId);
+      const goal = await getGoal(client, personId);
       const settings = await getSettings(client, personId);
       const lines = ['# Cele i profil'];
       const current = goal ? goalText(goal) : null;
@@ -254,7 +253,7 @@ const buildServer = (db: DB, client: Client, userId: string): McpServer => {
           ? `Cel dzienny: ${current} (od ${goal?.updatedAt.slice(0, 10)})`
           : 'Cel dzienny: nie ustawiony',
       );
-      const history = goalHistory(db, personId).slice(-5);
+      const history = (await goalHistory(client, personId)).slice(-5);
       if (history.length > 1) {
         lines.push('Zmiany celu:');
         for (const item of history) {
@@ -313,10 +312,10 @@ const buildServer = (db: DB, client: Client, userId: string): McpServer => {
       },
       annotations: readOnly,
     },
-    ({ names, query, details, limit }) => {
-      const all = listExercises(db, userId);
+    async ({ names, query, details, limit }) => {
+      const all = await listExercises(client, userId);
       const byId = new Map(all.map((exercise) => [exercise.id, exercise]));
-      const hidden = new Set(listHiddenExerciseIds(db, userId));
+      const hidden = new Set(await listHiddenExerciseIds(client, userId));
       const key = (value: string) => value.trim().toLowerCase();
       let matches: typeof all;
       const missing: string[] = [];
@@ -411,7 +410,7 @@ const buildServer = (db: DB, client: Client, userId: string): McpServer => {
   return server;
 };
 
-export const createMcpRoutes = (db: DB, client: Client) => {
+export const createMcpRoutes = (client: Client) => {
   const routes = new Hono();
 
   routes.use(
@@ -448,7 +447,7 @@ export const createMcpRoutes = (db: DB, client: Client) => {
         return c.json({ error: 'MCP_USER_ID is not configured' }, 503);
       }
     } else if (token) {
-      userId = verifyAccessToken(db, token)?.userId ?? null;
+      userId = (await verifyAccessToken(client, token))?.userId ?? null;
     }
     if (!userId) {
       const invalid = token ? ', error="invalid_token"' : '';
@@ -465,7 +464,7 @@ export const createMcpRoutes = (db: DB, client: Client) => {
       enableJsonResponse: true,
       sessionIdGenerator: undefined,
     });
-    await buildServer(db, client, userId).connect(transport);
+    await buildServer(client, userId).connect(transport);
 
     return transport.handleRequest(c.req.raw);
   });

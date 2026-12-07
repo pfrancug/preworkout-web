@@ -2,7 +2,6 @@
  * The Hono app (all `/api` routes), shared by the local server (`server/index.ts`)
  * and the Vercel function (`server/vercel.ts`).
  */
-import type { DB } from './db.ts';
 import type { Client } from '@libsql/client';
 
 import { Hono } from 'hono';
@@ -31,11 +30,7 @@ export interface ICreateAppOptions {
   syncNow?: () => void;
 }
 
-export const createApp = (
-  db: DB,
-  client: Client,
-  options: ICreateAppOptions = {},
-) => {
+export const createApp = (client: Client, options: ICreateAppOptions = {}) => {
   const root = new Hono();
   // Path versioning: /api/v1 is an alias of the legacy /api mount below.
   // Internal middleware (auth, the AI gate, beforeRequest) matches on
@@ -61,10 +56,10 @@ export const createApp = (
 
   // Remote MCP and the public OAuth endpoints have their own auth, so they are
   // mounted before the session auth.
-  app.route('/', createMcpRoutes(db, client));
-  app.route('/', createOAuthPublicRoutes(db));
+  app.route('/', createMcpRoutes(client));
+  app.route('/', createOAuthPublicRoutes(client));
 
-  const auth = createAuth(db, client, { syncNow: options.syncNow });
+  const auth = createAuth(client, { syncNow: options.syncNow });
   app.use('*', auth.middleware);
   app.use('*', blockAiWhenDisabled);
   if (options.beforeRequest) {
@@ -88,11 +83,11 @@ export const createApp = (
   auth.registerRoutes(app);
   if (aiEnabled()) {
     app.route('/', createAiRoutes());
-    app.route('/', createSystemRoutes(db, client));
+    app.route('/', createSystemRoutes(client));
   }
-  app.route('/', createDataRoutes(db, client, { syncNow: options.syncNow }));
-  app.route('/', createExerciseRoutes(db));
-  app.route('/', createOAuthSessionRoutes(db));
+  app.route('/', createDataRoutes(client, { syncNow: options.syncNow }));
+  app.route('/', createExerciseRoutes(client));
+  app.route('/', createOAuthSessionRoutes(client));
 
   app.onError((err, c) => {
     console.error(err);

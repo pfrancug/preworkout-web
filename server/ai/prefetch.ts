@@ -4,7 +4,6 @@
  */
 import type { IAiReportRequest, ReportType } from '../../shared/ai.ts';
 import type { IDateRange } from '../../shared/analytics.ts';
-import type { DB } from '../db.ts';
 import type { Client } from '@libsql/client';
 
 import { PLANS_IN_USE } from '../../shared/features.ts';
@@ -36,11 +35,11 @@ const MAX_NOTES = 15;
 const EXERCISE_LIMIT = 15;
 
 /** Explicit range, else the active plan's cycle (cycle summary), else the default days. */
-export const reportRange = (
-  db: DB,
+export const reportRange = async (
+  client: Client,
   personId: string,
   req: Pick<IAiReportRequest, 'type' | 'days' | 'from' | 'to'>,
-): IDateRange => {
+): Promise<IDateRange> => {
   if (req.from || req.days) {
     return resolveRange({
       from: req.from ?? null,
@@ -51,7 +50,7 @@ export const reportRange = (
   const today = todayKey();
   const plan =
     PLANS_IN_USE && req.type === 'cycle_summary'
-      ? activePlan(db, personId)
+      ? await activePlan(client, personId)
       : null;
   if (plan?.startDate && plan.startDate <= today) {
     const end = plan.endDate && plan.endDate < today ? plan.endDate : today;
@@ -62,8 +61,12 @@ export const reportRange = (
   return resolveRange({ to: req.to ?? null, days: DEFAULT_DAYS[req.type] });
 };
 
-const compactWorkouts = (db: DB, personId: string, range: IDateRange) =>
-  listWorkouts(db, personId, range.from, range.to)
+const compactWorkouts = async (
+  client: Client,
+  personId: string,
+  range: IDateRange,
+) =>
+  (await listWorkouts(client, personId, range.from, range.to))
     .slice(0, MAX_WORKOUTS)
     .map((w) => ({
       date: w.date,
@@ -77,8 +80,12 @@ const compactWorkouts = (db: DB, personId: string, range: IDateRange) =>
     }));
 
 /** Weekly buckets (from the range start): averages of the logged days. */
-const weeklyNutrition = (db: DB, personId: string, range: IDateRange) => {
-  const rows = diaryRows(db, personId, range);
+const weeklyNutrition = async (
+  client: Client,
+  personId: string,
+  range: IDateRange,
+) => {
+  const rows = await diaryRows(client, personId, range);
   const weeks: {
     weekFrom: string;
     loggedDays: number;
@@ -105,25 +112,24 @@ const weeklyNutrition = (db: DB, personId: string, range: IDateRange) => {
 };
 
 export const reportFacts = async (
-  db: DB,
   client: Client,
   personId: string,
   type: ReportType,
   range: IDateRange,
 ) => {
-  const profile = await getProfile(db, client, personId);
-  const notes = getNotes(db, personId, range, MAX_NOTES);
-  const plan = PLANS_IN_USE ? activePlan(db, personId) : null;
+  const profile = await getProfile(client, personId);
+  const notes = await getNotes(client, personId, range, MAX_NOTES);
+  const plan = PLANS_IN_USE ? await activePlan(client, personId) : null;
 
   if (type === 'nutrition_summary') {
-    const prev = cycleReport(db, personId, range).previous;
+    const prev = (await cycleReport(client, personId, range)).previous;
 
     return {
       range,
       profile,
-      weight: weightTrend(db, personId, range),
-      nutrition: nutritionSummary(db, personId, range),
-      weekly: weeklyNutrition(db, personId, range),
+      weight: await weightTrend(client, personId, range),
+      nutrition: await nutritionSummary(client, personId, range),
+      weekly: await weeklyNutrition(client, personId, range),
       previousPeriod: {
         range: prev.range,
         weight: prev.weight,
@@ -142,28 +148,33 @@ export const reportFacts = async (
         startDate: plan.startDate,
         endDate: plan.endDate,
         weeks: plan.weeks,
-        adherence: planAdherence(db, personId, plan, range),
-        targetsVsResults: planTargetsVsResults(db, personId, plan, range),
+        adherence: await planAdherence(client, personId, plan, range),
+        targetsVsResults: await planTargetsVsResults(
+          client,
+          personId,
+          plan,
+          range,
+        ),
       },
-      cycle: cycleReport(db, personId, range),
-      workouts: compactWorkouts(db, personId, range),
+      cycle: await cycleReport(client, personId, range),
+      workouts: await compactWorkouts(client, personId, range),
       notes,
     };
   }
 
-  const previous = cycleReport(db, personId, range).previous;
+  const previous = (await cycleReport(client, personId, range)).previous;
 
   return {
     range,
     profile,
-    current: analyticsSummary(db, personId, range, EXERCISE_LIMIT),
+    current: await analyticsSummary(client, personId, range, EXERCISE_LIMIT),
     previousPeriod: previous,
     plan: plan && {
       name: plan.name,
       goal: plan.goal,
-      adherence: planAdherence(db, personId, plan, range),
+      adherence: await planAdherence(client, personId, plan, range),
     },
-    workouts: compactWorkouts(db, personId, range),
+    workouts: await compactWorkouts(client, personId, range),
     notes,
   };
 };

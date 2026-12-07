@@ -4,9 +4,10 @@ import type {
   IExerciseBest,
   IExerciseProgress,
 } from '../../shared/analytics.ts';
-import type { DB } from '../db.ts';
+import type { Executor } from '../sql.ts';
 
 import { parseStoredSteps, stepHasValue } from '../../shared/workoutSets.ts';
+import { queryAll } from '../sql.ts';
 import { parseList } from '../training/util.ts';
 import { previousRange } from './dates.ts';
 
@@ -21,17 +22,22 @@ interface SetRow {
   weight_kg: number | null;
 }
 
-const workingSets = (
-  db: DB,
+const workingSets = async (
+  client: Executor,
   personId: string,
   range: IDateRange,
   exerciseIds?: string[],
-): SetRow[] => {
+): Promise<SetRow[]> => {
   const filter = '';
 
-  const rows = db
-    .prepare(
-      `SELECT we.exercise_id, we.sequence, s.steps, x.name, x.measurement,
+  const rows = await queryAll<
+    SetRow & {
+      sequence: string;
+      steps: string;
+    }
+  >(
+    client,
+    `SELECT we.exercise_id, we.sequence, s.steps, x.name, x.measurement,
               ws.id AS session_id, ws.date, s.reps, s.hold_seconds, s.weight_kg
        FROM workout_sets s
        JOIN workout_exercises we ON we.id = s.workout_exercise_id
@@ -40,21 +46,20 @@ const workingSets = (
        WHERE ws.person_id = ? AND ws.date BETWEEN ? AND ? AND s.is_warmup = 0
          ${filter}
        ORDER BY ws.date`,
-    )
-    .all(personId, range.from, range.to) as (SetRow & {
-    sequence: string;
-    steps: string;
-  })[];
+    [personId, range.from, range.to],
+  );
 
-  return expandWorkingSets(db, rows, exerciseIds);
+  return await expandWorkingSets(client, rows, exerciseIds);
 };
 
-const exerciseMeta = (
-  db: DB,
-): Map<string, { name: string; measurement: string }> => {
-  const rows = db
-    .prepare('SELECT id, name, measurement FROM exercises')
-    .all() as { id: string; name: string; measurement: string }[];
+const exerciseMeta = async (
+  client: Executor,
+): Promise<Map<string, { name: string; measurement: string }>> => {
+  const rows = await queryAll<{
+    id: string;
+    name: string;
+    measurement: string;
+  }>(client, 'SELECT id, name, measurement FROM exercises');
 
   return new Map(
     rows.map((row) => [
@@ -64,12 +69,12 @@ const exerciseMeta = (
   );
 };
 
-const expandWorkingSets = (
-  db: DB,
+const expandWorkingSets = async (
+  client: Executor,
   rows: (SetRow & { sequence: string; steps: string })[],
   exerciseIds?: string[],
-): SetRow[] => {
-  const meta = exerciseMeta(db);
+): Promise<SetRow[]> => {
+  const meta = await exerciseMeta(client);
   const allowed = exerciseIds?.length ? new Set(exerciseIds) : null;
   const out: SetRow[] = [];
   for (const row of rows) {
@@ -138,18 +143,18 @@ const groupBy = (sets: SetRow[]) => {
 };
 
 /** Exercises trained in the range, most recently trained first. */
-export const exerciseProgress = (
-  db: DB,
+export const exerciseProgress = async (
+  client: Executor,
   personId: string,
   range: IDateRange,
   options: { exerciseIds?: string[]; limit?: number } = {},
-): IExerciseProgress[] => {
+): Promise<IExerciseProgress[]> => {
   const current = groupBy(
-    workingSets(db, personId, range, options.exerciseIds),
+    await workingSets(client, personId, range, options.exerciseIds),
   );
   const ids = [...current.keys()];
   const previous = ids.length
-    ? groupBy(workingSets(db, personId, previousRange(range), ids))
+    ? groupBy(await workingSets(client, personId, previousRange(range), ids))
     : new Map<string, SetRow[]>();
 
   return ids

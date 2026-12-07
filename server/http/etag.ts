@@ -1,6 +1,8 @@
 /** HTTP ETag / If-None-Match helpers for list endpoints. */
-import type { DB } from '../db.ts';
+import type { Executor } from '../sql.ts';
 import type { Context } from 'hono';
+
+import { queryOne } from '../sql.ts';
 
 export const etagMatches = (
   given: string | undefined,
@@ -20,16 +22,16 @@ export const stampEtag = (
   ...parts: Array<string | number | null | undefined>
 ): string => `"${parts.map((part) => part ?? '').join(':')}"`;
 
-const countStamp = (
-  db: DB,
+const countStamp = async (
+  client: Executor,
   sql: string,
-  params: unknown[],
+  params: Array<string | number | bigint | null | undefined>,
   extra: Array<string | number | null | undefined> = [],
-): string => {
-  const row = db.prepare(sql).get(...params) as {
+): Promise<string> => {
+  const row = (await queryOne<{
     count: number | bigint;
     updatedAt: string | null;
-  };
+  }>(client, sql, params))!;
 
   return stampEtag(row.updatedAt, Number(row.count) || 0, ...extra);
 };
@@ -58,32 +60,44 @@ export const jsonWithEtag = (
   return c.json(typeof body === 'function' ? body() : body);
 };
 
-export const peopleStamp = (db: DB, userId: string): string =>
-  countStamp(
-    db,
+export const peopleStamp = async (
+  client: Executor,
+  userId: string,
+): Promise<string> =>
+  await countStamp(
+    client,
     `SELECT COUNT(*) AS count, MAX(updated_at) AS updatedAt
      FROM people WHERE user_id = ?`,
     [userId],
   );
 
-export const personStamp = (db: DB, personId: string): string =>
-  countStamp(
-    db,
+export const personStamp = async (
+  client: Executor,
+  personId: string,
+): Promise<string> =>
+  await countStamp(
+    client,
     `SELECT 1 AS count, updated_at AS updatedAt FROM people WHERE id = ?`,
     [personId],
   );
 
-export const preferencesStamp = (db: DB, userId: string): string =>
-  countStamp(
-    db,
+export const preferencesStamp = async (
+  client: Executor,
+  userId: string,
+): Promise<string> =>
+  await countStamp(
+    client,
     `SELECT COUNT(*) AS count, MAX(key || ':' || value) AS updatedAt
      FROM user_preferences WHERE user_id = ?`,
     [userId],
   );
 
-export const categoriesStamp = (db: DB, personId: string): string =>
-  countStamp(
-    db,
+export const categoriesStamp = async (
+  client: Executor,
+  personId: string,
+): Promise<string> =>
+  await countStamp(
+    client,
     `SELECT COUNT(*) AS count, p.updated_at AS updatedAt
      FROM people p
      LEFT JOIN activity_categories c ON c.person_id = p.id
@@ -92,22 +106,25 @@ export const categoriesStamp = (db: DB, personId: string): string =>
     [personId],
   );
 
-export const diaryStamp = (db: DB, personId: string): string =>
-  countStamp(
-    db,
+export const diaryStamp = async (
+  client: Executor,
+  personId: string,
+): Promise<string> =>
+  await countStamp(
+    client,
     `SELECT COUNT(*) AS count, MAX(updated_at) AS updatedAt
      FROM diary_entries WHERE person_id = ?`,
     [personId],
   );
 
-export const workoutsStamp = (
-  db: DB,
+export const workoutsStamp = async (
+  client: Executor,
   personId: string,
   from: string | null,
   to: string | null,
-): string =>
-  countStamp(
-    db,
+): Promise<string> =>
+  await countStamp(
+    client,
     `SELECT COUNT(*) AS count, MAX(updated_at) AS updatedAt
      FROM workout_sessions
      WHERE person_id = ?
@@ -117,32 +134,38 @@ export const workoutsStamp = (
     [from, to],
   );
 
-export const workoutStamp = (
-  db: DB,
+export const workoutStamp = async (
+  client: Executor,
   personId: string,
   workoutId: string,
-): string | null => {
-  const row = db
-    .prepare(
-      `SELECT updated_at AS updatedAt FROM workout_sessions
+): Promise<string | null> => {
+  const row = await queryOne<{ updatedAt: string }>(
+    client,
+    `SELECT updated_at AS updatedAt FROM workout_sessions
        WHERE id = ? AND person_id = ?`,
-    )
-    .get(workoutId, personId) as { updatedAt: string } | undefined;
+    [workoutId, personId],
+  );
 
   return row ? stampEtag(row.updatedAt) : null;
 };
 
-export const goalStamp = (db: DB, personId: string): string =>
-  countStamp(
-    db,
+export const goalStamp = async (
+  client: Executor,
+  personId: string,
+): Promise<string> =>
+  await countStamp(
+    client,
     `SELECT COUNT(*) AS count, MAX(updated_at) AS updatedAt
      FROM nutrition_goals WHERE person_id = ?`,
     [personId],
   );
 
-export const goalHistoryStamp = (db: DB, personId: string): string =>
-  countStamp(
-    db,
+export const goalHistoryStamp = async (
+  client: Executor,
+  personId: string,
+): Promise<string> =>
+  await countStamp(
+    client,
     `SELECT COUNT(*) AS count,
             MAX(valid_from || ':' || IFNULL(kcal,'') || ':' || IFNULL(protein,'')
                 || ':' || IFNULL(fat,'') || ':' || IFNULL(carbs,'')) AS updatedAt

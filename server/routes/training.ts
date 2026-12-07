@@ -8,7 +8,7 @@
  *   /api/people/:personId/workouts       workout logs
  *   …/workouts/:id/source, …/workout-sources/:id  quick log source records (GET only)
  */
-import type { DB } from '../db.ts';
+import type { Client } from '@libsql/client';
 import type { Context, Hono } from 'hono';
 import type { ZodType } from 'zod';
 
@@ -23,12 +23,7 @@ import {
   workoutInputSchema,
 } from '../../shared/training.ts';
 import { searchExerciseRows } from '../ai/knowledge.ts';
-import {
-  ifFresh,
-  jsonWithEtag,
-  workoutsStamp,
-  workoutStamp,
-} from '../http/etag.ts';
+import { ifFresh, workoutsStamp, workoutStamp } from '../http/etag.ts';
 import * as exercisesRepo from '../training/exercises.ts';
 import * as plansRepo from '../training/plans.ts';
 import * as sourcesRepo from '../training/sources.ts';
@@ -63,11 +58,11 @@ const parseBody = async <T>(
 /** Library page asks for the whole ranked list (the library has ~1100 rows). */
 const MAX_SEARCH_LIMIT = 2000;
 
-export const createExerciseRoutes = (db: DB) => {
+export const createExerciseRoutes = (client: Client) => {
   const app = new HonoApp();
 
-  app.get('/exercises', (c) => {
-    const version = exercisesRepo.libraryVersion(db, c.get('userId'));
+  app.get('/exercises', async (c) => {
+    const version = await exercisesRepo.libraryVersion(client, c.get('userId'));
     c.header('ETag', version.etag);
     c.header('Cache-Control', 'private, must-revalidate');
     const match = c.req.header('If-None-Match');
@@ -81,13 +76,13 @@ export const createExerciseRoutes = (db: DB) => {
       return c.body(null, 304);
     }
 
-    return c.json(exercisesRepo.listExercises(db, c.get('userId')));
+    return c.json(await exercisesRepo.listExercises(client, c.get('userId')));
   });
 
   /** Delta sync: `?since=` + If-None-Match. 304 when the library version matches. */
-  app.get('/exercises/sync', (c) => {
-    const result = exercisesRepo.syncExercises(
-      db,
+  app.get('/exercises/sync', async (c) => {
+    const result = await exercisesRepo.syncExercises(
+      client,
       c.get('userId'),
       c.req.query('since'),
       c.req.header('If-None-Match'),
@@ -102,21 +97,21 @@ export const createExerciseRoutes = (db: DB) => {
   });
 
   /** Full-text search (FTS5): `?q=&limit=` -> ranked `{ id, name }[]`. */
-  app.get('/exercises/search', (c) => {
+  app.get('/exercises/search', async (c) => {
     const limit = Math.min(
       MAX_SEARCH_LIMIT,
       Math.max(1, Number(c.req.query('limit')) || 20),
     );
-    const rows = searchExerciseRows(
-      db,
+    const rows = await searchExerciseRows(
+      client,
       c.req.query('q') ?? '',
       undefined,
       limit,
       c.get('userId'),
     );
     // Hide other accounts' custom exercises.
-    const visible = exercisesRepo.visibleExerciseIds(
-      db,
+    const visible = await exercisesRepo.visibleExerciseIds(
+      client,
       c.get('userId'),
       rows.map((r) => r.id),
     );
@@ -129,13 +124,15 @@ export const createExerciseRoutes = (db: DB) => {
   });
 
   /** Exercises this account hid from the live workout picker. */
-  app.get('/exercises/hidden', (c) =>
-    c.json({ ids: exercisesRepo.listHiddenExerciseIds(db, c.get('userId')) }),
+  app.get('/exercises/hidden', async (c) =>
+    c.json({
+      ids: await exercisesRepo.listHiddenExerciseIds(client, c.get('userId')),
+    }),
   );
 
-  app.get('/exercises/:id', (c) => {
-    const exercise = exercisesRepo.getExercise(
-      db,
+  app.get('/exercises/:id', async (c) => {
+    const exercise = await exercisesRepo.getExercise(
+      client,
       c.req.param('id'),
       c.get('userId'),
     );
@@ -151,8 +148,8 @@ export const createExerciseRoutes = (db: DB) => {
       return parsed.response;
     }
     const { prevExerciseId, nextExerciseId } = parsed.data;
-    const missing = exercisesRepo.missingExerciseIds(
-      db,
+    const missing = await exercisesRepo.missingExerciseIds(
+      client,
       c.get('userId'),
       [prevExerciseId, nextExerciseId].filter((id): id is string => !!id),
     );
@@ -160,8 +157,8 @@ export const createExerciseRoutes = (db: DB) => {
       return c.json({ error: `Unknown exercise: ${missing[0]}` }, 400);
     }
 
-    const owner = exercisesRepo.findNameOwner(
-      db,
+    const owner = await exercisesRepo.findNameOwner(
+      client,
       c.get('userId'),
       parsed.data.name,
     );
@@ -173,7 +170,7 @@ export const createExerciseRoutes = (db: DB) => {
     }
 
     return c.json(
-      exercisesRepo.createExercise(db, c.get('userId'), parsed.data),
+      await exercisesRepo.createExercise(client, c.get('userId'), parsed.data),
       201,
     );
   });
@@ -188,16 +185,16 @@ export const createExerciseRoutes = (db: DB) => {
     if (prevExerciseId === id || nextExerciseId === id) {
       return c.json({ error: 'An exercise cannot link to itself' }, 400);
     }
-    const missing = exercisesRepo.missingExerciseIds(
-      db,
+    const missing = await exercisesRepo.missingExerciseIds(
+      client,
       c.get('userId'),
       [prevExerciseId, nextExerciseId].filter((x): x is string => !!x),
     );
     if (missing.length > 0) {
       return c.json({ error: `Unknown exercise: ${missing[0]}` }, 400);
     }
-    const owner = exercisesRepo.findNameOwner(
-      db,
+    const owner = await exercisesRepo.findNameOwner(
+      client,
       c.get('userId'),
       parsed.data.name,
       id,
@@ -208,8 +205,8 @@ export const createExerciseRoutes = (db: DB) => {
         409,
       );
     }
-    const exercise = exercisesRepo.updateExercise(
-      db,
+    const exercise = await exercisesRepo.updateExercise(
+      client,
       id,
       c.get('userId'),
       parsed.data,
@@ -225,8 +222,8 @@ export const createExerciseRoutes = (db: DB) => {
     if ('response' in parsed) {
       return parsed.response;
     }
-    const result = exercisesRepo.setExerciseAliases(
-      db,
+    const result = await exercisesRepo.setExerciseAliases(
+      client,
       c.req.param('id'),
       c.get('userId'),
       parsed.data.aliases,
@@ -249,8 +246,8 @@ export const createExerciseRoutes = (db: DB) => {
     if ('response' in parsed) {
       return parsed.response;
     }
-    const ok = exercisesRepo.setExerciseHidden(
-      db,
+    const ok = await exercisesRepo.setExerciseHidden(
+      client,
       c.req.param('id'),
       c.get('userId'),
       parsed.data.hidden,
@@ -261,9 +258,9 @@ export const createExerciseRoutes = (db: DB) => {
       : c.json({ error: 'Exercise not found' }, 404);
   });
 
-  app.delete('/exercises/:id', (c) => {
-    const result = exercisesRepo.deleteExercise(
-      db,
+  app.delete('/exercises/:id', async (c) => {
+    const result = await exercisesRepo.deleteExercise(
+      client,
       c.req.param('id'),
       c.get('userId'),
     );
@@ -288,15 +285,15 @@ export const createExerciseRoutes = (db: DB) => {
   return app;
 };
 
-export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
+export const registerTrainingRoutes = (person: PersonApp, client: Client) => {
   // Training plans
-  person.get('/plans', (c) =>
-    c.json(plansRepo.listPlans(db, c.get('personId'))),
+  person.get('/plans', async (c) =>
+    c.json(await plansRepo.listPlans(client, c.get('personId'))),
   );
 
-  person.get('/plans/:planId', (c) => {
-    const plan = plansRepo.getPlan(
-      db,
+  person.get('/plans/:planId', async (c) => {
+    const plan = await plansRepo.getPlan(
+      client,
       c.get('personId'),
       c.req.param('planId'),
     );
@@ -304,13 +301,13 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     return plan ? c.json(plan) : c.json({ error: 'Plan not found' }, 404);
   });
 
-  const validatePlan = (
+  const validatePlan = async (
     userId: string,
     planId: string | null,
     data: Parameters<typeof plansRepo.createPlan>[2],
-  ): string | null => {
-    const missing = exercisesRepo.missingExerciseIds(
-      db,
+  ): Promise<string | null> => {
+    const missing = await exercisesRepo.missingExerciseIds(
+      client,
       userId,
       data.days.flatMap((d) => d.exercises.map((e) => e.exerciseId)),
     );
@@ -324,7 +321,7 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     if (new Set(ids).size !== ids.length) {
       return 'Duplicate day / exercise ids';
     }
-    if (plansRepo.foreignPlanItemIds(db, planId, data).length > 0) {
+    if ((await plansRepo.foreignPlanItemIds(client, planId, data)).length > 0) {
       return 'Day / exercise ids belong to another plan';
     }
     if (data.startDate && data.endDate && data.endDate < data.startDate) {
@@ -339,13 +336,13 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     if ('response' in parsed) {
       return parsed.response;
     }
-    const error = validatePlan(c.get('userId'), null, parsed.data);
+    const error = await validatePlan(c.get('userId'), null, parsed.data);
     if (error) {
       return c.json({ error }, 400);
     }
 
     return c.json(
-      plansRepo.createPlan(db, c.get('personId'), parsed.data),
+      await plansRepo.createPlan(client, c.get('personId'), parsed.data),
       201,
     );
   });
@@ -356,12 +353,12 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
       return parsed.response;
     }
     const planId = c.req.param('planId');
-    const error = validatePlan(c.get('userId'), planId, parsed.data);
+    const error = await validatePlan(c.get('userId'), planId, parsed.data);
     if (error) {
       return c.json({ error }, 400);
     }
-    const plan = plansRepo.updatePlan(
-      db,
+    const plan = await plansRepo.updatePlan(
+      client,
       c.get('personId'),
       planId,
       parsed.data,
@@ -375,8 +372,8 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
       active?: unknown;
     };
     const active = body.active !== false;
-    const ok = plansRepo.setPlanActive(
-      db,
+    const ok = await plansRepo.setPlanActive(
+      client,
       c.get('personId'),
       c.req.param('planId'),
       active,
@@ -385,14 +382,18 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     return ok ? c.body(null, 204) : c.json({ error: 'Plan not found' }, 404);
   });
 
-  person.delete('/plans/:planId', (c) =>
-    plansRepo.deletePlan(db, c.get('personId'), c.req.param('planId'))
+  person.delete('/plans/:planId', async (c) =>
+    (await plansRepo.deletePlan(
+      client,
+      c.get('personId'),
+      c.req.param('planId'),
+    ))
       ? c.body(null, 204)
       : c.json({ error: 'Plan not found' }, 404),
   );
 
   // Workout logs
-  person.get('/workouts', (c) => {
+  person.get('/workouts', async (c) => {
     const from = c.req.query('from') ?? null;
     const to = c.req.query('to') ?? null;
     if ((from && !DATE_RE.test(from)) || (to && !DATE_RE.test(to))) {
@@ -400,16 +401,18 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     }
 
     const personId = c.get('personId');
+    const fresh = ifFresh(c, await workoutsStamp(client, personId, from, to));
+    if (fresh) {
+      return fresh;
+    }
 
-    return jsonWithEtag(c, workoutsStamp(db, personId, from, to), () =>
-      workoutsRepo.listWorkouts(db, personId, from, to),
-    );
+    return c.json(await workoutsRepo.listWorkouts(client, personId, from, to));
   });
 
-  person.get('/workouts/:workoutId', (c) => {
+  person.get('/workouts/:workoutId', async (c) => {
     const personId = c.get('personId');
     const workoutId = c.req.param('workoutId');
-    const etag = workoutStamp(db, personId, workoutId);
+    const etag = await workoutStamp(client, personId, workoutId);
     if (!etag) {
       return c.json({ error: 'Workout not found' }, 404);
     }
@@ -417,7 +420,7 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     if (fresh) {
       return fresh;
     }
-    const workout = workoutsRepo.getWorkout(db, personId, workoutId);
+    const workout = await workoutsRepo.getWorkout(client, personId, workoutId);
 
     return workout
       ? c.json(workout)
@@ -426,9 +429,9 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
 
   // Quick log source records: read only (created by the quick log, linked on
   // the first save, deleted with the workout)
-  person.get('/workouts/:workoutId/source', (c) => {
-    const source = sourcesRepo.getSourceOfWorkout(
-      db,
+  person.get('/workouts/:workoutId/source', async (c) => {
+    const source = await sourcesRepo.getSourceOfWorkout(
+      client,
       c.get('personId'),
       c.req.param('workoutId'),
     );
@@ -436,9 +439,9 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     return source ? c.json(source) : c.json({ error: 'No source' }, 404);
   });
 
-  person.get('/workout-sources/:sourceId', (c) => {
-    const source = sourcesRepo.getWorkoutSource(
-      db,
+  person.get('/workout-sources/:sourceId', async (c) => {
+    const source = await sourcesRepo.getWorkoutSource(
+      client,
       c.get('personId'),
       c.req.param('sourceId'),
     );
@@ -446,13 +449,13 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     return source ? c.json(source) : c.json({ error: 'No source' }, 404);
   });
 
-  const validateWorkout = (
+  const validateWorkout = async (
     userId: string,
     personId: string,
     data: Parameters<typeof workoutsRepo.createWorkout>[2],
-  ): string | null => {
-    const missing = exercisesRepo.missingExerciseIds(
-      db,
+  ): Promise<string | null> => {
+    const missing = await exercisesRepo.missingExerciseIds(
+      client,
       userId,
       data.exercises.flatMap((e) => [e.exerciseId, ...e.sequence]),
     );
@@ -465,7 +468,7 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     }
     if (
       data.planDayId &&
-      !plansRepo.planDayBelongsTo(db, personId, data.planDayId)
+      !(await plansRepo.planDayBelongsTo(client, personId, data.planDayId))
     ) {
       return 'Unknown plan day';
     }
@@ -478,7 +481,7 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     if ('response' in parsed) {
       return parsed.response;
     }
-    const error = validateWorkout(
+    const error = await validateWorkout(
       c.get('userId'),
       c.get('personId'),
       parsed.data,
@@ -488,7 +491,7 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     }
 
     return c.json(
-      workoutsRepo.createWorkout(db, c.get('personId'), parsed.data),
+      await workoutsRepo.createWorkout(client, c.get('personId'), parsed.data),
       201,
     );
   });
@@ -498,7 +501,7 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     if ('response' in parsed) {
       return parsed.response;
     }
-    const error = validateWorkout(
+    const error = await validateWorkout(
       c.get('userId'),
       c.get('personId'),
       parsed.data,
@@ -506,14 +509,18 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
     if (error) {
       return c.json({ error }, 400);
     }
-    const workout = workoutsRepo.updateWorkout(
-      db,
+    const workout = await workoutsRepo.updateWorkout(
+      client,
       c.get('personId'),
       c.req.param('workoutId'),
       parsed.data,
     );
 
-    const etag = workoutStamp(db, c.get('personId'), c.req.param('workoutId'));
+    const etag = await workoutStamp(
+      client,
+      c.get('personId'),
+      c.req.param('workoutId'),
+    );
     if (etag) {
       const fresh = ifFresh(c, etag);
       if (fresh) {
@@ -526,8 +533,12 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
       : c.json({ error: 'Workout not found' }, 404);
   });
 
-  person.delete('/workouts/:workoutId', (c) =>
-    workoutsRepo.deleteWorkout(db, c.get('personId'), c.req.param('workoutId'))
+  person.delete('/workouts/:workoutId', async (c) =>
+    (await workoutsRepo.deleteWorkout(
+      client,
+      c.get('personId'),
+      c.req.param('workoutId'),
+    ))
       ? c.body(null, 204)
       : c.json({ error: 'Workout not found' }, 404),
   );

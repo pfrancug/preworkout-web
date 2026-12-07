@@ -5,7 +5,6 @@
  *   GET    /api/people/:personId/ai/reports/:id  one report incl. content + facts
  *   DELETE /api/people/:personId/ai/reports/:id
  */
-import type { DB } from '../../db.ts';
 import type { Client } from '@libsql/client';
 import type { Hono } from 'hono';
 
@@ -42,21 +41,23 @@ const reportRequestSchema = z.object({
 /** Asks the model to write the report from code-computed facts. */
 const USER_MESSAGE = 'Write the report now, based on FACTS.';
 
-export const registerReportRoutes = (
-  person: PersonApp,
-  db: DB,
-  client: Client,
-) => {
-  person.get('/ai/reports', (c) => c.json(listReports(db, c.get('personId'))));
+export const registerReportRoutes = (person: PersonApp, client: Client) => {
+  person.get('/ai/reports', async (c) =>
+    c.json(await listReports(client, c.get('personId'))),
+  );
 
-  person.get('/ai/reports/:id', (c) => {
-    const report = getReport(db, c.get('personId'), Number(c.req.param('id')));
+  person.get('/ai/reports/:id', async (c) => {
+    const report = await getReport(
+      client,
+      c.get('personId'),
+      Number(c.req.param('id')),
+    );
 
     return report ? c.json(report) : c.json({ error: 'Report not found' }, 404);
   });
 
-  person.delete('/ai/reports/:id', (c) =>
-    deleteReport(db, c.get('personId'), Number(c.req.param('id')))
+  person.delete('/ai/reports/:id', async (c) =>
+    (await deleteReport(client, c.get('personId'), Number(c.req.param('id'))))
       ? c.body(null, 204)
       : c.json({ error: 'Report not found' }, 404),
   );
@@ -82,8 +83,8 @@ export const registerReportRoutes = (
       throw error;
     }
 
-    const range = reportRange(db, personId, body);
-    const facts = await reportFacts(db, client, personId, body.type, range);
+    const range = await reportRange(client, personId, body);
+    const facts = await reportFacts(client, personId, body.type, range);
 
     return aiSseResponse({
       resolved,
@@ -96,8 +97,8 @@ export const registerReportRoutes = (
           maxRetries: 0,
           abortSignal,
         }),
-      onComplete: (content) => {
-        const report = saveReport(db, personId, {
+      onComplete: async (content) => {
+        const report = await saveReport(client, personId, {
           type: body.type,
           dateFrom: range.from,
           dateTo: range.to,

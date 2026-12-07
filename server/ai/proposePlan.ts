@@ -6,12 +6,13 @@ import type {
   ExerciseMeasurement,
   IProposedTrainingPlan,
 } from '../../shared/training.ts';
-import type { DB } from '../db.ts';
+import type { Executor } from '../sql.ts';
 
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 import { todayKey } from '../analytics/index.ts';
+import { queryOne } from '../sql.ts';
 import { resolveExerciseName } from './knowledge.ts';
 
 const optNum = z.number().finite().nonnegative().nullable().optional();
@@ -96,24 +97,25 @@ const clampInt = (n: number | null | undefined): number | null => {
 };
 
 /** Resolve library names, assign ids, never write. */
-export const resolveProposedPlan = (
-  db: DB,
+export const resolveProposedPlan = async (
+  client: Executor,
   input: ProposePlanInput,
   userId?: string,
-):
+): Promise<
   | { ok: true; proposal: IProposedTrainingPlan }
   | {
       ok: false;
       unresolved: { name: string; hint?: string }[];
       error: string;
-    } => {
+    }
+> => {
   const unresolved: { name: string; hint?: string }[] = [];
   const days: IProposedTrainingPlan['days'] = [];
 
   for (const day of input.days) {
     const exercises: IProposedTrainingPlan['days'][number]['exercises'] = [];
     for (const ex of day.exercises) {
-      const hit = resolveExerciseName(db, ex.name, 0.5, userId);
+      const hit = await resolveExerciseName(client, ex.name, 0.5, userId);
       if (!hit) {
         unresolved.push({
           name: ex.name,
@@ -121,9 +123,11 @@ export const resolveProposedPlan = (
         });
         continue;
       }
-      const row = db.prepare(MEASUREMENT_SQL).get(hit.id) as
-        | { id: string; name: string; measurement: ExerciseMeasurement }
-        | undefined;
+      const row = await queryOne<{
+        id: string;
+        name: string;
+        measurement: ExerciseMeasurement;
+      }>(client, MEASUREMENT_SQL, [hit.id]);
       exercises.push({
         id: randomUUID(),
         exerciseId: hit.id,

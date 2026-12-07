@@ -12,9 +12,9 @@ import { loadEnv } from './env.ts';
 
 loadEnv();
 
-const { db, client, path, applied, sync, syncNow } = openDatabase();
+const { client, path, applied, sync, syncNow } = await openDatabase();
 
-const app = createApp(db, client, { beforeRequest: sync, syncNow });
+const app = createApp(client, { beforeRequest: sync, syncNow });
 
 const port = Number(process.env.API_PORT ?? 3001);
 // The API binds to loopback only, even in LAN mode: phones reach it through
@@ -40,7 +40,6 @@ const server = serve({ fetch: app.fetch, port, hostname }, (info) => {
 const shutdown = () => {
   server.close();
   client.close();
-  db.close();
   process.exit(0);
 };
 

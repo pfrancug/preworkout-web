@@ -5,7 +5,9 @@ import type {
   IAiReportSummary,
   ReportType,
 } from '../../shared/ai.ts';
-import type { DB } from '../db.ts';
+import type { Executor } from '../sql.ts';
+
+import { queryAll, queryOne, runSql } from '../sql.ts';
 
 interface ReportRow {
   id: number;
@@ -31,24 +33,29 @@ const summary = (r: ReportRow): IAiReportSummary => ({
   createdAt: r.created_at,
 });
 
-export const listReports = (db: DB, personId: string): IAiReportSummary[] =>
+export const listReports = async (
+  client: Executor,
+  personId: string,
+): Promise<IAiReportSummary[]> =>
   (
-    db
-      .prepare(
-        `SELECT id, type, date_from, date_to, provider, model, lang, created_at
+    await queryAll<ReportRow>(
+      client,
+      `SELECT id, type, date_from, date_to, provider, model, lang, created_at
          FROM ai_reports WHERE person_id = ? ORDER BY created_at DESC, id DESC`,
-      )
-      .all(personId) as ReportRow[]
+      [personId],
+    )
   ).map(summary);
 
-export const getReport = (
-  db: DB,
+export const getReport = async (
+  client: Executor,
   personId: string,
   id: number,
-): IAiReport | null => {
-  const row = db
-    .prepare('SELECT * FROM ai_reports WHERE id = ? AND person_id = ?')
-    .get(id, personId) as ReportRow | undefined;
+): Promise<IAiReport | null> => {
+  const row = await queryOne<ReportRow>(
+    client,
+    'SELECT * FROM ai_reports WHERE id = ? AND person_id = ?',
+    [id, personId],
+  );
 
   return row
     ? {
@@ -59,8 +66,8 @@ export const getReport = (
     : null;
 };
 
-export const saveReport = (
-  db: DB,
+export const saveReport = async (
+  client: Executor,
   personId: string,
   input: {
     type: ReportType;
@@ -73,20 +80,32 @@ export const saveReport = (
     content: string;
     facts: unknown;
   },
-): IAiReport => {
-  const { lastInsertRowid } = db
-    .prepare(
-      `INSERT INTO ai_reports (person_id, type, date_from, date_to, provider, model, lang,
+): Promise<IAiReport> => {
+  const { lastInsertRowid } = await runSql(
+    client,
+    `INSERT INTO ai_reports (person_id, type, date_from, date_to, provider, model, lang,
          focus, content, facts)
        VALUES (@personId, @type, @dateFrom, @dateTo, @provider, @model, @lang, @focus,
          @content, @facts)`,
-    )
-    .run({ personId, ...input, facts: JSON.stringify(input.facts) });
+    { personId, ...input, facts: JSON.stringify(input.facts) },
+  );
 
-  return getReport(db, personId, Number(lastInsertRowid)) as IAiReport;
+  return (await getReport(
+    client,
+    personId,
+    Number(lastInsertRowid),
+  )) as IAiReport;
 };
 
-export const deleteReport = (db: DB, personId: string, id: number): boolean =>
-  db
-    .prepare('DELETE FROM ai_reports WHERE id = ? AND person_id = ?')
-    .run(id, personId).changes > 0;
+export const deleteReport = async (
+  client: Executor,
+  personId: string,
+  id: number,
+): Promise<boolean> =>
+  (
+    await runSql(
+      client,
+      'DELETE FROM ai_reports WHERE id = ? AND person_id = ?',
+      [id, personId],
+    )
+  ).changes > 0;

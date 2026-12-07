@@ -10,11 +10,12 @@ import type {
   ITrainingPlan,
   PlanTargetField,
 } from '../../shared/training.ts';
-import type { DB } from '../db.ts';
+import type { Executor } from '../sql.ts';
 
 import { z } from 'zod';
 
 import { PLAN_CHANGE_OPS } from '../../shared/training.ts';
+import { queryAll } from '../sql.ts';
 import { resolveExerciseName } from './knowledge.ts';
 import { planAdherence, planTargetsVsResults } from './planFacts.ts';
 import { getNotes } from './tools.ts';
@@ -78,19 +79,22 @@ interface ExerciseInfo {
   harder: string | null;
 }
 
-const exerciseInfo = (db: DB, ids: string[]): Map<string, ExerciseInfo> => {
+const exerciseInfo = async (
+  client: Executor,
+  ids: string[],
+): Promise<Map<string, ExerciseInfo>> => {
   if (ids.length === 0) {
     return new Map();
   }
-  const rows = db
-    .prepare(
-      `SELECT x.id, x.name, x.measurement, p.name AS easier, n.name AS harder
+  const rows = await queryAll<ExerciseInfo>(
+    client,
+    `SELECT x.id, x.name, x.measurement, p.name AS easier, n.name AS harder
        FROM exercises x
        LEFT JOIN exercises p ON p.id = x.prev_exercise_id
        LEFT JOIN exercises n ON n.id = x.next_exercise_id
        WHERE x.id IN (${ids.map(() => '?').join(', ')})`,
-    )
-    .all(...ids) as ExerciseInfo[];
+    ids,
+  );
 
   return new Map(rows.map((r) => [r.id, r]));
 };
@@ -121,19 +125,19 @@ export const planRefs = (plan: ITrainingPlan): PlanRefs => {
 };
 
 /** Compact plan + results with refs; small enough for an 8k-context local model. */
-export const adjustmentFacts = (
-  db: DB,
+export const adjustmentFacts = async (
+  client: Executor,
   personId: string,
   plan: ITrainingPlan,
   range: IDateRange,
 ) => {
   const refs = planRefs(plan);
-  const info = exerciseInfo(db, [
+  const info = await exerciseInfo(client, [
     ...new Set([...refs.exercises.values()].map((r) => r.ex.exerciseId)),
   ]);
-  const results = planTargetsVsResults(db, personId, plan, range).flatMap(
-    (d) => d.exercises,
-  );
+  const results = (
+    await planTargetsVsResults(client, personId, plan, range)
+  ).flatMap((d) => d.exercises);
   const exRefs = [...refs.exercises.keys()];
 
   return {
@@ -176,8 +180,8 @@ export const adjustmentFacts = (
       best: results[i]?.best ?? null,
       previousBest: results[i]?.previousBest ?? null,
     })),
-    adherence: planAdherence(db, personId, plan, range),
-    notes: getNotes(db, personId, range, 10),
+    adherence: await planAdherence(client, personId, plan, range),
+    notes: await getNotes(client, personId, range, 10),
     candidates: [
       ...new Set(
         [...info.values()].flatMap((e) =>
@@ -189,12 +193,12 @@ export const adjustmentFacts = (
 };
 
 /** Library exercise by name / alias (canonical name back), else the best full-text match. */
-const findExercise = (
-  db: DB,
+const findExercise = async (
+  client: Executor,
   name: string,
   userId?: string,
-): { id: string; name: string } | null => {
-  const hit = resolveExerciseName(db, name, 0, userId);
+): Promise<{ id: string; name: string } | null> => {
+  const hit = await resolveExerciseName(client, name, 0, userId);
 
   return hit ? { id: hit.id, name: hit.name } : null;
 };
@@ -234,14 +238,14 @@ const fieldChanges = (
   });
 
 /** Model answer -> changes with real ids; everything that does not fit goes to `dropped`. */
-export const resolveProposal = (
-  db: DB,
+export const resolveProposal = async (
+  client: Executor,
   plan: ITrainingPlan,
   output: ProposalOutput,
   userId?: string,
 ) => {
   const refs = planRefs(plan);
-  const names = exerciseInfo(db, [
+  const names = await exerciseInfo(client, [
     ...new Set([...refs.exercises.values()].map((r) => r.ex.exerciseId)),
   ]);
   const changes: IPlanChange[] = [];
@@ -279,7 +283,7 @@ export const resolveProposal = (
     let newExercise: { id: string; name: string } | null = null;
     if (c.op === 'add' || c.op === 'replace') {
       newExercise = c.exerciseName
-        ? findExercise(db, c.exerciseName, userId)
+        ? await findExercise(client, c.exerciseName, userId)
         : null;
       if (!newExercise) {
         drop(c, 'exercise not found in the library');

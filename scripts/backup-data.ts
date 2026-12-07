@@ -14,6 +14,7 @@ import { join } from 'node:path';
 
 import { openDatabase } from '../server/db.ts';
 import { loadEnv, projectRoot } from '../server/env.ts';
+import { queryAll } from '../server/sql.ts';
 
 loadEnv();
 
@@ -26,22 +27,21 @@ mkdirSync(dir, { recursive: true });
 
 process.env.MIGRATIONS_DIR = mkdtempSync(join(tmpdir(), 'no-migrations-'));
 
-const { db } = openDatabase();
+const { client } = await openDatabase();
 
 const tables = (
-  db
-    .prepare(
-      `SELECT name FROM sqlite_master WHERE type = 'table'
+  await queryAll<{ name: string }>(
+    client,
+    `SELECT name FROM sqlite_master WHERE type = 'table'
          AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE 'libsql\\_%' ESCAPE '\\'
          AND name NOT LIKE '%\\_fts%' ESCAPE '\\' ORDER BY name`,
-    )
-    .all() as { name: string }[]
+  )
 ).map((r) => r.name);
 
 const summary: Record<string, number> = {};
 for (const table of tables) {
   const quoted = `"${table.replaceAll('"', '""')}"`;
-  const rows = db.prepare(`SELECT * FROM ${quoted}`).all();
+  const rows = await queryAll(client, `SELECT * FROM ${quoted}`);
   writeFileSync(join(dir, `${table}.json`), JSON.stringify(rows));
   summary[table] = rows.length;
 }

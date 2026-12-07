@@ -15,7 +15,7 @@ import type {
   IWorkoutSet,
   IWorkoutSetStep,
 } from '../../shared/training.ts';
-import type { DB } from '../db.ts';
+import type { Executor } from '../sql.ts';
 
 import { tool } from 'ai';
 import { randomUUID } from 'node:crypto';
@@ -122,7 +122,7 @@ export const quickLogSchema = z.object({
 export type QuickLogOutput = z.infer<typeof quickLogSchema>;
 
 /** Compact library search for the model (canonical names + aliases). */
-export const quickLogTools = (db: DB, userId?: string) => ({
+export const quickLogTools = (client: Executor, userId?: string) => ({
   search_exercises: tool({
     description:
       'Typo-tolerant search in the exercise library (names, aliases, muscles). Query with your best English reading of one exercise name (fix typos, expand shorthand). Returns canonical library names — use them exactly.',
@@ -130,13 +130,15 @@ export const quickLogTools = (db: DB, userId?: string) => ({
       query: z.string().describe('One exercise name in English'),
     }),
     execute: async ({ query }) =>
-      searchExerciseRows(db, query, undefined, 6, userId).map((r) => ({
-        name: r.name,
-        aliases: JSON.parse(r.aliases) as string[],
-        modality: r.modality,
-        category: r.category,
-        measurement: r.measurement,
-      })),
+      (await searchExerciseRows(client, query, undefined, 6, userId)).map(
+        (r) => ({
+          name: r.name,
+          aliases: JSON.parse(r.aliases) as string[],
+          modality: r.modality,
+          category: r.category,
+          measurement: r.measurement,
+        }),
+      ),
   }),
 });
 
@@ -235,30 +237,28 @@ interface Resolved {
  * otherwise the written name is looked up (typo-tolerant) and only a close
  * match is used — anything else stays unmatched for the owner to pick.
  */
-const resolveEntry = (
-  db: DB,
+const resolveEntry = async (
+  client: Executor,
   written: string,
   modelName: string | null,
   userId?: string,
-): Resolved => {
-  const candidates = searchExerciseRows(
-    db,
-    modelName || written,
-    undefined,
-    6,
-    userId,
+): Promise<Resolved> => {
+  const candidates = (
+    await searchExerciseRows(client, modelName || written, undefined, 6, userId)
   )
     .concat(
-      modelName ? searchExerciseRows(db, written, undefined, 3, userId) : [],
+      modelName
+        ? await searchExerciseRows(client, written, undefined, 3, userId)
+        : [],
     )
     .filter((r, i, all) => all.findIndex((x) => x.id === r.id) === i)
     .slice(0, 6)
     .map((r) => ({ id: r.id, name: r.name }));
   const exact = modelName
-    ? resolveExerciseName(db, modelName, 1, userId)
+    ? await resolveExerciseName(client, modelName, 1, userId)
     : null;
   // The written name is itself a library name / alias: that one is meant
-  const literal = resolveExerciseName(db, written, 1, userId);
+  const literal = await resolveExerciseName(client, written, 1, userId);
   if (literal && literal.match !== 'search') {
     return {
       exerciseId: literal.id,
@@ -275,7 +275,7 @@ const resolveEntry = (
       candidates,
     };
   }
-  const guess = resolveExerciseName(db, written, 0.85, userId);
+  const guess = await resolveExerciseName(client, written, 0.85, userId);
   if (guess) {
     return {
       exerciseId: guess.id,
@@ -440,14 +440,14 @@ const comboNote = (
 };
 
 /** Validated model output -> workout draft + review entries. */
-export const buildQuickLog = (
-  db: DB,
+export const buildQuickLog = async (
+  client: Executor,
   output: QuickLogOutput,
   today: string,
   /** The pasted notes (only to check numbers the model claims are in them) */
   text: string,
   userId?: string,
-): Omit<IQuickLogResult, 'sourceId'> => {
+): Promise<Omit<IQuickLogResult, 'sourceId'>> => {
   const warnings: string[] = [];
   const date = validDate(output.date);
   if (output.date && !date) {
@@ -462,7 +462,7 @@ export const buildQuickLog = (
     );
   }
 
-  combos.items.forEach((item, itemIndex) => {
+  for (const [itemIndex, item] of combos.items.entries()) {
     const rest = clampNum(item.restSeconds, MAX_SECONDS, true);
     // Negative load = assistance (e.g. "-20kg" on a machine / counterweight)
     const negative =
@@ -504,10 +504,24 @@ export const buildQuickLog = (
           )
         : [set({ durationSeconds: duration }, 0)];
     const notes = (item.notes ?? '').trim().slice(0, 1000);
-    const resolved = item.exercises.map((e) => ({
-      written: e.written.trim().slice(0, 200),
-      ...resolveEntry(db, e.written, e.name?.trim() || null, userId),
-    }));
+    const resolved: Array<{
+      written: string;
+      exerciseId: string | null;
+      name: string | null;
+      match: QuickLogMatch;
+      candidates: { id: string; name: string }[];
+    }> = [];
+    for (const e of item.exercises) {
+      resolved.push({
+        written: e.written.trim().slice(0, 200),
+        ...(await resolveEntry(
+          client,
+          e.written,
+          e.name?.trim() || null,
+          userId,
+        )),
+      });
+    }
 
     if (item.kind === 'sequence' && resolved.length > 1) {
       const index = exercises.length;
@@ -575,7 +589,7 @@ export const buildQuickLog = (
         entries.push({ exerciseIndex: index, position, ...r }),
       );
 
-      return;
+      continue;
     }
     const groupId =
       item.kind === 'superset' && resolved.length > 1 ? randomUUID() : null;
@@ -617,7 +631,7 @@ export const buildQuickLog = (
         sets,
       });
     });
-  });
+  }
 
   let duration = clampNum(output.durationMin, 1440, true);
   if (duration !== null && !statesSessionLength(text)) {

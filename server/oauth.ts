@@ -17,7 +17,8 @@
  * Only SHA-256 hashes of client secrets, codes and tokens are stored.
  * Access tokens live 1 h, refresh tokens 60 days, codes 10 min (single use).
  */
-import type { DB } from './db.ts';
+import type { Executor } from './sql.ts';
+import type { Client } from '@libsql/client';
 import type { Context } from 'hono';
 
 import { Hono } from 'hono';
@@ -30,6 +31,7 @@ import {
 } from 'node:crypto';
 
 import { createRateLimiter, rateLimitMiddleware } from './rate-limit.ts';
+import { queryAll, queryOne, runSql, withWriteTx } from './sql.ts';
 
 export const MCP_SCOPE = 'mcp:read';
 
@@ -139,10 +141,13 @@ interface ClientRow {
   created_at: string;
 }
 
-const getClient = (db: DB, id: string): ClientRow | null =>
-  (db.prepare('SELECT * FROM oauth_clients WHERE id = ?').get(id) as
-    | ClientRow
-    | undefined) ?? null;
+const getClient = async (
+  exec: Executor,
+  id: string,
+): Promise<ClientRow | null> =>
+  (await queryOne<ClientRow>(exec, 'SELECT * FROM oauth_clients WHERE id = ?', [
+    id,
+  ])) ?? null;
 
 const clientRedirectUris = (client: ClientRow): string[] => {
   try {
@@ -164,31 +169,33 @@ interface IIssued {
   scope: string;
 }
 
-const issueGrant = (
-  db: DB,
+const issueGrant = async (
+  exec: Executor,
   input: {
     clientId: string;
     userId: string;
     scope: string;
     resource: string | null;
   },
-): IIssued => {
+): Promise<IIssued> => {
   const access = newSecret('pwa_');
   const refresh = newSecret('pwr_');
-  db.prepare(
+  await runSql(
+    exec,
     `INSERT INTO oauth_grants (id, client_id, user_id, scope, resource, access_hash,
        access_expires_at, refresh_hash, refresh_expires_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    randomUUID(),
-    input.clientId,
-    input.userId,
-    input.scope,
-    input.resource,
-    sha(access),
-    inSeconds(ACCESS_TTL_S),
-    sha(refresh),
-    inSeconds(REFRESH_TTL_S),
+    [
+      randomUUID(),
+      input.clientId,
+      input.userId,
+      input.scope,
+      input.resource,
+      sha(access),
+      inSeconds(ACCESS_TTL_S),
+      sha(refresh),
+      inSeconds(REFRESH_TTL_S),
+    ],
   );
 
   return {
@@ -201,24 +208,22 @@ const issueGrant = (
 };
 
 /** Account of a valid OAuth access token (touches last_used_at at most every 10 min). */
-export const verifyAccessToken = (
-  db: DB,
+export const verifyAccessToken = async (
+  exec: Executor,
   token: string,
-): { userId: string; clientId: string } | null => {
-  const row = db
-    .prepare(
-      `SELECT g.id, g.user_id, g.client_id, g.access_expires_at, g.last_used_at
+): Promise<{ userId: string; clientId: string } | null> => {
+  const row = await queryOne<{
+    id: string;
+    user_id: string;
+    client_id: string;
+    access_expires_at: string;
+    last_used_at: string | null;
+  }>(
+    exec,
+    `SELECT g.id, g.user_id, g.client_id, g.access_expires_at, g.last_used_at
        FROM oauth_grants g JOIN users u ON u.id = g.user_id WHERE g.access_hash = ?`,
-    )
-    .get(sha(token)) as
-    | {
-        id: string;
-        user_id: string;
-        client_id: string;
-        access_expires_at: string;
-        last_used_at: string | null;
-      }
-    | undefined;
+    [sha(token)],
+  );
   if (!row || row.access_expires_at < nowIso()) {
     return null;
   }
@@ -226,9 +231,10 @@ export const verifyAccessToken = (
     !row.last_used_at ||
     Date.now() - Date.parse(row.last_used_at) > 10 * 60 * 1000
   ) {
-    db.prepare('UPDATE oauth_grants SET last_used_at = ? WHERE id = ?').run(
-      nowIso(),
-      row.id,
+    await runSql(
+      exec,
+      'UPDATE oauth_grants SET last_used_at = ? WHERE id = ?',
+      [nowIso(), row.id],
     );
   }
 
@@ -266,16 +272,16 @@ const withQuery = (base: string, params: Record<string, string | null>) => {
 
 const normalizeResource = (value: string): string => value.replace(/\/+$/, '');
 
-const parseAuthorize = (
-  db: DB,
+const parseAuthorize = async (
+  exec: Executor,
   c: Context,
   get: (key: string) => string | undefined,
-): ParsedAuthorize => {
-  const client = getClient(db, get('client_id') ?? '');
-  if (!client) {
+): Promise<ParsedAuthorize> => {
+  const clientRow = await getClient(exec, get('client_id') ?? '');
+  if (!clientRow) {
     return { ok: false, fatal: true, description: 'Unknown client_id' };
   }
-  const uris = clientRedirectUris(client);
+  const uris = clientRedirectUris(clientRow);
   const redirectUri =
     get('redirect_uri') ?? (uris.length === 1 ? uris[0] : undefined);
   if (!redirectUri || !uris.includes(redirectUri)) {
@@ -319,8 +325,8 @@ const parseAuthorize = (
   return {
     ok: true,
     params: {
-      clientId: client.id,
-      clientName: client.name,
+      clientId: clientRow.id,
+      clientName: clientRow.name,
       redirectUri,
       state,
       codeChallenge: challenge,
@@ -349,11 +355,11 @@ const errorPage = (c: Context, description: string) =>
   );
 
 /** Client of a token / revoke request (Basic header or body), checked against its auth method. */
-const authenticateClient = (
-  db: DB,
+const authenticateClient = async (
+  exec: Executor,
   c: Context,
   form: Record<string, string>,
-): ClientRow | null => {
+): Promise<ClientRow | null> => {
   let id = form.client_id ?? '';
   let secret = form.client_secret ?? '';
   const basic = /^Basic\s+(.+)$/i.exec(c.req.header('authorization') ?? '');
@@ -365,18 +371,18 @@ const authenticateClient = (
       secret = decodeURIComponent(decoded.slice(colon + 1));
     }
   }
-  const client = id ? getClient(db, id) : null;
-  if (!client) {
+  const clientRow = id ? await getClient(exec, id) : null;
+  if (!clientRow) {
     return null;
   }
-  if (client.auth_method === 'none') {
-    return client;
+  if (clientRow.auth_method === 'none') {
+    return clientRow;
   }
 
   return secret &&
-    client.secret_hash &&
-    sameHash(sha(secret), client.secret_hash)
-    ? client
+    clientRow.secret_hash &&
+    sameHash(sha(secret), clientRow.secret_hash)
+    ? clientRow
     : null;
 };
 
@@ -446,7 +452,7 @@ export const createWellKnownRoutes = () => {
 };
 
 /** Public endpoints (no session): mounted before the session middleware. */
-export const createOAuthPublicRoutes = (db: DB) => {
+export const createOAuthPublicRoutes = (client: Client) => {
   const routes = new Hono();
   const apiCors = cors({
     origin: '*',
@@ -538,18 +544,22 @@ export const createOAuthPublicRoutes = (db: DB) => {
         : 'MCP client';
 
     // Registrations nobody ever used expire.
-    db.prepare(
+    await runSql(
+      client,
       `DELETE FROM oauth_clients WHERE created_at < ?
          AND id NOT IN (SELECT client_id FROM oauth_grants)
          AND id NOT IN (SELECT client_id FROM oauth_codes)`,
-    ).run(inSeconds(-STALE_CLIENT_DAYS * 24 * 3600));
+      [inSeconds(-STALE_CLIENT_DAYS * 24 * 3600)],
+    );
 
     const id = `pwc_${randomBytes(16).toString('base64url')}`;
     const secret = method === 'none' ? null : newSecret('pws_');
-    db.prepare(
+    await runSql(
+      client,
       `INSERT INTO oauth_clients (id, secret_hash, name, redirect_uris, auth_method)
        VALUES (?, ?, ?, ?, ?)`,
-    ).run(id, secret ? sha(secret) : null, name, JSON.stringify(uris), method);
+      [id, secret ? sha(secret) : null, name, JSON.stringify(uris), method],
+    );
 
     c.header('Cache-Control', 'no-store');
 
@@ -571,8 +581,8 @@ export const createOAuthPublicRoutes = (db: DB) => {
     );
   });
 
-  routes.get('/oauth/authorize', (c) => {
-    const parsed = parseAuthorize(db, c, (key) => c.req.query(key));
+  routes.get('/oauth/authorize', async (c) => {
+    const parsed = await parseAuthorize(client, c, (key) => c.req.query(key));
     if (!parsed.ok) {
       return parsed.fatal
         ? errorPage(c, parsed.description)
@@ -601,8 +611,8 @@ export const createOAuthPublicRoutes = (db: DB) => {
     c.header('Cache-Control', 'no-store');
     c.header('Pragma', 'no-cache');
     const form = await readForm(c);
-    const client = authenticateClient(db, c, form);
-    if (!client) {
+    const clientRow = await authenticateClient(client, c, form);
+    if (!clientRow) {
       return oauthError(
         c,
         'invalid_client',
@@ -613,28 +623,27 @@ export const createOAuthPublicRoutes = (db: DB) => {
 
     if (form.grant_type === 'authorization_code') {
       const codeHash = sha(form.code ?? '');
-      const row = db
-        .prepare('SELECT * FROM oauth_codes WHERE code_hash = ?')
-        .get(codeHash) as
-        | {
-            client_id: string;
-            user_id: string;
-            redirect_uri: string;
-            code_challenge: string;
-            scope: string;
-            resource: string | null;
-            expires_at: string;
-          }
-        | undefined;
+      const row = await queryOne<{
+        client_id: string;
+        user_id: string;
+        redirect_uri: string;
+        code_challenge: string;
+        scope: string;
+        resource: string | null;
+        expires_at: string;
+      }>(client, 'SELECT * FROM oauth_codes WHERE code_hash = ?', [codeHash]);
       // Single use: whoever deletes the row first wins.
       const consumed =
         !!row &&
-        db.prepare('DELETE FROM oauth_codes WHERE code_hash = ?').run(codeHash)
-          .changes > 0;
+        (
+          await runSql(client, 'DELETE FROM oauth_codes WHERE code_hash = ?', [
+            codeHash,
+          ])
+        ).changes > 0;
       if (
         !row ||
         !consumed ||
-        row.client_id !== client.id ||
+        row.client_id !== clientRow.id ||
         row.expires_at < nowIso()
       ) {
         return oauthError(
@@ -658,8 +667,8 @@ export const createOAuthPublicRoutes = (db: DB) => {
       }
 
       return c.json(
-        issueGrant(db, {
-          clientId: client.id,
+        await issueGrant(client, {
+          clientId: clientRow.id,
           userId: row.user_id,
           scope: row.scope,
           resource: row.resource,
@@ -669,22 +678,20 @@ export const createOAuthPublicRoutes = (db: DB) => {
 
     if (form.grant_type === 'refresh_token') {
       const refreshHash = sha(form.refresh_token ?? '');
-      const grant = db
-        .prepare(
-          `SELECT g.id, g.client_id, g.scope, g.refresh_expires_at FROM oauth_grants g
+      const grant = await queryOne<{
+        id: string;
+        client_id: string;
+        scope: string;
+        refresh_expires_at: string;
+      }>(
+        client,
+        `SELECT g.id, g.client_id, g.scope, g.refresh_expires_at FROM oauth_grants g
            JOIN users u ON u.id = g.user_id WHERE g.refresh_hash = ?`,
-        )
-        .get(refreshHash) as
-        | {
-            id: string;
-            client_id: string;
-            scope: string;
-            refresh_expires_at: string;
-          }
-        | undefined;
+        [refreshHash],
+      );
       if (
         !grant ||
-        grant.client_id !== client.id ||
+        grant.client_id !== clientRow.id ||
         grant.refresh_expires_at < nowIso()
       ) {
         return oauthError(
@@ -695,19 +702,21 @@ export const createOAuthPublicRoutes = (db: DB) => {
       }
       const access = newSecret('pwa_');
       const refresh = newSecret('pwr_');
-      const rotated = db
-        .prepare(
+      const rotated = (
+        await runSql(
+          client,
           `UPDATE oauth_grants SET access_hash = ?, access_expires_at = ?,
              refresh_hash = ?, refresh_expires_at = ? WHERE id = ? AND refresh_hash = ?`,
+          [
+            sha(access),
+            inSeconds(ACCESS_TTL_S),
+            sha(refresh),
+            inSeconds(REFRESH_TTL_S),
+            grant.id,
+            refreshHash,
+          ],
         )
-        .run(
-          sha(access),
-          inSeconds(ACCESS_TTL_S),
-          sha(refresh),
-          inSeconds(REFRESH_TTL_S),
-          grant.id,
-          refreshHash,
-        ).changes;
+      ).changes;
       if (!rotated) {
         return oauthError(c, 'invalid_grant', 'Refresh token already used');
       }
@@ -728,8 +737,8 @@ export const createOAuthPublicRoutes = (db: DB) => {
     const form = await readForm(c);
     const hash = sha(form.token ?? '');
     if (form.client_id || c.req.header('authorization')) {
-      const client = authenticateClient(db, c, form);
-      if (!client) {
+      const clientRow = await authenticateClient(client, c, form);
+      if (!clientRow) {
         return oauthError(
           c,
           'invalid_client',
@@ -737,13 +746,17 @@ export const createOAuthPublicRoutes = (db: DB) => {
           401,
         );
       }
-      db.prepare(
+      await runSql(
+        client,
         'DELETE FROM oauth_grants WHERE client_id = ? AND (access_hash = ? OR refresh_hash = ?)',
-      ).run(client.id, hash, hash);
+        [clientRow.id, hash, hash],
+      );
     } else {
-      db.prepare(
+      await runSql(
+        client,
         'DELETE FROM oauth_grants WHERE access_hash = ? OR refresh_hash = ?',
-      ).run(hash, hash);
+        [hash, hash],
+      );
     }
 
     return c.body(null, 200);
@@ -753,11 +766,11 @@ export const createOAuthPublicRoutes = (db: DB) => {
 };
 
 /** Endpoints for the signed-in web app (mounted after the session middleware). */
-export const createOAuthSessionRoutes = (db: DB) => {
+export const createOAuthSessionRoutes = (client: Client) => {
   const routes = new Hono();
 
-  routes.get('/oauth/authorize/info', (c) => {
-    const parsed = parseAuthorize(db, c, (key) => c.req.query(key));
+  routes.get('/oauth/authorize/info', async (c) => {
+    const parsed = await parseAuthorize(client, c, (key) => c.req.query(key));
     if (!parsed.ok) {
       return c.json({ error: parsed.description }, 400);
     }
@@ -779,7 +792,7 @@ export const createOAuthSessionRoutes = (db: DB) => {
       approve?: unknown;
     } | null;
     const raw = body?.params ?? {};
-    const parsed = parseAuthorize(db, c, (key) =>
+    const parsed = await parseAuthorize(client, c, (key) =>
       typeof raw[key] === 'string' ? (raw[key] as string) : undefined,
     );
     if (!parsed.ok) {
@@ -799,20 +812,24 @@ export const createOAuthSessionRoutes = (db: DB) => {
       });
     }
     const code = newSecret('pwo_');
-    db.prepare(
+    await runSql(
+      client,
       `INSERT INTO oauth_codes (code_hash, client_id, user_id, redirect_uri, code_challenge,
          scope, resource, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      sha(code),
-      params.clientId,
-      c.get('userId'),
-      params.redirectUri,
-      params.codeChallenge,
-      params.scope,
-      params.resource,
-      inSeconds(CODE_TTL_S),
+      [
+        sha(code),
+        params.clientId,
+        c.get('userId'),
+        params.redirectUri,
+        params.codeChallenge,
+        params.scope,
+        params.resource,
+        inSeconds(CODE_TTL_S),
+      ],
     );
-    db.prepare('DELETE FROM oauth_codes WHERE expires_at < ?').run(nowIso());
+    await runSql(client, 'DELETE FROM oauth_codes WHERE expires_at < ?', [
+      nowIso(),
+    ]);
 
     return c.json({
       redirect: withQuery(params.redirectUri, {
@@ -823,22 +840,22 @@ export const createOAuthSessionRoutes = (db: DB) => {
     });
   });
 
-  routes.get('/oauth/connections', (c) => {
-    const rows = db
-      .prepare(
-        `SELECT c.id, c.name, c.redirect_uris, MIN(g.created_at) AS connected_at,
-           MAX(g.last_used_at) AS last_used_at
-         FROM oauth_grants g JOIN oauth_clients c ON c.id = g.client_id
-         WHERE g.user_id = ? AND g.refresh_expires_at > ?
-         GROUP BY c.id ORDER BY connected_at DESC`,
-      )
-      .all(c.get('userId'), nowIso()) as {
+  routes.get('/oauth/connections', async (c) => {
+    const rows = await queryAll<{
       id: string;
       name: string;
       redirect_uris: string;
       connected_at: string;
       last_used_at: string | null;
-    }[];
+    }>(
+      client,
+      `SELECT c.id, c.name, c.redirect_uris, MIN(g.created_at) AS connected_at,
+           MAX(g.last_used_at) AS last_used_at
+         FROM oauth_grants g JOIN oauth_clients c ON c.id = g.client_id
+         WHERE g.user_id = ? AND g.refresh_expires_at > ?
+         GROUP BY c.id ORDER BY connected_at DESC`,
+      [c.get('userId'), nowIso()],
+    );
 
     return c.json(
       rows.map((row) => {
@@ -861,17 +878,21 @@ export const createOAuthSessionRoutes = (db: DB) => {
     );
   });
 
-  routes.delete('/oauth/connections/:clientId', (c) => {
+  routes.delete('/oauth/connections/:clientId', async (c) => {
     const userId = c.get('userId');
     const clientId = c.req.param('clientId');
-    db.transaction(() => {
-      db.prepare(
+    await withWriteTx(client, async (tx) => {
+      await runSql(
+        tx,
         'DELETE FROM oauth_grants WHERE user_id = ? AND client_id = ?',
-      ).run(userId, clientId);
-      db.prepare(
+        [userId, clientId],
+      );
+      await runSql(
+        tx,
         'DELETE FROM oauth_codes WHERE user_id = ? AND client_id = ?',
-      ).run(userId, clientId);
-    })();
+        [userId, clientId],
+      );
+    });
 
     return c.body(null, 204);
   });

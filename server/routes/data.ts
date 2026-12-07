@@ -5,7 +5,6 @@ import type {
   IUserPreferences,
   IUserSettings,
 } from '../../shared/types.ts';
-import type { DB } from '../db.ts';
 import type { Client } from '@libsql/client';
 import type { z } from 'zod';
 
@@ -60,7 +59,6 @@ const jsonBody = async (c: { req: { json: () => Promise<unknown> } }) =>
  * account: `/api/people/:personId/...` (404 for another account's person).
  */
 export const createDataRoutes = (
-  db: DB,
   client: Client,
   options: { syncNow?: () => void } = {},
 ) => {
@@ -68,7 +66,7 @@ export const createDataRoutes = (
 
   app.get('/preferences', async (c) => {
     const userId = c.get('userId');
-    const fresh = ifFresh(c, preferencesStamp(db, userId));
+    const fresh = ifFresh(c, await preferencesStamp(client, userId));
     if (fresh) {
       return fresh;
     }
@@ -103,16 +101,13 @@ export const createDataRoutes = (
       }
       people = await repo.listPeople(client, userId);
     }
-    if (people.length === 0 && getUser(db, userId)) {
-      await repo.ensureOwnerPerson(
-        client,
-        userId,
-        getUser(db, userId)?.name ?? '',
-      );
+    const user = await getUser(client, userId);
+    if (people.length === 0 && user) {
+      await repo.ensureOwnerPerson(client, userId, user.name ?? '');
       people = await repo.listPeople(client, userId);
     }
 
-    return jsonWithEtag(c, peopleStamp(db, userId), people);
+    return jsonWithEtag(c, await peopleStamp(client, userId), people);
   });
   app.post('/people', async (c) => {
     const parsed = createPersonInputSchema.safeParse(await jsonBody(c));
@@ -142,7 +137,7 @@ export const createDataRoutes = (
 
   person.get('/', async (c) => {
     const personId = c.get('personId');
-    const fresh = ifFresh(c, personStamp(db, personId));
+    const fresh = ifFresh(c, await personStamp(client, personId));
     if (fresh) {
       return fresh;
     }
@@ -171,7 +166,7 @@ export const createDataRoutes = (
   // Settings (profile)
   person.get('/settings', async (c) => {
     const personId = c.get('personId');
-    const fresh = ifFresh(c, personStamp(db, personId));
+    const fresh = ifFresh(c, await personStamp(client, personId));
     if (fresh) {
       return fresh;
     }
@@ -195,7 +190,7 @@ export const createDataRoutes = (
   // Diary
   person.get('/diary', async (c) => {
     const personId = c.get('personId');
-    const fresh = ifFresh(c, diaryStamp(db, personId));
+    const fresh = ifFresh(c, await diaryStamp(client, personId));
     if (fresh) {
       return fresh;
     }
@@ -281,7 +276,7 @@ export const createDataRoutes = (
   // Activity categories
   person.get('/categories', async (c) => {
     const personId = c.get('personId');
-    const fresh = ifFresh(c, categoriesStamp(db, personId));
+    const fresh = ifFresh(c, await categoriesStamp(client, personId));
     if (fresh) {
       return fresh;
     }
@@ -401,11 +396,11 @@ export const createDataRoutes = (
   });
 
   // Training plans + workout logs
-  registerTrainingRoutes(person, db);
-  registerAnalyticsRoutes(person, db);
-  registerAiPersonRoutes(person, db, client);
-  registerDraftRoutes(person, db);
-  registerHealthRoutes(person, db);
+  registerTrainingRoutes(person, client);
+  registerAnalyticsRoutes(person, client);
+  registerAiPersonRoutes(person, client);
+  registerDraftRoutes(person, client);
+  registerHealthRoutes(person, client);
 
   app.route('/people/:personId', person);
 

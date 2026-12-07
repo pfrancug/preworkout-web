@@ -7,7 +7,7 @@ import type {
   MuscleMetric,
 } from '../../shared/analytics.ts';
 import type { ExerciseModality } from '../../shared/training.ts';
-import type { DB } from '../db.ts';
+import type { Executor } from '../sql.ts';
 
 import {
   groupsForExercise,
@@ -16,6 +16,7 @@ import {
   unmappedLabels,
 } from '../../shared/muscleGroups.ts';
 import { parseStoredSteps, stepHasValue } from '../../shared/workoutSets.ts';
+import { queryAll } from '../sql.ts';
 import { parseList } from '../training/util.ts';
 import { round } from './dates.ts';
 
@@ -64,25 +65,24 @@ const parseSequence = (raw: string, fallbackId: string): string[] => {
   return ids.length > 0 ? ids : [fallbackId];
 };
 
-export const muscleBalance = (
-  db: DB,
+export const muscleBalance = async (
+  client: Executor,
   personId: string,
   range: IDateRange,
   metric: MuscleMetric = 'sets',
   modalities: ExerciseModality[] = ['calisthenics', 'gym'],
-): IMuscleBalance => {
+): Promise<IMuscleBalance> => {
   const allowed = new Set(modalities);
-  const libraryRows = db
-    .prepare(
-      `SELECT id, name, muscles, muscles_primary, modality FROM exercises`,
-    )
-    .all() as {
+  const libraryRows = await queryAll<{
     id: string;
     name: string;
     muscles: string;
     muscles_primary: string;
     modality: ExerciseModality;
-  }[];
+  }>(
+    client,
+    `SELECT id, name, muscles, muscles_primary, modality FROM exercises`,
+  );
   const library = new Map<string, ExerciseInfo>();
   let hasPrimarySplit = false;
   for (const row of libraryRows) {
@@ -98,9 +98,9 @@ export const muscleBalance = (
     });
   }
 
-  const rows = db
-    .prepare(
-      `SELECT w.date, w.id AS workout_id, we.exercise_id, we.sequence,
+  const rows = await queryAll<SetRow>(
+    client,
+    `SELECT w.date, w.id AS workout_id, we.exercise_id, we.sequence,
          e.name, e.muscles, e.muscles_primary, e.modality,
          s.reps, s.hold_seconds, s.weight_kg, s.duration_seconds, s.steps
        FROM workout_sessions w
@@ -110,8 +110,8 @@ export const muscleBalance = (
        WHERE w.person_id = ?
          AND w.date BETWEEN ? AND ?
          AND s.is_warmup = 0`,
-    )
-    .all(personId, range.from, range.to) as SetRow[];
+    [personId, range.from, range.to],
+  );
 
   type Acc = {
     sets: number;

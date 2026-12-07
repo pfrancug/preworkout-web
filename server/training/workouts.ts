@@ -4,11 +4,14 @@ import type {
   IWorkoutInput,
   IWorkoutSummary,
 } from '../../shared/training.ts';
-import type { DB } from './util.ts';
+import type { Executor } from '../sql.ts';
+import type { SqlValue } from '../sql.ts';
+import type { Client } from '@libsql/client';
 
 import { randomUUID } from 'node:crypto';
 
 import { applyStepsToSet, parseStoredSteps } from '../../shared/workoutSets.ts';
+import { queryAll, queryOne, runSql, withWriteTx } from '../sql.ts';
 import { linkWorkoutSource } from './sources.ts';
 import { bool, now, parseList } from './util.ts';
 
@@ -57,15 +60,25 @@ interface WorkoutSetRow {
   attempts: number | null;
 }
 
-export const listWorkouts = (
-  db: DB,
+export const listWorkouts = async (
+  client: Executor,
   personId: string,
   from: string | null,
   to: string | null,
-): IWorkoutSummary[] => {
-  const rows = db
-    .prepare(
-      `SELECT w.id, w.date, w.title, w.category_id, w.calendar_entry_id, w.plan_day_id, w.duration_min, w.rpe,
+): Promise<IWorkoutSummary[]> => {
+  const rows = await queryAll<
+    WorkoutRow & {
+      plan_day_name: string | null;
+      plan_name: string | null;
+      exercise_count: number;
+      set_count: number;
+      exercise_names: string;
+      exercise_ids: string;
+      set_notes: string;
+    }
+  >(
+    client,
+    `SELECT w.id, w.date, w.title, w.category_id, w.calendar_entry_id, w.plan_day_id, w.duration_min, w.rpe,
          d.name AS plan_day_name, p.name AS plan_name,
          (SELECT COUNT(*) FROM workout_exercises we WHERE we.session_id = w.id) AS exercise_count,
          (SELECT COUNT(*) FROM workout_sets s JOIN workout_exercises we
@@ -86,16 +99,8 @@ export const listWorkouts = (
        WHERE w.person_id = @personId
          AND (@from IS NULL OR w.date >= @from) AND (@to IS NULL OR w.date <= @to)
        ORDER BY w.date DESC, w.created_at DESC`,
-    )
-    .all({ personId, from, to }) as (WorkoutRow & {
-    plan_day_name: string | null;
-    plan_name: string | null;
-    exercise_count: number;
-    set_count: number;
-    exercise_names: string;
-    exercise_ids: string;
-    set_notes: string;
-  })[];
+    { personId, from, to },
+  );
 
   return rows.map((r) => ({
     id: r.id,
@@ -116,29 +121,31 @@ export const listWorkouts = (
   }));
 };
 
-export const getWorkout = (
-  db: DB,
+export const getWorkout = async (
+  client: Executor,
   personId: string,
   workoutId: string,
-): IWorkout | null => {
-  const w = db
-    .prepare('SELECT * FROM workout_sessions WHERE id = ? AND person_id = ?')
-    .get(workoutId, personId) as WorkoutRow | undefined;
+): Promise<IWorkout | null> => {
+  const w = await queryOne<WorkoutRow>(
+    client,
+    'SELECT * FROM workout_sessions WHERE id = ? AND person_id = ?',
+    [workoutId, personId],
+  );
   if (!w) {
     return null;
   }
-  const exercises = db
-    .prepare(
-      `SELECT id, exercise_id, plan_exercise_id, variant, notes, group_id, sequence, kind FROM workout_exercises
+  const exercises = await queryAll<WorkoutExerciseRow>(
+    client,
+    `SELECT id, exercise_id, plan_exercise_id, variant, notes, group_id, sequence, kind FROM workout_exercises
        WHERE session_id = ? ORDER BY sort_index`,
-    )
-    .all(workoutId) as WorkoutExerciseRow[];
-  const sets = db
-    .prepare(
-      `SELECT s.* FROM workout_sets s JOIN workout_exercises we ON we.id = s.workout_exercise_id
+    [workoutId],
+  );
+  const sets = await queryAll<WorkoutSetRow>(
+    client,
+    `SELECT s.* FROM workout_sets s JOIN workout_exercises we ON we.id = s.workout_exercise_id
        WHERE we.session_id = ? ORDER BY s.sort_index`,
-    )
-    .all(workoutId) as WorkoutSetRow[];
+    [workoutId],
+  );
 
   return {
     id: w.id,
@@ -186,12 +193,12 @@ export const getWorkout = (
 const SQLITE_VAR_CHUNK = 40;
 
 /** One or more multi-row INSERTs (keeps Turso primary round-trips small). */
-const insertRows = (
-  db: DB,
+const insertRows = async (
+  exec: Executor,
   sqlHead: string,
   rowWidth: number,
-  params: unknown[],
-) => {
+  params: SqlValue[],
+): Promise<void> => {
   const rowCount = params.length / rowWidth;
   if (rowCount === 0) {
     return;
@@ -202,13 +209,18 @@ const insertRows = (
       { length: n },
       () => `(${Array.from({ length: rowWidth }, () => '?').join(',')})`,
     ).join(',');
-    db.prepare(`${sqlHead} VALUES ${values}`).run(
-      ...params.slice(i * rowWidth, (i + n) * rowWidth),
+    await runSql(
+      exec,
+      `${sqlHead} VALUES ${values}`,
+      params.slice(i * rowWidth, (i + n) * rowWidth),
     );
   }
 };
 
-const existingPlanExerciseIds = (db: DB, ids: string[]): Set<string> => {
+const existingPlanExerciseIds = async (
+  exec: Executor,
+  ids: string[],
+): Promise<Set<string>> => {
   const unique = [...new Set(ids.filter(Boolean))];
   if (unique.length === 0) {
     return new Set();
@@ -216,11 +228,11 @@ const existingPlanExerciseIds = (db: DB, ids: string[]): Set<string> => {
   const found = new Set<string>();
   for (let i = 0; i < unique.length; i += SQLITE_VAR_CHUNK) {
     const slice = unique.slice(i, i + SQLITE_VAR_CHUNK);
-    const rows = db
-      .prepare(
-        `SELECT id FROM plan_exercises WHERE id IN (${slice.map(() => '?').join(',')})`,
-      )
-      .all(...slice) as { id: string }[];
+    const rows = await queryAll<{ id: string }>(
+      exec,
+      `SELECT id FROM plan_exercises WHERE id IN (${slice.map(() => '?').join(',')})`,
+      slice,
+    );
     for (const row of rows) {
       found.add(row.id);
     }
@@ -254,22 +266,22 @@ const workoutFromWritten = (
 };
 
 /** Replace all exercises + sets of a session (ids are regenerated server-side). */
-const writeWorkoutItems = (
-  db: DB,
+const writeWorkoutItems = async (
+  exec: Executor,
   workoutId: string,
   input: IWorkoutInput,
-): IWorkout['exercises'] => {
-  db.prepare('DELETE FROM workout_exercises WHERE session_id = ?').run(
+): Promise<IWorkout['exercises']> => {
+  await runSql(exec, 'DELETE FROM workout_exercises WHERE session_id = ?', [
     workoutId,
-  );
-  const validPlanExercise = existingPlanExerciseIds(
-    db,
+  ]);
+  const validPlanExercise = await existingPlanExerciseIds(
+    exec,
     input.exercises.flatMap((ex) =>
       ex.planExerciseId ? [ex.planExerciseId] : [],
     ),
   );
-  const exerciseParams: unknown[] = [];
-  const setParams: unknown[] = [];
+  const exerciseParams: SqlValue[] = [];
+  const setParams: SqlValue[] = [];
   const written: IWorkout['exercises'] = [];
 
   input.exercises.forEach((ex, exIndex) => {
@@ -326,15 +338,15 @@ const writeWorkoutItems = (
     });
   });
 
-  insertRows(
-    db,
+  await insertRows(
+    exec,
     `INSERT INTO workout_exercises (id, session_id, exercise_id, plan_exercise_id,
        sort_index, variant, notes, group_id, sequence, kind)`,
     10,
     exerciseParams,
   );
-  insertRows(
-    db,
+  await insertRows(
+    exec,
     `INSERT INTO workout_sets (workout_exercise_id, sort_index, is_warmup, reps,
        hold_seconds, weight_kg, distance_m, duration_seconds, assistance, assistance_note,
        rpe, rir, rest_seconds, notes, attempts, steps)`,
@@ -356,34 +368,38 @@ const workoutParams = (input: IWorkoutInput) => ({
   notes: input.notes,
 });
 
-export const createWorkout = (
-  db: DB,
+export const createWorkout = async (
+  client: Client,
   personId: string,
   input: IWorkoutInput,
-): IWorkout => {
+): Promise<IWorkout> => {
   const started = Date.now();
   const id = input.id?.trim() || randomUUID();
-  const exists = db
-    .prepare('SELECT 1 FROM workout_sessions WHERE id = ? AND person_id = ?')
-    .get(id, personId);
+  const exists = await queryOne(
+    client,
+    'SELECT 1 FROM workout_sessions WHERE id = ? AND person_id = ?',
+    [id, personId],
+  );
   if (exists) {
-    return getWorkout(db, personId, id) as IWorkout;
+    return (await getWorkout(client, personId, id)) as IWorkout;
   }
   let exercises: IWorkout['exercises'] = [];
-  db.transaction(() => {
-    db.prepare(
+  await withWriteTx(client, async (tx) => {
+    await runSql(
+      tx,
       `INSERT INTO workout_sessions (id, person_id, date, title, category_id,
          calendar_entry_id, plan_day_id, duration_min, rpe, notes)
        VALUES (@id, @personId, @date, @title, @categoryId, @calendarEntryId, @planDayId,
          @durationMin, @rpe, @notes)`,
-    ).run({ id, personId, ...workoutParams(input) });
-    exercises = writeWorkoutItems(db, id, input);
+      { id, personId, ...workoutParams(input) },
+    );
+    exercises = await writeWorkoutItems(tx, id, input);
     if (input.sourceId) {
       // Quick log: link the source record and keep what was saved
       const { sourceId, ...snapshot } = input;
-      linkWorkoutSource(db, personId, sourceId, id, snapshot);
+      await linkWorkoutSource(tx, personId, sourceId, id, snapshot);
     }
-  })();
+  });
   const setCount = input.exercises.reduce((n, ex) => n + ex.sets.length, 0);
   console.log(
     `createWorkout exercises=${input.exercises.length} sets=${setCount} ${Date.now() - started}ms`,
@@ -392,32 +408,34 @@ export const createWorkout = (
   return workoutFromWritten(id, input, exercises);
 };
 
-export const updateWorkout = (
-  db: DB,
+export const updateWorkout = async (
+  client: Client,
   personId: string,
   workoutId: string,
   input: IWorkoutInput,
-): IWorkout | null => {
+): Promise<IWorkout | null> => {
   const started = Date.now();
-  const row = db
-    .prepare(
-      'SELECT created_at FROM workout_sessions WHERE id = ? AND person_id = ?',
-    )
-    .get(workoutId, personId) as { created_at: string } | undefined;
+  const row = await queryOne<{ created_at: string }>(
+    client,
+    'SELECT created_at FROM workout_sessions WHERE id = ? AND person_id = ?',
+    [workoutId, personId],
+  );
   if (!row) {
     return null;
   }
   const updatedAt = now();
   let exercises: IWorkout['exercises'] = [];
-  db.transaction(() => {
-    db.prepare(
+  await withWriteTx(client, async (tx) => {
+    await runSql(
+      tx,
       `UPDATE workout_sessions SET date = @date, title = @title, category_id = @categoryId,
          calendar_entry_id = @calendarEntryId, plan_day_id = @planDayId,
          duration_min = @durationMin, rpe = @rpe, notes = @notes, updated_at = @now
        WHERE id = @id`,
-    ).run({ id: workoutId, now: updatedAt, ...workoutParams(input) });
-    exercises = writeWorkoutItems(db, workoutId, input);
-  })();
+      { id: workoutId, now: updatedAt, ...workoutParams(input) },
+    );
+    exercises = await writeWorkoutItems(tx, workoutId, input);
+  });
   const setCount = input.exercises.reduce((n, ex) => n + ex.sets.length, 0);
   console.log(
     `updateWorkout exercises=${input.exercises.length} sets=${setCount} ${Date.now() - started}ms`,
@@ -429,11 +447,15 @@ export const updateWorkout = (
   });
 };
 
-export const deleteWorkout = (
-  db: DB,
+export const deleteWorkout = async (
+  client: Executor,
   personId: string,
   workoutId: string,
-): boolean =>
-  db
-    .prepare('DELETE FROM workout_sessions WHERE id = ? AND person_id = ?')
-    .run(workoutId, personId).changes > 0;
+): Promise<boolean> =>
+  (
+    await runSql(
+      client,
+      'DELETE FROM workout_sessions WHERE id = ? AND person_id = ?',
+      [workoutId, personId],
+    )
+  ).changes > 0;

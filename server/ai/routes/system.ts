@@ -4,13 +4,13 @@
  */
 import type { AiProvider, AiTask } from '../../../shared/ai.ts';
 import type { IPipelineStep, ISystemStatus } from '../../../shared/system.ts';
-import type { DB } from '../../db.ts';
 import type { Client } from '@libsql/client';
 
 import { Hono } from 'hono';
 
 import { AI_TASKS } from '../../../shared/ai.ts';
 import { getPreferences } from '../../repository.ts';
+import { queryAll, queryOne } from '../../sql.ts';
 import { isAdmin } from '../../users.ts';
 import { idleTimeoutMs, loadTimeoutMs, withTag } from '../ollama.ts';
 import {
@@ -21,13 +21,13 @@ import {
 } from '../provider.ts';
 import { AI_TASK_CONFIG } from '../tasks.ts';
 
-const count = (db: DB, sql: string): number =>
-  (db.prepare(sql).get() as { n: number }).n;
+const count = async (client: Client, sql: string): Promise<number> =>
+  (await queryOne<{ n: number }>(client, sql))!.n;
 
-const usage = (db: DB): ISystemStatus['usage'] =>
-  db
-    .prepare(
-      `SELECT provider, model, 'chat_messages' AS source, COUNT(*) AS count, MAX(created_at) AS lastAt
+const usage = async (client: Client): Promise<ISystemStatus['usage']> =>
+  (await queryAll(
+    client,
+    `SELECT provider, model, 'chat_messages' AS source, COUNT(*) AS count, MAX(created_at) AS lastAt
          FROM chat_messages WHERE model IS NOT NULL GROUP BY provider, model
        UNION ALL
        SELECT provider, model, 'ai_reports', COUNT(*), MAX(created_at)
@@ -36,15 +36,14 @@ const usage = (db: DB): ISystemStatus['usage'] =>
        SELECT provider, model, 'plan_proposals', COUNT(*), MAX(created_at)
          FROM plan_proposals GROUP BY provider, model
        ORDER BY lastAt DESC`,
-    )
-    .all() as ISystemStatus['usage'];
+  )) as unknown as ISystemStatus['usage'];
 
-export const createSystemRoutes = (db: DB, client: Client) => {
+export const createSystemRoutes = (client: Client) => {
   const app = new Hono();
 
   // AI usage across all accounts: the owner account only.
   app.use('/system', async (c, next) => {
-    if (!isAdmin(db, c.get('userId'))) {
+    if (!(await isAdmin(client, c.get('userId')))) {
       return c.json({ error: 'Forbidden' }, 403);
     }
     await next();
@@ -73,8 +72,8 @@ export const createSystemRoutes = (db: DB, client: Client) => {
             (m) => withTag(m.name) === withTag(local.activeModel ?? ''),
           )
         : undefined;
-    const pending = count(
-      db,
+    const pending = await count(
+      client,
       "SELECT COUNT(*) AS n FROM plan_proposals WHERE status = 'pending'",
     );
 
@@ -83,10 +82,16 @@ export const createSystemRoutes = (db: DB, client: Client) => {
         key: 'data',
         status: 'ok',
         values: {
-          diary: count(db, 'SELECT COUNT(*) AS n FROM diary_entries'),
-          workouts: count(db, 'SELECT COUNT(*) AS n FROM workout_sessions'),
-          exercises: count(db, 'SELECT COUNT(*) AS n FROM exercises'),
-          indexed: count(db, 'SELECT COUNT(*) AS n FROM exercises_fts'),
+          diary: await count(client, 'SELECT COUNT(*) AS n FROM diary_entries'),
+          workouts: await count(
+            client,
+            'SELECT COUNT(*) AS n FROM workout_sessions',
+          ),
+          exercises: await count(client, 'SELECT COUNT(*) AS n FROM exercises'),
+          indexed: await count(
+            client,
+            'SELECT COUNT(*) AS n FROM exercises_fts',
+          ),
         },
         tags: ['SQLite', 'FTS5'],
       },
@@ -157,9 +162,15 @@ export const createSystemRoutes = (db: DB, client: Client) => {
         key: 'save',
         status: 'ok',
         values: {
-          messages: count(db, 'SELECT COUNT(*) AS n FROM chat_messages'),
-          reports: count(db, 'SELECT COUNT(*) AS n FROM ai_reports'),
-          proposals: count(db, 'SELECT COUNT(*) AS n FROM plan_proposals'),
+          messages: await count(
+            client,
+            'SELECT COUNT(*) AS n FROM chat_messages',
+          ),
+          reports: await count(client, 'SELECT COUNT(*) AS n FROM ai_reports'),
+          proposals: await count(
+            client,
+            'SELECT COUNT(*) AS n FROM plan_proposals',
+          ),
         },
         tags: ['chat_messages', 'ai_reports', 'plan_proposals'],
       },
@@ -201,7 +212,7 @@ export const createSystemRoutes = (db: DB, client: Client) => {
           savedTo: cfg.savedTo,
         };
       }),
-      usage: usage(db),
+      usage: await usage(client),
     };
 
     return c.json(result);

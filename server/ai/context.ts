@@ -2,7 +2,6 @@
  * System prompt + fact pack for the AI: profile and code-computed stats
  * (7 / 28 days), recent diary rows, active plan and recent workouts.
  */
-import type { DB } from '../db.ts';
 import type { Client } from '@libsql/client';
 
 import { PLANS_IN_USE } from '../../shared/features.ts';
@@ -28,25 +27,39 @@ import { getProfile } from './tools.ts';
 const RAW_DIARY_DAYS = 14;
 const RECENT_WORKOUTS = 5;
 
-export const buildFacts = async (db: DB, client: Client, personId: string) => {
+export const buildFacts = async (client: Client, personId: string) => {
   const today = todayKey();
-  const last7 = analyticsSummary(db, personId, resolveRange({ days: 7 }), 0);
-  const last28 = analyticsSummary(db, personId, resolveRange({ days: 28 }), 10);
-  const activeSummary = listPlans(db, personId).find((p) => p.isActive);
+  const last7 = await analyticsSummary(
+    client,
+    personId,
+    resolveRange({ days: 7 }),
+    0,
+  );
+  const last28 = await analyticsSummary(
+    client,
+    personId,
+    resolveRange({ days: 28 }),
+    10,
+  );
+  const activeSummary = (await listPlans(client, personId)).find(
+    (p) => p.isActive,
+  );
   const plan =
     PLANS_IN_USE && activeSummary
-      ? getPlan(db, personId, activeSummary.id)
+      ? await getPlan(client, personId, activeSummary.id)
       : null;
 
   return {
-    profile: await getProfile(db, client, personId),
+    profile: await getProfile(client, personId),
     last7Days: { ...last7, exercises: undefined },
     last28Days: last28,
-    recentDiary: diaryRows(db, personId, {
-      from: addDays(today, -(RAW_DIARY_DAYS - 1)),
-      to: today,
-      days: RAW_DIARY_DAYS,
-    }).map(({ completed, ...r }) => ({ ...r, completed: completed === 1 })),
+    recentDiary: (
+      await diaryRows(client, personId, {
+        from: addDays(today, -(RAW_DIARY_DAYS - 1)),
+        to: today,
+        days: RAW_DIARY_DAYS,
+      })
+    ).map(({ completed, ...r }) => ({ ...r, completed: completed === 1 })),
     activePlan: plan
       ? {
           name: plan.name,
@@ -60,7 +73,7 @@ export const buildFacts = async (db: DB, client: Client, personId: string) => {
           })),
         }
       : null,
-    recentWorkouts: listWorkouts(db, personId, null, null)
+    recentWorkouts: (await listWorkouts(client, personId, null, null))
       .slice(0, RECENT_WORKOUTS)
       .map((w) => ({
         date: w.date,
@@ -76,14 +89,13 @@ export const buildFacts = async (db: DB, client: Client, personId: string) => {
 };
 
 export const buildSystemPrompt = async (
-  db: DB,
   client: Client,
   personId: string,
   lang: string,
   conversationSummary?: string,
 ): Promise<string> => {
   const language = languageName(lang);
-  const facts = JSON.stringify(await buildFacts(db, client, personId));
+  const facts = JSON.stringify(await buildFacts(client, personId));
 
   return [
     CHAT_PERSONA,

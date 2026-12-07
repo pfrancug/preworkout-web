@@ -7,7 +7,7 @@
  *   GET/PUT /api/people/:personId/goals   daily kcal / macro goal
  */
 import type { MuscleMetric } from '../../shared/analytics.ts';
-import type { DB } from '../db.ts';
+import type { Client } from '@libsql/client';
 import type { Context, Hono } from 'hono';
 
 import { z } from 'zod';
@@ -27,7 +27,7 @@ import {
   muscleBalance,
   resolveRange,
 } from '../analytics/index.ts';
-import { goalHistoryStamp, goalStamp, jsonWithEtag } from '../http/etag.ts';
+import { goalHistoryStamp, goalStamp, ifFresh } from '../http/etag.ts';
 
 const goalValue = z.number().positive().max(LIMITS.goalKcal.max).nullable();
 const macroValue = z
@@ -55,25 +55,27 @@ const rangeFromQuery = (c: Context) => {
   });
 };
 
-export const registerAnalyticsRoutes = (person: PersonApp, db: DB) => {
-  person.get('/analytics/summary', (c) =>
-    c.json(analyticsSummary(db, c.get('personId'), rangeFromQuery(c))),
+export const registerAnalyticsRoutes = (person: PersonApp, client: Client) => {
+  person.get('/analytics/summary', async (c) =>
+    c.json(
+      await analyticsSummary(client, c.get('personId'), rangeFromQuery(c)),
+    ),
   );
 
-  person.get('/analytics/exercises', (c) => {
+  person.get('/analytics/exercises', async (c) => {
     const range = rangeFromQuery(c);
 
     return c.json({
       range,
-      exercises: exerciseProgress(db, c.get('personId'), range),
+      exercises: await exerciseProgress(client, c.get('personId'), range),
     });
   });
 
-  person.get('/analytics/cycle', (c) =>
-    c.json(cycleReport(db, c.get('personId'), rangeFromQuery(c))),
+  person.get('/analytics/cycle', async (c) =>
+    c.json(await cycleReport(client, c.get('personId'), rangeFromQuery(c))),
   );
 
-  person.get('/analytics/muscles', (c) => {
+  person.get('/analytics/muscles', async (c) => {
     const range = rangeFromQuery(c);
     const metricRaw = c.req.query('metric') ?? 'sets';
     const metric: MuscleMetric = (
@@ -91,39 +93,45 @@ export const registerAnalyticsRoutes = (person: PersonApp, db: DB) => {
       );
 
     return c.json(
-      muscleBalance(db, c.get('personId'), range, metric, modalities),
+      await muscleBalance(client, c.get('personId'), range, metric, modalities),
     );
   });
 
-  person.get('/goals', (c) => {
+  person.get('/goals', async (c) => {
     const personId = c.get('personId');
+    const fresh = ifFresh(c, await goalStamp(client, personId));
+    if (fresh) {
+      return fresh;
+    }
 
-    return jsonWithEtag(c, goalStamp(db, personId), () =>
-      getGoal(db, personId),
-    );
+    return c.json(await getGoal(client, personId));
   });
 
-  person.get('/goals/history', (c) => {
+  person.get('/goals/history', async (c) => {
     const personId = c.get('personId');
+    const fresh = ifFresh(c, await goalHistoryStamp(client, personId));
+    if (fresh) {
+      return fresh;
+    }
 
-    return jsonWithEtag(c, goalHistoryStamp(db, personId), () =>
-      goalHistory(db, personId),
-    );
+    return c.json(await goalHistory(client, personId));
   });
 
   // Goal history is not key data: old versions can be deleted (one or all).
-  person.delete('/goals/history', (c) =>
-    c.json({ deleted: deleteGoalHistory(db, c.get('personId'), null) }),
+  person.delete('/goals/history', async (c) =>
+    c.json({
+      deleted: await deleteGoalHistory(client, c.get('personId'), null),
+    }),
   );
 
-  person.delete('/goals/history/:validFrom', (c) => {
+  person.delete('/goals/history/:validFrom', async (c) => {
     const validFrom = c.req.param('validFrom');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(validFrom)) {
       return c.json({ error: 'Invalid date' }, 400);
     }
 
     return c.json({
-      deleted: deleteGoalHistory(db, c.get('personId'), validFrom),
+      deleted: await deleteGoalHistory(client, c.get('personId'), validFrom),
     });
   });
 
@@ -133,6 +141,6 @@ export const registerAnalyticsRoutes = (person: PersonApp, db: DB) => {
       return c.json({ error: 'Invalid goal' }, 400);
     }
 
-    return c.json(saveGoal(db, c.get('personId'), parsed.data));
+    return c.json(await saveGoal(client, c.get('personId'), parsed.data));
   });
 };

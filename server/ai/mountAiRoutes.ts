@@ -8,7 +8,6 @@
  * only through this module.
  */
 import type { IChatMessage } from '../../shared/types.ts';
-import type { DB } from '../db.ts';
 import type { Client } from '@libsql/client';
 import type { Hono } from 'hono';
 
@@ -28,11 +27,7 @@ type PersonApp = Hono<{ Variables: { personId: string } }>;
 const jsonBody = async (c: { req: { json: () => Promise<unknown> } }) =>
   c.req.json().catch(() => null);
 
-export const registerAiPersonRoutes = (
-  person: PersonApp,
-  db: DB,
-  client: Client,
-) => {
+export const registerAiPersonRoutes = (person: PersonApp, client: Client) => {
   // AI chat history
   person.get('/messages', async (c) =>
     c.json(await repo.getMessages(client, c.get('personId'))),
@@ -56,8 +51,8 @@ export const registerAiPersonRoutes = (
     return c.body(null, 204);
   });
 
-  registerAiRoutes(person, db, client);
-  registerReportRoutes(person, db, client);
-  registerProposalRoutes(person, db);
-  registerQuickLogRoutes(person, db);
+  registerAiRoutes(person, client);
+  registerReportRoutes(person, client);
+  registerProposalRoutes(person, client);
+  registerQuickLogRoutes(person, client);
 };

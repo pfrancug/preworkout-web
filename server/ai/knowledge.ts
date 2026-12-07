@@ -4,13 +4,14 @@
  * substring fallback (e.g. "up" inside "pullup"). Typos / shorthand are
  * caught by a trigram similarity over names + aliases ("straigth bar dip").
  */
-import type { DB } from '../db.ts';
+import type { Executor } from '../sql.ts';
 
 import {
   fuzzyNameScore,
   nameSimilarity,
   normalizeExerciseName,
 } from '../../shared/exerciseNames.ts';
+import { queryAll } from '../sql.ts';
 
 interface Row {
   id: string;
@@ -58,57 +59,52 @@ export const searchTerms = (query: string): string[] =>
     .filter((t) => t.length > 1)
     .slice(0, MAX_TERMS);
 
-const ftsRows = (
-  db: DB,
+const ftsRows = async (
+  client: Executor,
   match: string,
   difficulty: string | undefined,
   limit: number,
   userId?: string,
-): Row[] => {
+): Promise<Row[]> => {
   const vis = visibility('x', userId);
 
-  return db
-    .prepare(
-      `${SELECT}
+  return await queryAll<Row>(
+    client,
+    `${SELECT}
        JOIN (SELECT id, ${BM25} AS rank FROM exercises_fts WHERE exercises_fts MATCH ?) f
          ON f.id = x.id
        WHERE x.archived = 0 AND x.deleted_at IS NULL AND ${vis.sql}
          ${difficulty ? 'AND x.difficulty = ?' : ''}
        ORDER BY f.rank LIMIT ?`,
-    )
-    .all(
-      match,
-      ...vis.params,
-      ...(difficulty ? [difficulty] : []),
-      limit,
-    ) as Row[];
+    [match, ...vis.params, ...(difficulty ? [difficulty] : []), limit],
+  );
 };
 
-const likeRows = (
-  db: DB,
+const likeRows = async (
+  client: Executor,
   terms: string[],
   difficulty: string | undefined,
   limit: number,
   userId?: string,
-): Row[] => {
+): Promise<Row[]> => {
   const haystack =
     "lower(x.name || ' ' || replace(replace(x.name, '-', ''), ' ', '') || ' ' || x.aliases || ' ' || COALESCE(x.family, '') || ' ' || x.muscles || ' ' || x.category)";
   const vis = visibility('x', userId);
 
-  return db
-    .prepare(
-      `${SELECT}
+  return await queryAll<Row>(
+    client,
+    `${SELECT}
        WHERE x.archived = 0 AND x.deleted_at IS NULL AND ${vis.sql}
          AND ${terms.map(() => `${haystack} LIKE ?`).join(' AND ')}
          ${difficulty ? 'AND x.difficulty = ?' : ''}
        ORDER BY length(x.name) LIMIT ?`,
-    )
-    .all(
+    [
       ...vis.params,
       ...terms.map((t) => `%${t}%`),
       ...(difficulty ? [difficulty] : []),
       limit,
-    ) as Row[];
+    ],
+  );
 };
 
 const compact = (text: string) => searchTerms(text).join('');
@@ -146,23 +142,20 @@ const FUZZY_MIN = 0.5;
 const FUZZY_STRONG = 0.8;
 
 /** Rows ordered by typo-tolerant similarity of the name or an alias to the query. */
-const fuzzyRows = (
-  db: DB,
+const fuzzyRows = async (
+  client: Executor,
   query: string,
   difficulty: string | undefined,
   limit: number,
   userId?: string,
-): { row: Row; score: number }[] => {
+): Promise<{ row: Row; score: number }[]> => {
   const vis = visibility('exercises', userId);
-  const candidates = db
-    .prepare(
-      `SELECT id, name, aliases FROM exercises WHERE archived = 0 AND deleted_at IS NULL AND ${vis.sql}
+  const candidates = await queryAll<Pick<Row, 'id' | 'name' | 'aliases'>>(
+    client,
+    `SELECT id, name, aliases FROM exercises WHERE archived = 0 AND deleted_at IS NULL AND ${vis.sql}
          ${difficulty ? 'AND difficulty = ?' : ''}`,
-    )
-    .all(...vis.params, ...(difficulty ? [difficulty] : [])) as Pick<
-    Row,
-    'id' | 'name' | 'aliases'
-  >[];
+    [...vis.params, ...(difficulty ? [difficulty] : [])],
+  );
   const scored = candidates
     .map((r) => ({
       id: r.id,
@@ -177,9 +170,11 @@ const fuzzyRows = (
   if (scored.length === 0) {
     return [];
   }
-  const rows = db
-    .prepare(`${SELECT} WHERE x.id IN (${scored.map(() => '?').join(',')})`)
-    .all(...scored.map((x) => x.id)) as Row[];
+  const rows = await queryAll<Row>(
+    client,
+    `${SELECT} WHERE x.id IN (${scored.map(() => '?').join(',')})`,
+    scored.map((x) => x.id),
+  );
   const byId = new Map(rows.map((r) => [r.id, r]));
 
   return scored.flatMap((x) => {
@@ -200,36 +195,38 @@ const uniqueRows = (rows: Row[]): Row[] => {
  * term, then LIKE) merged with trigram matches, so typos still find the
  * exercise; a near-exact fuzzy match of a name / alias goes first.
  */
-export const searchExerciseRows = (
-  db: DB,
+export const searchExerciseRows = async (
+  client: Executor,
   query: string,
   difficulty?: string,
   limit = 8,
   userId?: string,
-): Row[] => {
+): Promise<Row[]> => {
   const terms = searchTerms(query);
   if (terms.length === 0) {
     return [];
   }
   const pool = limit * POOL_FACTOR;
   const quoted = terms.map((t) => `"${t}"*`);
-  const fuzzy = fuzzyRows(db, query, difficulty, pool, userId);
+  const fuzzy = await fuzzyRows(client, query, difficulty, pool, userId);
   const strong = fuzzy.filter((f) => f.score >= FUZZY_STRONG).map((f) => f.row);
   // "pull-over" / "push up" written apart: also the joined word ("pullover")
   const joined =
     terms.length > 1
-      ? ftsRows(db, `"${terms.join('')}"*`, difficulty, pool, userId)
+      ? await ftsRows(client, `"${terms.join('')}"*`, difficulty, pool, userId)
       : [];
-  const all = ftsRows(db, quoted.join(' '), difficulty, pool, userId);
+  const all = await ftsRows(client, quoted.join(' '), difficulty, pool, userId);
   if (all.length > 0 || joined.length > 0) {
     return nameBoost(uniqueRows([...strong, ...joined, ...all]), query, limit);
   }
   const any =
     terms.length > 1
-      ? ftsRows(db, quoted.join(' OR '), difficulty, pool, userId)
+      ? await ftsRows(client, quoted.join(' OR '), difficulty, pool, userId)
       : [];
   const fallback =
-    any.length > 0 ? any : likeRows(db, terms, difficulty, pool, userId);
+    any.length > 0
+      ? any
+      : await likeRows(client, terms, difficulty, pool, userId);
 
   return nameBoost(
     uniqueRows([...fuzzy.map((f) => f.row), ...fallback]),
@@ -239,28 +236,30 @@ export const searchExerciseRows = (
 };
 
 /** Compact rows for the AI tool. */
-export const searchExercises = (
-  db: DB,
+export const searchExercises = async (
+  client: Executor,
   query: string,
   difficulty?: string,
   limit = 8,
   userId?: string,
 ) =>
-  searchExerciseRows(db, query, difficulty, limit, userId).map((r) => ({
-    name: r.name,
-    aliases: aliasList(r),
-    category: r.category,
-    difficulty: r.difficulty,
-    measurement: r.measurement,
-    muscles: JSON.parse(r.muscles) as string[],
-    variants: JSON.parse(r.variants) as string[],
-    easier: r.prev_name,
-    harder: r.next_name,
-    description:
-      r.description.length > DESCRIPTION_LIMIT
-        ? `${r.description.slice(0, DESCRIPTION_LIMIT)}...`
-        : r.description,
-  }));
+  (await searchExerciseRows(client, query, difficulty, limit, userId)).map(
+    (r) => ({
+      name: r.name,
+      aliases: aliasList(r),
+      category: r.category,
+      difficulty: r.difficulty,
+      measurement: r.measurement,
+      muscles: JSON.parse(r.muscles) as string[],
+      variants: JSON.parse(r.variants) as string[],
+      easier: r.prev_name,
+      harder: r.next_name,
+      description:
+        r.description.length > DESCRIPTION_LIMIT
+          ? `${r.description.slice(0, DESCRIPTION_LIMIT)}...`
+          : r.description,
+    }),
+  );
 
 export interface ResolvedExercise {
   id: string;
@@ -276,22 +275,22 @@ export interface ResolvedExercise {
  * normalized: case, punctuation, spacing, plural), then the best FTS hit
  * whose name or alias overlaps the input by at least `minSimilarity`.
  */
-export const resolveExerciseName = (
-  db: DB,
+export const resolveExerciseName = async (
+  client: Executor,
   input: string,
   minSimilarity = 0,
   userId?: string,
-): ResolvedExercise | null => {
+): Promise<ResolvedExercise | null> => {
   const key = normalizeExerciseName(input);
   if (!key) {
     return null;
   }
   const vis = visibility('exercises', userId);
-  const rows = db
-    .prepare(
-      `SELECT id, name, aliases FROM exercises WHERE archived = 0 AND deleted_at IS NULL AND ${vis.sql}`,
-    )
-    .all(...vis.params) as Pick<Row, 'id' | 'name' | 'aliases'>[];
+  const rows = await queryAll<Pick<Row, 'id' | 'name' | 'aliases'>>(
+    client,
+    `SELECT id, name, aliases FROM exercises WHERE archived = 0 AND deleted_at IS NULL AND ${vis.sql}`,
+    [...vis.params],
+  );
   const byName = rows.find((r) => normalizeExerciseName(r.name) === key);
   if (byName) {
     return { id: byName.id, name: byName.name, match: 'name', score: 1 };
@@ -302,7 +301,13 @@ export const resolveExerciseName = (
   if (byAlias) {
     return { id: byAlias.id, name: byAlias.name, match: 'alias', score: 1 };
   }
-  for (const hit of searchExerciseRows(db, input, undefined, 5, userId)) {
+  for (const hit of await searchExerciseRows(
+    client,
+    input,
+    undefined,
+    5,
+    userId,
+  )) {
     const score = Math.max(
       nameSimilarity(hit.name, input),
       fuzzyNameScore(hit.name, input),

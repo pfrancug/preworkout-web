@@ -37,6 +37,7 @@ import { createPersonTools } from '../server/ai/tools.ts';
 import { resolveRange, todayKey } from '../server/analytics/dates.ts';
 import { openDatabase } from '../server/db.ts';
 import { loadEnv, projectRoot } from '../server/env.ts';
+import { queryOne } from '../server/sql.ts';
 
 type Task =
   | 'chat'
@@ -120,13 +121,14 @@ if (process.argv.includes('--xai')) {
   }
 }
 
-const { db, client } = openDatabase();
+const { client } = await openDatabase();
 const personId =
   arg('person') ??
   (
-    db.prepare('SELECT id FROM people ORDER BY created_at LIMIT 1').get() as
-      | { id: string }
-      | undefined
+    await queryOne<{ id: string }>(
+      client,
+      'SELECT id FROM people ORDER BY created_at LIMIT 1',
+    )
   )?.id;
 if (!personId) {
   throw new Error('No person in the database');
@@ -136,15 +138,15 @@ if (!personId) {
 const prepare = async (s: Scenario, provider: 'local' | 'xai') => {
   if (s.task === 'chat') {
     return {
-      system: await buildSystemPrompt(db, client, personId, s.lang),
+      system: await buildSystemPrompt(client, personId, s.lang),
       prompt: s.prompt ?? '',
-      tools: createPersonTools(db, client, personId),
+      tools: createPersonTools(client, personId),
       stopWhen: stepCountIs(AI_TASK_CONFIG.chat.maxSteps[provider]),
       temperature: AI_TASK_CONFIG.chat.temperature[provider],
     };
   }
   if (s.task === 'plan_adjustment') {
-    const plan = activePlan(db, personId);
+    const plan = await activePlan(client, personId);
     if (!plan) {
       return null;
     }
@@ -161,7 +163,7 @@ const prepare = async (s: Scenario, provider: 'local' | 'xai') => {
       system: taskSystemPrompt(
         'plan_adjustment',
         s.lang,
-        adjustmentFacts(db, personId, plan, range),
+        await adjustmentFacts(client, personId, plan, range),
         s.instructions,
       ),
       prompt: 'Propose the plan changes now, as JSON matching the schema.',
@@ -169,7 +171,7 @@ const prepare = async (s: Scenario, provider: 'local' | 'xai') => {
       temperature: AI_TASK_CONFIG.plan_adjustment.temperature[provider],
     };
   }
-  const range = reportRange(db, personId, {
+  const range = await reportRange(client, personId, {
     type: s.task,
     days: s.days,
     from: s.from,
@@ -180,7 +182,7 @@ const prepare = async (s: Scenario, provider: 'local' | 'xai') => {
     system: taskSystemPrompt(
       s.task,
       s.lang,
-      await reportFacts(db, client, personId, s.task, range),
+      await reportFacts(client, personId, s.task, range),
     ),
     prompt: 'Write the report now, based on FACTS.',
     temperature: AI_TASK_CONFIG[s.task].temperature[provider],
@@ -255,7 +257,7 @@ for (const c of candidates) {
     );
   }
 }
-db.close();
+client.close();
 
 const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
 const out = resolve(

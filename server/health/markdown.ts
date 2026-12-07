@@ -3,7 +3,7 @@
  * its source (PreWorkout app / Apple Health), steps, and Health workouts.
  */
 import type { IRowData } from '../../shared/types.ts';
-import type { DB } from '../db.ts';
+import type { Executor } from '../sql.ts';
 
 import {
   healthNutrition,
@@ -53,15 +53,15 @@ export interface IWeightReading {
  * app (diary), every Apple Health sample, and older Health imports that only
  * live on the diary row (kept when no raw sample covers that day).
  */
-export const weightReadings = (
-  db: DB,
+export const weightReadings = async (
+  client: Executor,
   personId: string,
   rows: IRowData[],
   from: string,
   to: string,
-): IWeightReading[] => {
+): Promise<IWeightReading[]> => {
   const readings: IWeightReading[] = [];
-  const samples = healthWeights(db, personId, from, to);
+  const samples = await healthWeights(client, personId, from, to);
   const sampleDays = new Set(samples.map((s) => s.date));
   for (const row of rows) {
     const date = row.date.split('T')[0];
@@ -127,14 +127,14 @@ const dailyWeights = (readings: IWeightReading[]): Map<string, number> => {
   return byDay;
 };
 
-export const weightMarkdown = (
-  db: DB,
+export const weightMarkdown = async (
+  client: Executor,
   personId: string,
   rows: IRowData[],
   from: string,
   to: string,
-): string => {
-  const readings = weightReadings(db, personId, rows, from, to);
+): Promise<string> => {
+  const readings = await weightReadings(client, personId, rows, from, to);
   const lines = [
     `# Waga ${from} → ${to}`,
     'kg; app = wpisane w PreWorkout, Health = Apple Health (aplikacja źródłowa), godzina gdy znana',
@@ -171,13 +171,13 @@ const steps = (value: number): string =>
  * Diary per day: the app's totals, nutrition logged in other apps via Apple
  * Health, every weight reading with its source, and steps.
  */
-export const diaryMarkdown = (
-  db: DB,
+export const diaryMarkdown = async (
+  client: Executor,
   personId: string,
   rows: IRowData[],
   from: string,
   to: string,
-): string => {
+): Promise<string> => {
   const byDay = new Map<string, IRowData[]>();
   for (const row of rows) {
     const date = row.date.split('T')[0];
@@ -186,12 +186,15 @@ export const diaryMarkdown = (
     }
   }
   const health = new Map(
-    healthNutrition(db, personId, from, to).map((d) => [d.date, d]),
+    (await healthNutrition(client, personId, from, to)).map((d) => [d.date, d]),
   );
   const stepsByDay = new Map(
-    healthStepsDaily(db, personId, from, to).map((d) => [d.date, d.steps]),
+    (await healthStepsDaily(client, personId, from, to)).map((d) => [
+      d.date,
+      d.steps,
+    ]),
   );
-  const readings = weightReadings(db, personId, rows, from, to);
+  const readings = await weightReadings(client, personId, rows, from, to);
   const days = [
     ...new Set([
       ...byDay.keys(),
@@ -299,14 +302,14 @@ export const diaryMarkdown = (
   return lines.join('\n');
 };
 
-export const stepsMarkdown = (
-  db: DB,
+export const stepsMarkdown = async (
+  client: Executor,
   personId: string,
   from: string,
   to: string,
   hourly: boolean,
-): string => {
-  const daily = healthStepsDaily(db, personId, from, to);
+): Promise<string> => {
+  const daily = await healthStepsDaily(client, personId, from, to);
   const lines = [`# Kroki (Apple Health) ${from} → ${to}`];
   if (!daily.length) {
     return [...lines, 'Brak danych o krokach.'].join('\n');
@@ -316,13 +319,17 @@ export const stepsMarkdown = (
   lines.push(
     `${daily.length} dni: średnio ${steps(mean(values) ?? 0)}, suma ${steps(values.reduce((a, b) => a + b, 0))}, max ${steps(best.steps)} (${best.date}), min ${steps(Math.min(...values))}`,
   );
-  const hours = hourly ? healthStepsHours(db, personId, from, to) : [];
+  const hours = hourly
+    ? await healthStepsHours(client, personId, from, to)
+    : [];
   for (const day of [...daily].reverse()) {
     const detail = hours
       .filter((h) => h.date === day.date)
       .map((h) => `${String(h.hour).padStart(2, '0')}h ${h.steps}`)
       .join(', ');
-    lines.push(`- ${day.date}: ${steps(day.steps)}${detail ? ` — ${detail}` : ''}`);
+    lines.push(
+      `- ${day.date}: ${steps(day.steps)}${detail ? ` — ${detail}` : ''}`,
+    );
   }
 
   return lines.join('\n');
@@ -337,13 +344,13 @@ const minutes = (sec: number): string => {
 };
 
 /** Workouts recorded by other apps (Apple Watch, Strava, ...) via Apple Health. */
-export const healthWorkoutsMarkdown = (
-  db: DB,
+export const healthWorkoutsMarkdown = async (
+  client: Executor,
   personId: string,
   from: string,
   to: string,
-): string => {
-  const workouts = listHealthWorkouts(db, personId, from, to);
+): Promise<string> => {
+  const workouts = await listHealthWorkouts(client, personId, from, to);
   const lines = [`## Aktywności z Apple Health ${from} → ${to}`];
   if (!workouts.length) {
     return [...lines, 'Brak.'].join('\n');

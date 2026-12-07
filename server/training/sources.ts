@@ -9,10 +9,11 @@ import type {
   IWorkoutSource,
 } from '../../shared/quickLog.ts';
 import type { IWorkoutInput } from '../../shared/training.ts';
-import type { DB } from './util.ts';
+import type { Executor } from '../sql.ts';
 
 import { randomUUID } from 'node:crypto';
 
+import { queryOne, runSql } from '../sql.ts';
 import { now } from './util.ts';
 
 interface SourceRow {
@@ -43,8 +44,8 @@ const toSource = (row: SourceRow): IWorkoutSource => ({
     : null,
 });
 
-export const createWorkoutSource = (
-  db: DB,
+export const createWorkoutSource = async (
+  client: Executor,
   personId: string,
   input: {
     sourceText: string;
@@ -52,20 +53,22 @@ export const createWorkoutSource = (
     provider: string;
     model: string;
   },
-): string => {
+): Promise<string> => {
   const id = randomUUID();
-  db.prepare(
+  await runSql(
+    client,
     `INSERT INTO workout_sources (id, person_id, kind, source_text, ai_output_json,
        provider, model, created_at)
      VALUES (?, ?, 'quick_log', ?, ?, ?, ?, ?)`,
-  ).run(
-    id,
-    personId,
-    input.sourceText,
-    JSON.stringify(input.aiOutput),
-    input.provider,
-    input.model,
-    now(),
+    [
+      id,
+      personId,
+      input.sourceText,
+      JSON.stringify(input.aiOutput),
+      input.provider,
+      input.model,
+      now(),
+    ],
   );
 
   return id;
@@ -75,43 +78,46 @@ export const createWorkoutSource = (
  * Links an unlinked source of this person to a newly saved workout (call
  * inside the save transaction). Already linked / unknown ids are ignored.
  */
-export const linkWorkoutSource = (
-  db: DB,
+export const linkWorkoutSource = async (
+  client: Executor,
   personId: string,
   sourceId: string,
   workoutId: string,
   snapshot: IWorkoutInput,
-): boolean =>
-  db
-    .prepare(
+): Promise<boolean> =>
+  (
+    await runSql(
+      client,
       `UPDATE workout_sources SET workout_id = ?, final_snapshot_json = ?, linked_at = ?
        WHERE id = ? AND person_id = ? AND workout_id IS NULL`,
+      [workoutId, JSON.stringify(snapshot), now(), sourceId, personId],
     )
-    .run(workoutId, JSON.stringify(snapshot), now(), sourceId, personId)
-    .changes > 0;
+  ).changes > 0;
 
-export const getWorkoutSource = (
-  db: DB,
+export const getWorkoutSource = async (
+  client: Executor,
   personId: string,
   sourceId: string,
-): IWorkoutSource | null => {
-  const row = db
-    .prepare('SELECT * FROM workout_sources WHERE id = ? AND person_id = ?')
-    .get(sourceId, personId) as SourceRow | undefined;
+): Promise<IWorkoutSource | null> => {
+  const row = await queryOne<SourceRow>(
+    client,
+    'SELECT * FROM workout_sources WHERE id = ? AND person_id = ?',
+    [sourceId, personId],
+  );
 
   return row ? toSource(row) : null;
 };
 
-export const getSourceOfWorkout = (
-  db: DB,
+export const getSourceOfWorkout = async (
+  client: Executor,
   personId: string,
   workoutId: string,
-): IWorkoutSource | null => {
-  const row = db
-    .prepare(
-      'SELECT * FROM workout_sources WHERE workout_id = ? AND person_id = ?',
-    )
-    .get(workoutId, personId) as SourceRow | undefined;
+): Promise<IWorkoutSource | null> => {
+  const row = await queryOne<SourceRow>(
+    client,
+    'SELECT * FROM workout_sources WHERE workout_id = ? AND person_id = ?',
+    [workoutId, personId],
+  );
 
   return row ? toSource(row) : null;
 };

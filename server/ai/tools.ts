@@ -2,7 +2,7 @@
  * Read-only AI tools, bound on the server to the person from the URL — the
  * model never passes a person id, so it cannot read another person's data.
  */
-import type { DB } from '../db.ts';
+import type { Executor } from '../sql.ts';
 import type { Client } from '@libsql/client';
 
 import { tool } from 'ai';
@@ -19,6 +19,7 @@ import {
 } from '../analytics/index.ts';
 import { trainingSummary } from '../analytics/training.ts';
 import { getSettings } from '../repository.ts';
+import { queryAll } from '../sql.ts';
 import { personUserId } from '../users.ts';
 import { calculateCaloriesTool } from './calorieTool.ts';
 import { COACH_TOPICS, coachNote } from './coach.ts';
@@ -41,15 +42,19 @@ const rangeInput = z.object({
 
 const NOTE_LIMIT = 300;
 
-export const getNotes = (
-  db: DB,
+export const getNotes = async (
+  client: Executor,
   personId: string,
   range: { from: string; to: string },
   limit = 30,
 ) => {
-  const notes = db
-    .prepare(
-      `SELECT date, note, NULL AS activity FROM calendar_notes
+  const notes = await queryAll<{
+    date: string;
+    note: string;
+    activity: string | null;
+  }>(
+    client,
+    `SELECT date, note, NULL AS activity FROM calendar_notes
        WHERE person_id = ? AND date BETWEEN ? AND ? AND note != ''
        UNION ALL
        SELECT e.date, e.note, COALESCE(c.name, e.name) AS activity
@@ -57,20 +62,8 @@ export const getNotes = (
        LEFT JOIN activity_categories c ON c.person_id = e.person_id AND c.id = e.activity_id
        WHERE e.person_id = ? AND e.date BETWEEN ? AND ? AND COALESCE(e.note, '') != ''
        ORDER BY date DESC LIMIT ?`,
-    )
-    .all(
-      personId,
-      range.from,
-      range.to,
-      personId,
-      range.from,
-      range.to,
-      limit,
-    ) as {
-    date: string;
-    note: string;
-    activity: string | null;
-  }[];
+    [personId, range.from, range.to, personId, range.from, range.to, limit],
+  );
 
   return notes.map((n) => ({
     ...n,
@@ -79,7 +72,7 @@ export const getNotes = (
   }));
 };
 
-export const getProfile = async (db: DB, client: Client, personId: string) => {
+export const getProfile = async (client: Client, personId: string) => {
   const settings = await getSettings(client, personId);
   const today = todayKey();
 
@@ -89,25 +82,22 @@ export const getProfile = async (db: DB, client: Client, personId: string) => {
     age: Number(settings?.age) || null,
     heightCm: Number(settings?.height) || null,
     sex: settings?.sex || null,
-    latestWeight: latestWeight(db, personId, today),
-    nutritionGoal: getGoal(db, personId),
+    latestWeight: await latestWeight(client, personId, today),
+    nutritionGoal: await getGoal(client, personId),
   };
 };
 
 export const createPersonTools = (
-  db: DB,
   client: Client,
   personId: string,
   sink?: ProposePlanSink,
 ) => {
-  const userId = personUserId(db, personId);
-
   return {
     get_profile: tool({
       description:
         'Profile of the person: age, height, sex, latest weight, saved daily kcal/macro goal, today.',
       inputSchema: z.object({}),
-      execute: async () => getProfile(db, client, personId),
+      execute: async () => getProfile(client, personId),
     }),
     get_weight_trend: tool({
       description:
@@ -116,7 +106,7 @@ export const createPersonTools = (
       execute: async (input) => {
         const range = resolveRange(input);
 
-        return { range, ...weightTrend(db, personId, range) };
+        return { range, ...(await weightTrend(client, personId, range)) };
       },
     }),
     get_nutrition_summary: tool({
@@ -126,7 +116,10 @@ export const createPersonTools = (
       execute: async (input) => {
         const range = resolveRange(input);
 
-        return { range, ...nutritionSummary(db, personId, range) };
+        return {
+          range,
+          ...(await nutritionSummary(client, personId, range)),
+        };
       },
     }),
     get_training_summary: tool({
@@ -136,7 +129,7 @@ export const createPersonTools = (
       execute: async (input) => {
         const range = resolveRange(input);
 
-        return { range, ...trainingSummary(db, personId, range) };
+        return { range, ...(await trainingSummary(client, personId, range)) };
       },
     }),
     get_exercise_progress: tool({
@@ -150,7 +143,7 @@ export const createPersonTools = (
       }),
       execute: async ({ exercise, ...input }) => {
         const range = resolveRange(input);
-        const all = exerciseProgress(db, personId, range);
+        const all = await exerciseProgress(client, personId, range);
         const q = exercise?.trim().toLowerCase();
 
         return {
@@ -175,8 +168,8 @@ export const createPersonTools = (
 
         return {
           range,
-          workouts: workoutLog(
-            db,
+          workouts: await workoutLog(
+            client,
             personId,
             range.from,
             range.to,
@@ -193,14 +186,15 @@ export const createPersonTools = (
       execute: async (input) => {
         const range = resolveRange(input);
 
-        return { range, notes: getNotes(db, personId, range) };
+        return { range, notes: await getNotes(client, personId, range) };
       },
     }),
     get_cycle_report: tool({
       description:
         'Full report for a training cycle (weight, nutrition, training, exercise progress) plus the same-length previous period.',
       inputSchema: rangeInput,
-      execute: async (input) => cycleReport(db, personId, resolveRange(input)),
+      execute: async (input) =>
+        await cycleReport(client, personId, resolveRange(input)),
     }),
     get_coach_notes: tool({
       description:
@@ -220,7 +214,13 @@ export const createPersonTools = (
           .optional(),
       }),
       execute: async ({ query, difficulty }) =>
-        searchExercises(db, query, difficulty, undefined, userId),
+        await searchExercises(
+          client,
+          query,
+          difficulty,
+          undefined,
+          await personUserId(client, personId),
+        ),
     }),
     calculate_daily_calories: calculateCaloriesTool,
     propose_training_plan: tool({
@@ -228,7 +228,11 @@ export const createPersonTools = (
         'Propose a new training plan for this person. Call after reading recent workouts (get_workout_log), the profile, and coach notes (periodization and progressions). Infer days/week, cycle length and targets from history unless the user already specified them in the message — do not ask clarifying questions. Use only library exercise names returned by search_exercises. This does not save the plan; the user confirms in the UI.',
       inputSchema: proposePlanInputSchema,
       execute: async (input) => {
-        const result = resolveProposedPlan(db, input, userId);
+        const result = await resolveProposedPlan(
+          client,
+          input,
+          await personUserId(client, personId),
+        );
         if (result.ok) {
           if (sink) {
             sink.proposedPlan = result.proposal;

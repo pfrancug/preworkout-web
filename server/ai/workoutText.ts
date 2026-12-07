@@ -4,7 +4,7 @@
  * Set notes ride with their set, exercise notes in brackets.
  */
 import type { IWorkout, IWorkoutSet } from '../../shared/training.ts';
-import type { DB } from '../db.ts';
+import type { Executor } from '../sql.ts';
 
 import { formatSetSteps } from '../../shared/workoutSets.ts';
 import { getWorkout, listWorkouts } from '../training/workouts.ts';
@@ -36,9 +36,12 @@ const setText = (s: IWorkoutSet): string => {
   return parts.length > 0 ? `${value} (${parts.join(', ')})` : value;
 };
 
-export const workoutLines = (db: DB, workout: IWorkout): string[] => {
-  const names = exerciseNames(
-    db,
+export const workoutLines = async (
+  client: Executor,
+  workout: IWorkout,
+): Promise<string[]> => {
+  const names = await exerciseNames(
+    client,
     workout.exercises.flatMap((e) => [e.exerciseId, ...e.sequence]),
   );
 
@@ -64,8 +67,8 @@ export const workoutLines = (db: DB, workout: IWorkout): string[] => {
 };
 
 /** Logged workouts in a range with every set (for the get_workout_log tool). */
-export const workoutLog = (
-  db: DB,
+export const workoutLog = async (
+  client: Executor,
   personId: string,
   from: string,
   to: string,
@@ -73,22 +76,35 @@ export const workoutLog = (
   limit: number,
 ) => {
   const q = exercise?.trim().toLowerCase();
-
-  return listWorkouts(db, personId, from, to)
-    .slice(0, 60)
-    .map((w) => {
-      const full = getWorkout(db, personId, w.id);
-      const lines = full ? workoutLines(db, full) : [];
-
-      return {
+  const summaries = (await listWorkouts(client, personId, from, to)).slice(
+    0,
+    60,
+  );
+  const out: Array<{
+    date: string;
+    title: string | null;
+    durationMin: number | null;
+    rpe: number | null;
+    notes: string | null;
+    exercises: string[];
+  }> = [];
+  for (const w of summaries) {
+    const full = await getWorkout(client, personId, w.id);
+    const lines = full ? await workoutLines(client, full) : [];
+    const exercises = q
+      ? lines.filter((l) => l.toLowerCase().includes(q))
+      : lines;
+    if (exercises.length > 0) {
+      out.push({
         date: w.date,
         title: w.title || null,
         durationMin: w.durationMin,
         rpe: w.rpe,
         notes: full?.notes || null,
-        exercises: q ? lines.filter((l) => l.toLowerCase().includes(q)) : lines,
-      };
-    })
-    .filter((w) => w.exercises.length > 0)
-    .slice(0, limit);
+        exercises,
+      });
+    }
+  }
+
+  return out.slice(0, limit);
 };

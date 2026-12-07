@@ -10,7 +10,7 @@
  * Writes are idempotent upserts keyed by HealthKit UUID, so a batch re-sent
  * after an interrupted sync is harmless.
  */
-import type { DB } from '../db.ts';
+import type { Client } from '@libsql/client';
 import type { Context, Hono } from 'hono';
 import type { ZodType } from 'zod';
 
@@ -61,7 +61,10 @@ const rangeOf = (c: Context, days: number): { from: string; to: string } => {
   return { from, to };
 };
 
-const write = async <T>(c: Context, run: () => T): Promise<Response> => {
+const write = async <T>(
+  c: Context,
+  run: () => Promise<T>,
+): Promise<Response> => {
   try {
     return c.json(await retryIfBusy(async () => run()));
   } catch (error) {
@@ -74,7 +77,7 @@ const write = async <T>(c: Context, run: () => T): Promise<Response> => {
   }
 };
 
-export const registerHealthRoutes = (person: PersonApp, db: DB) => {
+export const registerHealthRoutes = (person: PersonApp, client: Client) => {
   person.put('/health/samples', async (c) => {
     const parsed = await parseBody(c, healthSamplesBatchSchema);
     if ('response' in parsed) {
@@ -83,7 +86,12 @@ export const registerHealthRoutes = (person: PersonApp, db: DB) => {
     const { samples, deleted } = parsed.data;
 
     return write(c, () =>
-      healthRepo.upsertHealthSamples(db, c.get('personId'), samples, deleted),
+      healthRepo.upsertHealthSamples(
+        client,
+        c.get('personId'),
+        samples,
+        deleted,
+      ),
     );
   });
 
@@ -93,9 +101,9 @@ export const registerHealthRoutes = (person: PersonApp, db: DB) => {
       return parsed.response;
     }
 
-    return write(c, () => ({
-      days: healthRepo.replaceHealthSteps(
-        db,
+    return write(c, async () => ({
+      days: await healthRepo.replaceHealthSteps(
+        client,
         c.get('personId'),
         parsed.data.days,
       ),
@@ -110,51 +118,72 @@ export const registerHealthRoutes = (person: PersonApp, db: DB) => {
     const { workouts, deleted } = parsed.data;
 
     return write(c, () =>
-      healthRepo.upsertHealthWorkouts(db, c.get('personId'), workouts, deleted),
+      healthRepo.upsertHealthWorkouts(
+        client,
+        c.get('personId'),
+        workouts,
+        deleted,
+      ),
     );
   });
 
-  person.get('/health/days', (c) => {
+  person.get('/health/days', async (c) => {
     const personId = c.get('personId');
     const { from, to } = rangeOf(c, 120);
     const fresh = ifFresh(
       c,
-      healthRepo.healthStamp(db, personId).replace(/"$/, `:${from}:${to}"`),
+      (await healthRepo.healthStamp(client, personId)).replace(
+        /"$/,
+        `:${from}:${to}"`,
+      ),
     );
 
-    return fresh ?? c.json(healthRepo.listHealthDays(db, personId, from, to));
+    return (
+      fresh ??
+      c.json(await healthRepo.listHealthDays(client, personId, from, to))
+    );
   });
 
-  person.get('/health/steps', (c) => {
+  person.get('/health/steps', async (c) => {
     const personId = c.get('personId');
     const { from, to } = rangeOf(c, 30);
     const fresh = ifFresh(
       c,
-      healthRepo.healthStamp(db, personId).replace(/"$/, `:${from}:${to}"`),
+      (await healthRepo.healthStamp(client, personId)).replace(
+        /"$/,
+        `:${from}:${to}"`,
+      ),
     );
 
-    return fresh ?? c.json(healthRepo.healthStepsHours(db, personId, from, to));
+    return (
+      fresh ??
+      c.json(await healthRepo.healthStepsHours(client, personId, from, to))
+    );
   });
 
-  person.get('/health/workouts', (c) => {
+  person.get('/health/workouts', async (c) => {
     const personId = c.get('personId');
     const { from, to } = rangeOf(c, 3650);
     const fresh = ifFresh(
       c,
-      healthRepo.healthStamp(db, personId).replace(/"$/, `:${from}:${to}"`),
+      (await healthRepo.healthStamp(client, personId)).replace(
+        /"$/,
+        `:${from}:${to}"`,
+      ),
     );
 
     return (
-      fresh ?? c.json(healthRepo.listHealthWorkouts(db, personId, from, to))
+      fresh ??
+      c.json(await healthRepo.listHealthWorkouts(client, personId, from, to))
     );
   });
 
-  person.get('/health/export-workouts', (c) => {
+  person.get('/health/export-workouts', async (c) => {
     const from = c.req.query('from');
 
     return c.json(
-      healthRepo.listExportWorkouts(
-        db,
+      await healthRepo.listExportWorkouts(
+        client,
         c.get('personId'),
         isDate(from) ? from : null,
       ),

@@ -40,6 +40,7 @@ import { resolve } from 'node:path';
 import { openDatabase } from '../server/db.ts';
 import { loadEnv, projectRoot } from '../server/env.ts';
 import { getCategories, importPersonData } from '../server/repository.ts';
+import { queryOne } from '../server/sql.ts';
 
 type Part = 'profile' | 'diary' | 'calendar' | 'notes';
 const ALL_PARTS: Part[] = ['profile', 'diary', 'calendar', 'notes'];
@@ -329,11 +330,13 @@ if (!confirm) {
   process.exit(0);
 }
 
-const { db, client, applied } = openDatabase();
+const { client, applied } = await openDatabase();
 if (applied.length > 0) {
   console.log(`Applied migrations: ${applied.join(', ')}`);
 }
-if (!db.prepare('SELECT 1 FROM people WHERE id = ?').get(personId)) {
+if (
+  !(await queryOne(client, 'SELECT 1 FROM people WHERE id = ?', [personId]))
+) {
   fail(`person "${personId}" does not exist`);
 }
 
@@ -362,4 +365,3 @@ if (parts.includes('calendar')) {
   );
 }
 client.close();
-db.close();

@@ -3,9 +3,10 @@
  * Token-lean for pasting into an agent; not a stable public format.
  */
 import type { IWorkout, IWorkoutSet } from '../../shared/training.ts';
-import type { DB } from './util.ts';
+import type { Executor } from '../sql.ts';
 
 import { formatSetSteps } from '../../shared/workoutSets.ts';
+import { queryAll } from '../sql.ts';
 import { getWorkout, listWorkouts } from './workouts.ts';
 
 const todayInWarsaw = (): string =>
@@ -145,17 +146,20 @@ export const collapseSetTokens = (tokens: string[]): string => {
   return out.join(', ');
 };
 
-const loadNames = (db: DB, ids: string[]): Map<string, string> => {
+const loadNames = async (
+  client: Executor,
+  ids: string[],
+): Promise<Map<string, string>> => {
   const names = new Map<string, string>();
   const unique = [...new Set(ids.filter(Boolean))];
   const chunk = 40;
   for (let i = 0; i < unique.length; i += chunk) {
     const slice = unique.slice(i, i + chunk);
-    const rows = db
-      .prepare(
-        `SELECT id, name FROM exercises WHERE id IN (${slice.map(() => '?').join(',')})`,
-      )
-      .all(...slice) as { id: string; name: string }[];
+    const rows = await queryAll<{ id: string; name: string }>(
+      client,
+      `SELECT id, name FROM exercises WHERE id IN (${slice.map(() => '?').join(',')})`,
+      slice,
+    );
     for (const row of rows) {
       names.set(row.id, row.name);
     }
@@ -249,25 +253,29 @@ export const exportFilename = (day = todayInWarsaw()): string =>
   `preworkout-workouts-${day}.md`;
 
 /** Newest first. `from`/`to` are inclusive `YYYY-MM-DD`, or null for all. */
-export const exportWorkoutsMarkdown = (
-  db: DB,
+export const exportWorkoutsMarkdown = async (
+  client: Executor,
   personId: string,
   from: string | null,
   to: string | null,
   limit: number | null = null,
-): string => {
-  const all = listWorkouts(db, personId, from, to);
+): Promise<string> => {
+  const all = await listWorkouts(client, personId, from, to);
   const summaries = limit ? all.slice(0, limit) : all;
-  const workouts = summaries
-    .map((row) => getWorkout(db, personId, row.id))
-    .filter((workout): workout is IWorkout => workout !== null);
+  const workouts: IWorkout[] = [];
+  for (const row of summaries) {
+    const workout = await getWorkout(client, personId, row.id);
+    if (workout !== null) {
+      workouts.push(workout);
+    }
+  }
   const nameIds = workouts.flatMap((workout) =>
     workout.exercises.flatMap((exercise) => [
       exercise.exerciseId,
       ...exercise.sequence,
     ]),
   );
-  const names = loadNames(db, nameIds);
+  const names = await loadNames(client, nameIds);
   const day = todayInWarsaw();
   const blocks = [
     `# Treningi — ${day}`,

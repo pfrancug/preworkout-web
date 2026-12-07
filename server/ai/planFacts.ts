@@ -1,16 +1,20 @@
 /** Code-computed facts about a training plan: adherence and targets vs results. */
 import type { IDateRange, IExerciseBest } from '../../shared/analytics.ts';
 import type { IPlanExercise, ITrainingPlan } from '../../shared/training.ts';
-import type { DB } from '../db.ts';
+import type { Executor } from '../sql.ts';
 
 import { round } from '../analytics/dates.ts';
 import { exerciseProgress } from '../analytics/exercises.ts';
+import { queryAll, queryOne } from '../sql.ts';
 import { getPlan, listPlans } from '../training/plans.ts';
 
-export const activePlan = (db: DB, personId: string): ITrainingPlan | null => {
-  const summary = listPlans(db, personId).find((p) => p.isActive);
+export const activePlan = async (
+  client: Executor,
+  personId: string,
+): Promise<ITrainingPlan | null> => {
+  const summary = (await listPlans(client, personId)).find((p) => p.isActive);
 
-  return summary ? getPlan(db, personId, summary.id) : null;
+  return summary ? await getPlan(client, personId, summary.id) : null;
 };
 
 /** Planned sessions per week: repeating days + week-specific days spread over the weeks. */
@@ -22,23 +26,21 @@ const plannedPerWeek = (plan: ITrainingPlan): number => {
   return repeating + specific.length / weeks;
 };
 
-export const planAdherence = (
-  db: DB,
+export const planAdherence = async (
+  client: Executor,
   personId: string,
   plan: ITrainingPlan,
   range: IDateRange,
 ) => {
   const dayIds = plan.days.map((d) => d.id);
   const done = dayIds.length
-    ? (
-        db
-          .prepare(
-            `SELECT COUNT(*) AS n FROM workout_sessions
+    ? (await queryOne<{ n: number }>(
+        client,
+        `SELECT COUNT(*) AS n FROM workout_sessions
              WHERE person_id = ? AND date BETWEEN ? AND ?
                AND plan_day_id IN (${dayIds.map(() => '?').join(', ')})`,
-          )
-          .get(personId, range.from, range.to, ...dayIds) as { n: number }
-      ).n
+        [personId, range.from, range.to, ...dayIds],
+      ))!.n
     : 0;
   const perWeek = plannedPerWeek(plan);
   const expected = Math.round((perWeek * range.days) / 7);
@@ -82,22 +84,25 @@ const compactBest = (b: IExerciseBest | null) =>
     sessions: b.sessions,
   };
 
-export const exerciseNames = (db: DB, ids: string[]): Map<string, string> => {
+export const exerciseNames = async (
+  client: Executor,
+  ids: string[],
+): Promise<Map<string, string>> => {
   if (ids.length === 0) {
     return new Map();
   }
-  const rows = db
-    .prepare(
-      `SELECT id, name FROM exercises WHERE id IN (${ids.map(() => '?').join(', ')})`,
-    )
-    .all(...ids) as { id: string; name: string }[];
+  const rows = await queryAll<{ id: string; name: string }>(
+    client,
+    `SELECT id, name FROM exercises WHERE id IN (${ids.map(() => '?').join(', ')})`,
+    ids,
+  );
 
   return new Map(rows.map((r) => [r.id, r.name]));
 };
 
 /** Every plan exercise with its target and the best working set in the range. */
-export const planTargetsVsResults = (
-  db: DB,
+export const planTargetsVsResults = async (
+  client: Executor,
   personId: string,
   plan: ITrainingPlan,
   range: IDateRange,
@@ -105,12 +110,11 @@ export const planTargetsVsResults = (
   const ids = [
     ...new Set(plan.days.flatMap((d) => d.exercises.map((e) => e.exerciseId))),
   ];
-  const names = exerciseNames(db, ids);
+  const names = await exerciseNames(client, ids);
   const progress = new Map(
-    exerciseProgress(db, personId, range, { exerciseIds: ids }).map((p) => [
-      p.exerciseId,
-      p,
-    ]),
+    (await exerciseProgress(client, personId, range, { exerciseIds: ids })).map(
+      (p) => [p.exerciseId, p],
+    ),
   );
 
   return plan.days.map((d) => ({

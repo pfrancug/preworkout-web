@@ -5,12 +5,14 @@ import type {
   ITrainingPlan,
   ITrainingPlanInput,
 } from '../../shared/training.ts';
-import type { DB } from './util.ts';
+import type { Executor } from '../sql.ts';
+import type { Client } from '@libsql/client';
 
 import { randomUUID } from 'node:crypto';
 
 import { planInputSchema } from '../../shared/training.ts';
-import { getPlan, updatePlan } from './plans.ts';
+import { queryAll, queryOne, runSql, withWriteTx } from '../sql.ts';
+import { getPlan, updatePlanTx } from './plans.ts';
 import { now } from './util.ts';
 
 interface ProposalRow {
@@ -45,34 +47,36 @@ const toProposal = (r: ProposalRow): IPlanProposal => ({
   decidedAt: r.decided_at,
 });
 
-export const listProposals = (
-  db: DB,
+export const listProposals = async (
+  client: Executor,
   personId: string,
   planId: string,
-): IPlanProposal[] =>
+): Promise<IPlanProposal[]> =>
   (
-    db
-      .prepare(
-        `SELECT * FROM plan_proposals WHERE person_id = ? AND plan_id = ?
+    await queryAll<ProposalRow>(
+      client,
+      `SELECT * FROM plan_proposals WHERE person_id = ? AND plan_id = ?
          ORDER BY created_at DESC, id DESC`,
-      )
-      .all(personId, planId) as ProposalRow[]
+      [personId, planId],
+    )
   ).map(toProposal);
 
-export const getProposal = (
-  db: DB,
+export const getProposal = async (
+  client: Executor,
   personId: string,
   id: number,
-): IPlanProposal | null => {
-  const row = db
-    .prepare('SELECT * FROM plan_proposals WHERE id = ? AND person_id = ?')
-    .get(id, personId) as ProposalRow | undefined;
+): Promise<IPlanProposal | null> => {
+  const row = await queryOne<ProposalRow>(
+    client,
+    'SELECT * FROM plan_proposals WHERE id = ? AND person_id = ?',
+    [id, personId],
+  );
 
   return row ? toProposal(row) : null;
 };
 
-export const saveProposal = (
-  db: DB,
+export const saveProposal = async (
+  client: Executor,
   personId: string,
   plan: ITrainingPlan,
   input: {
@@ -84,24 +88,28 @@ export const saveProposal = (
     changes: IPlanChange[];
     dropped: IPlanProposal['dropped'];
   },
-): IPlanProposal => {
-  const { lastInsertRowid } = db
-    .prepare(
-      `INSERT INTO plan_proposals (person_id, plan_id, plan_updated_at, provider, model, lang,
+): Promise<IPlanProposal> => {
+  const { lastInsertRowid } = await runSql(
+    client,
+    `INSERT INTO plan_proposals (person_id, plan_id, plan_updated_at, provider, model, lang,
          instructions, summary, changes, dropped)
        VALUES (@personId, @planId, @planUpdatedAt, @provider, @model, @lang, @instructions,
          @summary, @changes, @dropped)`,
-    )
-    .run({
+    {
       personId,
       planId: plan.id,
       planUpdatedAt: plan.updatedAt,
       ...input,
       changes: JSON.stringify(input.changes),
       dropped: JSON.stringify(input.dropped),
-    });
+    },
+  );
 
-  return getProposal(db, personId, Number(lastInsertRowid)) as IPlanProposal;
+  return (await getProposal(
+    client,
+    personId,
+    Number(lastInsertRowid),
+  )) as IPlanProposal;
 };
 
 /** Plan input with the selected changes applied (ids of untouched items kept). */
@@ -172,33 +180,31 @@ export type DecideResult =
   | { ok: false; status: 404 | 409; error: string };
 
 /** Accept (selected indexes, default all) or reject a pending proposal. */
-export const decideProposal = (
-  db: DB,
+export const decideProposal = async (
+  client: Client,
   personId: string,
   id: number,
   decision: { accept: boolean; indexes?: number[] },
-): DecideResult => {
-  const proposal = getProposal(db, personId, id);
+): Promise<DecideResult> => {
+  const proposal = await getProposal(client, personId, id);
   if (!proposal) {
     return { ok: false, status: 404, error: 'Proposal not found' };
   }
   if (proposal.status !== 'pending') {
     return { ok: false, status: 409, error: 'Proposal already decided' };
   }
-  const mark = db.prepare(
-    `UPDATE plan_proposals SET status = ?, accepted = ?, plan_before = ?, decided_at = ?
-     WHERE id = ?`,
-  );
+  const markSql = `UPDATE plan_proposals SET status = ?, accepted = ?, plan_before = ?, decided_at = ?
+     WHERE id = ?`;
   if (!decision.accept) {
-    mark.run('rejected', null, null, now(), id);
+    await runSql(client, markSql, ['rejected', null, null, now(), id]);
 
     return {
       ok: true,
-      proposal: getProposal(db, personId, id) as IPlanProposal,
+      proposal: (await getProposal(client, personId, id)) as IPlanProposal,
       plan: null,
     };
   }
-  const plan = getPlan(db, personId, proposal.planId);
+  const plan = await getPlan(client, personId, proposal.planId);
   if (!plan) {
     return { ok: false, status: 404, error: 'Plan not found' };
   }
@@ -214,22 +220,22 @@ export const decideProposal = (
   ).filter((i) => i >= 0 && i < proposal.changes.length);
   const selected = indexes.map((i) => proposal.changes[i]);
   const input = applyChanges(plan, selected);
-  const updated = db.transaction(() => {
-    const saved = updatePlan(db, personId, plan.id, input);
-    mark.run(
+  const updated = await withWriteTx(client, async (tx) => {
+    const saved = await updatePlanTx(tx, personId, plan.id, input);
+    await runSql(tx, markSql, [
       'accepted',
       JSON.stringify(indexes),
       JSON.stringify(plan),
       now(),
       id,
-    );
+    ]);
 
     return saved;
-  })();
+  });
 
   return {
     ok: true,
-    proposal: getProposal(db, personId, id) as IPlanProposal,
+    proposal: (await getProposal(client, personId, id)) as IPlanProposal,
     plan: updated,
   };
 };

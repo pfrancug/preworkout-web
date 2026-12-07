@@ -3,7 +3,6 @@
  * `propose_training_plan` tool flow, then saves the plan (chat does not).
  */
 import type { ITrainingPlan } from '../../shared/training.ts';
-import type { DB } from '../db.ts';
 import type { ProposePlanSink } from './proposePlan.ts';
 import type { ResolvedModel } from './provider.ts';
 import type { Client } from '@libsql/client';
@@ -32,13 +31,12 @@ const NUDGE_MESSAGE =
   'Call propose_training_plan now with a complete plan based on the tool results and FACTS. Use only library exercise names. Do not ask questions.';
 
 export const buildPlanSystemPrompt = async (
-  db: DB,
   client: Client,
   personId: string,
   lang: string,
 ): Promise<string> => {
   const language = languageName(lang);
-  const facts = JSON.stringify(await buildFacts(db, client, personId));
+  const facts = JSON.stringify(await buildFacts(client, personId));
 
   return [
     'You are an experienced, friendly calisthenics and strength coach preparing a training plan for this person.',
@@ -51,7 +49,6 @@ export const buildPlanSystemPrompt = async (
 };
 
 export const generateAndSavePlan = async (
-  db: DB,
   client: Client,
   personId: string,
   lang: string,
@@ -59,8 +56,8 @@ export const generateAndSavePlan = async (
   abortSignal: AbortSignal,
 ): Promise<ITrainingPlan> => {
   const sink: ProposePlanSink = {};
-  const system = await buildPlanSystemPrompt(db, client, personId, lang);
-  const tools = createPersonTools(db, client, personId, sink);
+  const system = await buildPlanSystemPrompt(client, personId, lang);
+  const tools = createPersonTools(client, personId, sink);
   const providerOptions =
     resolved.provider === 'xai' ? xaiChatProviderOptions() : undefined;
   const temperature = resolved.provider === 'xai' ? 0.7 : 0.6;
@@ -108,5 +105,9 @@ export const generateAndSavePlan = async (
     );
   }
 
-  return createPlan(db, personId, proposedPlanToInput(sink.proposedPlan));
+  return await createPlan(
+    client,
+    personId,
+    proposedPlanToInput(sink.proposedPlan),
+  );
 };

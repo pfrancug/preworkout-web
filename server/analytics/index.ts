@@ -4,41 +4,43 @@ import type {
   ICycleReport,
   IDateRange,
 } from '../../shared/analytics.ts';
-import type { DB } from '../db.ts';
+import type { Executor } from '../sql.ts';
 
 import { nutritionSummary, weightTrend } from './body.ts';
 import { previousRange } from './dates.ts';
 import { exerciseProgress } from './exercises.ts';
 import { trainingSummary } from './training.ts';
 
-export const analyticsSummary = (
-  db: DB,
+export const analyticsSummary = async (
+  client: Executor,
   personId: string,
   range: IDateRange,
   exerciseLimit = 20,
-): IAnalyticsSummary => ({
+): Promise<IAnalyticsSummary> => ({
   range,
-  weight: weightTrend(db, personId, range),
-  nutrition: nutritionSummary(db, personId, range),
-  training: trainingSummary(db, personId, range),
-  exercises: exerciseProgress(db, personId, range, { limit: exerciseLimit }),
+  weight: await weightTrend(client, personId, range),
+  nutrition: await nutritionSummary(client, personId, range),
+  training: await trainingSummary(client, personId, range),
+  exercises: await exerciseProgress(client, personId, range, {
+    limit: exerciseLimit,
+  }),
 });
 
 /** Summary of a cycle plus the same-length period before it. */
-export const cycleReport = (
-  db: DB,
+export const cycleReport = async (
+  client: Executor,
   personId: string,
   range: IDateRange,
-): ICycleReport => {
+): Promise<ICycleReport> => {
   const prev = previousRange(range);
 
   return {
-    current: analyticsSummary(db, personId, range),
+    current: await analyticsSummary(client, personId, range),
     previous: {
       range: prev,
-      weight: weightTrend(db, personId, prev),
-      nutrition: nutritionSummary(db, personId, prev),
-      training: trainingSummary(db, personId, prev),
+      weight: await weightTrend(client, personId, prev),
+      nutrition: await nutritionSummary(client, personId, prev),
+      training: await trainingSummary(client, personId, prev),
     },
   };
 };

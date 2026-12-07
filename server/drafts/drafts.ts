@@ -1,5 +1,7 @@
 import type { DraftKind, IDraft } from '../../shared/drafts.ts';
-import type { DB } from '../db.ts';
+import type { Executor } from '../sql.ts';
+
+import { queryOne, runSql } from '../sql.ts';
 
 interface DraftRow {
   kind: DraftKind;
@@ -8,18 +10,18 @@ interface DraftRow {
   updated_at: string;
 }
 
-export const getDraft = (
-  db: DB,
+export const getDraft = async (
+  client: Executor,
   personId: string,
   kind: DraftKind,
   key: string,
-): IDraft | null => {
-  const row = db
-    .prepare(
-      `SELECT kind, entity_key, data, updated_at FROM drafts
+): Promise<IDraft | null> => {
+  const row = await queryOne<DraftRow>(
+    client,
+    `SELECT kind, entity_key, data, updated_at FROM drafts
        WHERE person_id = ? AND kind = ? AND entity_key = ?`,
-    )
-    .get(personId, kind, key) as DraftRow | undefined;
+    [personId, kind, key],
+  );
   if (!row) {
     return null;
   }
@@ -36,30 +38,34 @@ export const getDraft = (
 };
 
 /** Upsert; an older change (late request) never overwrites a newer one. */
-export const saveDraft = (
-  db: DB,
+export const saveDraft = async (
+  client: Executor,
   personId: string,
   kind: DraftKind,
   key: string,
   data: unknown,
   updatedAt: string,
-): void => {
-  db.prepare(
+): Promise<void> => {
+  await runSql(
+    client,
     `INSERT INTO drafts (person_id, kind, entity_key, data, updated_at)
      VALUES (?, ?, ?, ?, ?)
      ON CONFLICT (person_id, kind, entity_key) DO UPDATE
        SET data = excluded.data, updated_at = excluded.updated_at
        WHERE excluded.updated_at >= drafts.updated_at`,
-  ).run(personId, kind, key, JSON.stringify(data), updatedAt);
+    [personId, kind, key, JSON.stringify(data), updatedAt],
+  );
 };
 
-export const deleteDraft = (
-  db: DB,
+export const deleteDraft = async (
+  client: Executor,
   personId: string,
   kind: DraftKind,
   key: string,
-): void => {
-  db.prepare(
+): Promise<void> => {
+  await runSql(
+    client,
     'DELETE FROM drafts WHERE person_id = ? AND kind = ? AND entity_key = ?',
-  ).run(personId, kind, key);
+    [personId, kind, key],
+  );
 };

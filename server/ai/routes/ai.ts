@@ -14,7 +14,6 @@ import type {
   IAiJobStatus,
   IAiStatus,
 } from '../../../shared/ai.ts';
-import type { DB } from '../../db.ts';
 import type { ProposePlanSink } from '../proposePlan.ts';
 import type { Client } from '@libsql/client';
 import type { Hono } from 'hono';
@@ -122,8 +121,8 @@ export const createAiRoutes = () => {
   return app;
 };
 
-export const registerAiRoutes = (person: PersonApp, db: DB, client: Client) => {
-  person.get('/ai/jobs', (c) => {
+export const registerAiRoutes = (person: PersonApp, client: Client) => {
+  person.get('/ai/jobs', async (c) => {
     const kindRaw = c.req.query('kind');
     const kind = JOB_KINDS.includes(kindRaw as IAiJobKind)
       ? (kindRaw as IAiJobKind)
@@ -136,15 +135,15 @@ export const registerAiRoutes = (person: PersonApp, db: DB, client: Client) => {
       );
 
     return c.json(
-      listJobs(db, c.get('personId'), {
+      await listJobs(client, c.get('personId'), {
         kind,
         status: statusRaw.length > 0 ? statusRaw : undefined,
       }),
     );
   });
 
-  person.get('/ai/jobs/:jobId', (c) => {
-    const job = getJob(db, c.get('personId'), c.req.param('jobId'));
+  person.get('/ai/jobs/:jobId', async (c) => {
+    const job = await getJob(client, c.get('personId'), c.req.param('jobId'));
 
     return job ? c.json(job) : c.json({ error: 'Job not found' }, 404);
   });
@@ -177,17 +176,17 @@ export const registerAiRoutes = (person: PersonApp, db: DB, client: Client) => {
       throw error;
     }
 
-    appendChatMessage(db, personId, {
+    await appendChatMessage(client, personId, {
       role: 'user',
       parts: [{ text: body.userMessage }],
     });
-    const assistantId = appendChatMessage(db, personId, {
+    const assistantId = await appendChatMessage(client, personId, {
       role: 'model',
       parts: [{ text: '' }],
       provider: resolved.provider,
       model: resolved.modelId,
     });
-    const job = createJob(db, personId, {
+    const job = await createJob(client, personId, {
       kind: 'chat',
       lang: body.lang,
       provider: resolved.provider,
@@ -197,7 +196,6 @@ export const registerAiRoutes = (person: PersonApp, db: DB, client: Client) => {
 
     const sink: ProposePlanSink = {};
     const system = await buildSystemPrompt(
-      db,
       client,
       personId,
       body.lang,
@@ -223,7 +221,7 @@ export const registerAiRoutes = (person: PersonApp, db: DB, client: Client) => {
           temperature,
           maxRetries: 0,
           abortSignal,
-          tools: createPersonTools(db, client, personId, sink),
+          tools: createPersonTools(client, personId, sink),
           stopWhen: stepCountIs(AI_TASK_CONFIG.chat.maxSteps[provider]),
           providerOptions,
         }),
@@ -257,9 +255,9 @@ export const registerAiRoutes = (person: PersonApp, db: DB, client: Client) => {
         }),
       onComplete: () =>
         sink.proposedPlan ? { proposedPlan: sink.proposedPlan } : undefined,
-      onSettled: ({ text, error }) => {
+      onSettled: async ({ text, error }) => {
         if (text) {
-          updateChatMessage(db, personId, assistantId, {
+          await updateChatMessage(client, personId, assistantId, {
             role: 'model',
             parts: [{ text }],
             provider: resolved.provider,
@@ -267,10 +265,10 @@ export const registerAiRoutes = (person: PersonApp, db: DB, client: Client) => {
             ...(sink.proposedPlan ? { proposedPlan: sink.proposedPlan } : {}),
           });
         } else {
-          deleteChatMessage(db, personId, assistantId);
+          await deleteChatMessage(client, personId, assistantId);
         }
-        finishJob(
-          db,
+        await finishJob(
+          client,
           personId,
           job.id,
           error
@@ -299,7 +297,7 @@ export const registerAiRoutes = (person: PersonApp, db: DB, client: Client) => {
     const body = parsed.data;
     const personId = c.get('personId');
 
-    const existing = runningJob(db, personId, 'create-plan');
+    const existing = await runningJob(client, personId, 'create-plan');
     if (existing) {
       return c.json(
         { error: 'A plan is already being generated', job: existing },
@@ -317,7 +315,7 @@ export const registerAiRoutes = (person: PersonApp, db: DB, client: Client) => {
       throw error;
     }
 
-    const job = createJob(db, personId, {
+    const job = await createJob(client, personId, {
       kind: 'create-plan',
       lang: body.lang,
       provider: resolved.provider,
@@ -329,14 +327,13 @@ export const registerAiRoutes = (person: PersonApp, db: DB, client: Client) => {
       jobId: job.id,
       run: async (abortSignal) => {
         const plan = await generateAndSavePlan(
-          db,
           client,
           personId,
           body.lang,
           resolved,
           abortSignal,
         );
-        finishJob(db, personId, job.id, {
+        await finishJob(client, personId, job.id, {
           status: 'done',
           planId: plan.id,
           result: { name: plan.name },
@@ -344,10 +341,10 @@ export const registerAiRoutes = (person: PersonApp, db: DB, client: Client) => {
 
         return { plan };
       },
-      onSettled: ({ error }) => {
-        const current = getJob(db, personId, job.id);
+      onSettled: async ({ error }) => {
+        const current = await getJob(client, personId, job.id);
         if (current && current.status === 'running') {
-          finishJob(db, personId, job.id, {
+          await finishJob(client, personId, job.id, {
             status: error ? 'error' : 'done',
             error: error ? errorMessage(error) : null,
           });

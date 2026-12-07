@@ -5,8 +5,10 @@ import type {
   INutritionGoalInput,
   INutritionGoalVersion,
 } from '../../shared/analytics.ts';
-import type { DB } from '../db.ts';
+import type { Executor } from '../sql.ts';
+import type { Client } from '@libsql/client';
 
+import { queryAll, queryOne, runSql, withWriteTx } from '../sql.ts';
 import { todayKey } from './dates.ts';
 
 /** A day counts as on target when the value is within ±10% of the goal. */
@@ -22,12 +24,15 @@ interface GoalRow {
   updated_at: string;
 }
 
-export const getGoal = (db: DB, personId: string): INutritionGoal | null => {
-  const row = db
-    .prepare(
-      'SELECT kcal, protein, fat, carbs, updated_at FROM nutrition_goals WHERE person_id = ?',
-    )
-    .get(personId) as GoalRow | undefined;
+export const getGoal = async (
+  client: Executor,
+  personId: string,
+): Promise<INutritionGoal | null> => {
+  const row = await queryOne<GoalRow>(
+    client,
+    'SELECT kcal, protein, fat, carbs, updated_at FROM nutrition_goals WHERE person_id = ?',
+    [personId],
+  );
   if (!row) {
     return null;
   }
@@ -42,77 +47,91 @@ export const getGoal = (db: DB, personId: string): INutritionGoal | null => {
 };
 
 /** All saved versions of the goal, oldest first. */
-export const goalHistory = (
-  db: DB,
+export const goalHistory = async (
+  client: Executor,
   personId: string,
-): INutritionGoalVersion[] =>
-  db
-    .prepare(
-      `SELECT valid_from AS validFrom, kcal, protein, fat, carbs
+): Promise<INutritionGoalVersion[]> =>
+  queryAll<INutritionGoalVersion>(
+    client,
+    `SELECT valid_from AS validFrom, kcal, protein, fat, carbs
        FROM nutrition_goal_history WHERE person_id = ? ORDER BY valid_from`,
-    )
-    .all(personId) as INutritionGoalVersion[];
+    [personId],
+  );
 
 /**
  * Deletes saved goal versions: one (`validFrom`) or, with null, all of them.
  * The current goal (nutrition_goals) is not touched; returns rows removed.
  */
-export const deleteGoalHistory = (
-  db: DB,
+export const deleteGoalHistory = async (
+  client: Executor,
   personId: string,
   validFrom: string | null,
-): number =>
+): Promise<number> =>
   validFrom
-    ? db
-        .prepare(
+    ? (
+        await runSql(
+          client,
           'DELETE FROM nutrition_goal_history WHERE person_id = ? AND valid_from = ?',
+          [personId, validFrom],
         )
-        .run(personId, validFrom).changes
-    : db
-        .prepare('DELETE FROM nutrition_goal_history WHERE person_id = ?')
-        .run(personId).changes;
+      ).changes
+    : (
+        await runSql(
+          client,
+          'DELETE FROM nutrition_goal_history WHERE person_id = ?',
+          [personId],
+        )
+      ).changes;
 
 /** Records today's version (a second save on the same day replaces it). */
-const recordVersion = (
-  db: DB,
+const recordVersion = async (
+  exec: Executor,
   personId: string,
   input: INutritionGoalInput,
-) => {
-  db.prepare(
+): Promise<void> => {
+  await runSql(
+    exec,
     `INSERT INTO nutrition_goal_history (person_id, valid_from, kcal, protein, fat, carbs)
      VALUES (@personId, @validFrom, @kcal, @protein, @fat, @carbs)
      ON CONFLICT (person_id, valid_from) DO UPDATE SET kcal = excluded.kcal,
        protein = excluded.protein, fat = excluded.fat, carbs = excluded.carbs`,
-  ).run({ personId, validFrom: todayKey(), ...input });
+    { personId, validFrom: todayKey(), ...input },
+  );
 };
 
 /** Saves the goal (and its version); an all-empty goal removes it. */
-export const saveGoal = (
-  db: DB,
+export const saveGoal = async (
+  client: Client,
   personId: string,
   input: INutritionGoalInput,
-): INutritionGoal | null =>
-  db.transaction(() => {
-    recordVersion(db, personId, input);
+): Promise<INutritionGoal | null> =>
+  withWriteTx(client, async (tx) => {
+    await recordVersion(tx, personId, input);
     if (MACROS.every((k) => input[k] === null)) {
-      db.prepare('DELETE FROM nutrition_goals WHERE person_id = ?').run(
+      await runSql(tx, 'DELETE FROM nutrition_goals WHERE person_id = ?', [
         personId,
-      );
+      ]);
 
       return null;
     }
-    upsertGoal(db, personId, input);
+    await upsertGoal(tx, personId, input);
 
-    return getGoal(db, personId);
-  })();
+    return await getGoal(tx, personId);
+  });
 
-const upsertGoal = (db: DB, personId: string, input: INutritionGoalInput) => {
-  db.prepare(
+const upsertGoal = async (
+  exec: Executor,
+  personId: string,
+  input: INutritionGoalInput,
+): Promise<void> => {
+  await runSql(
+    exec,
     `INSERT INTO nutrition_goals (person_id, kcal, protein, fat, carbs, updated_at)
      VALUES (@personId, @kcal, @protein, @fat, @carbs, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
      ON CONFLICT (person_id) DO UPDATE SET kcal = excluded.kcal, protein = excluded.protein,
        fat = excluded.fat, carbs = excluded.carbs, updated_at = excluded.updated_at`,
-  ).run({ personId, ...input });
+    { personId, ...input },
+  );
 };
 
 type MacroRow = Record<(typeof MACROS)[number], number | null> & {

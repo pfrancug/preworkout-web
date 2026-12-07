@@ -13,7 +13,7 @@
  * with PUT …/workouts/:id.
  */
 import type { IQuickLogResult } from '../../../shared/quickLog.ts';
-import type { DB } from '../../db.ts';
+import type { Client } from '@libsql/client';
 import type { ModelMessage } from 'ai';
 import type { Hono } from 'hono';
 
@@ -56,7 +56,7 @@ interface Part {
   error?: unknown;
 }
 
-export const registerQuickLogRoutes = (person: PersonApp, db: DB) => {
+export const registerQuickLogRoutes = (person: PersonApp, client: Client) => {
   person.post('/ai/quick-log', async (c) => {
     const parsed = requestSchema.safeParse(
       await c.req.json().catch(() => null),
@@ -66,7 +66,7 @@ export const registerQuickLogRoutes = (person: PersonApp, db: DB) => {
     }
     const body = parsed.data;
     const reprocess = body.workoutId
-      ? getSourceOfWorkout(db, c.get('personId'), body.workoutId)
+      ? await getSourceOfWorkout(client, c.get('personId'), body.workoutId)
       : null;
     if (body.workoutId && !reprocess) {
       return c.json({ error: 'This workout has no quick-log note' }, 404);
@@ -99,7 +99,7 @@ export const registerQuickLogRoutes = (person: PersonApp, db: DB) => {
             model: resolved.model,
             system,
             messages: [notes],
-            tools: quickLogTools(db, c.get('userId')),
+            tools: quickLogTools(client, c.get('userId')),
             stopWhen: stepCountIs(config.maxSteps[body.provider]),
             temperature: config.temperature[body.provider],
             maxRetries: 0,
@@ -132,7 +132,7 @@ export const registerQuickLogRoutes = (person: PersonApp, db: DB) => {
           yield* answer.fullStream as AsyncIterable<Part>;
         })(),
       }),
-      onComplete: (text) => {
+      onComplete: async (text) => {
         let json: unknown;
         try {
           json = JSON.parse(text);
@@ -146,8 +146,8 @@ export const registerQuickLogRoutes = (person: PersonApp, db: DB) => {
           );
         }
 
-        const built = buildQuickLog(
-          db,
+        const built = await buildQuickLog(
+          client,
           output.data,
           today,
           sourceText,
@@ -164,7 +164,7 @@ export const registerQuickLogRoutes = (person: PersonApp, db: DB) => {
           return { quickLog };
         }
         // Immutable record, kept even if the workout is never saved
-        const sourceId = createWorkoutSource(db, c.get('personId'), {
+        const sourceId = await createWorkoutSource(client, c.get('personId'), {
           sourceText,
           aiOutput: {
             modelOutput: json,

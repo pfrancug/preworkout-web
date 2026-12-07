@@ -22,7 +22,6 @@
  *                                   -> { token, expiresAt, user }
  *   DELETE /api/auth/account        { confirm: true, authorizationCode? } -> 204
  */
-import type { DB } from './db.ts';
 import type { Client } from '@libsql/client';
 import type { Context, Hono, MiddlewareHandler } from 'hono';
 
@@ -180,11 +179,7 @@ export interface IAuthOptions {
   syncNow?: () => void;
 }
 
-export const createAuth = (
-  db: DB,
-  client: Client,
-  options: IAuthOptions = {},
-) => {
+export const createAuth = (client: Client, options: IAuthOptions = {}) => {
   assertStrongSessionSecret();
   let lastForcedSync = 0;
   const forceSync = (): boolean => {
@@ -203,8 +198,8 @@ export const createAuth = (
     }
   };
 
-  const lookup = (token: string): string | null => {
-    const row = sessionUser(db, token);
+  const lookup = async (token: string): Promise<string | null> => {
+    const row = await sessionUser(client, token);
     // Only Apple sessions are accepted; old password sessions stay rejected.
     if (!row || row.method !== 'apple') {
       return null;
@@ -232,13 +227,13 @@ export const createAuth = (
     }
     const token = requestToken(c);
     if (token) {
-      const userId = lookup(token);
+      const userId = await lookup(token);
       if (userId) {
         return userId;
       }
       // Another instance may have just created it (replica up to ~2 s behind).
       if (forceSync()) {
-        return lookup(token);
+        return await lookup(token);
       }
 
       return null;
@@ -261,12 +256,12 @@ export const createAuth = (
     return next();
   };
 
-  const startSession = (c: Context, userId: string) => {
+  const startSession = async (c: Context, userId: string): Promise<void> => {
     const old = requestToken(c);
     if (old) {
-      deleteSession(db, old);
+      await deleteSession(client, old);
     }
-    const { token } = createSession(db, userId, 'cookie');
+    const { token } = await createSession(client, userId, 'cookie');
     setSessionCookie(c, token);
   };
 
@@ -282,8 +277,8 @@ export const createAuth = (
     try {
       const refresh = await exchangeAppleCode(code, clientId, redirectUri);
       if (refresh) {
-        saveAppleRefreshToken(
-          db,
+        await saveAppleRefreshToken(
+          client,
           userId,
           encryptSecret(refresh, authSecret()),
           clientId,
@@ -296,8 +291,8 @@ export const createAuth = (
   };
 
   const registerRoutes = (app: Hono) => {
-    const sessionPayload = (userId: string | null) => {
-      const user = userId ? getUser(db, userId) : null;
+    const sessionPayload = async (userId: string | null) => {
+      const user = userId ? await getUser(client, userId) : null;
 
       return {
         required: authRequired(),
@@ -320,12 +315,9 @@ export const createAuth = (
         }
         people = await listPeople(client, userId);
       }
-      if (people.length === 0 && getUser(db, userId)) {
-        await ensureOwnerPerson(
-          client,
-          userId,
-          getUser(db, userId)?.name ?? '',
-        );
+      const user = await getUser(client, userId);
+      if (people.length === 0 && user) {
+        await ensureOwnerPerson(client, userId, user.name ?? '');
         people = await listPeople(client, userId);
       }
 
@@ -335,13 +327,13 @@ export const createAuth = (
     app.get('/auth/session', async (c) => {
       const userId = await resolveUser(c);
 
-      return c.json(sessionPayload(userId));
+      return c.json(await sessionPayload(userId));
     });
 
     /** One round-trip for the data the web app needs before it can render. */
     app.get('/auth/bootstrap', async (c) => {
       const userId = await resolveUser(c);
-      const session = sessionPayload(userId);
+      const session = await sessionPayload(userId);
       if (!session.authenticated || !userId) {
         return c.json({
           session,
@@ -367,10 +359,10 @@ export const createAuth = (
       return c.json({ session, people, preferences, settings, personId });
     });
 
-    app.post('/auth/logout', (c) => {
+    app.post('/auth/logout', async (c) => {
       const token = requestToken(c);
       if (token) {
-        deleteSession(db, token);
+        await deleteSession(client, token);
       }
       deleteCookie(c, COOKIE, { path: '/' });
 
@@ -487,17 +479,17 @@ export const createAuth = (
           [servicesId],
           saved.nonce,
         );
-        const owner = findUserByAppleSub(db, identity.sub);
+        const owner = await findUserByAppleSub(client, identity.sub);
 
         let userId: string;
         if (saved.mode === 'link') {
-          if (!saved.userId || !getUser(db, saved.userId)) {
+          if (!saved.userId || !(await getUser(client, saved.userId))) {
             return fail('not_signed_in');
           }
           if (owner && owner.id !== saved.userId) {
             return fail('apple_in_use');
           }
-          linkAppleSub(db, saved.userId, identity);
+          await linkAppleSub(client, saved.userId, identity);
           userId = saved.userId;
         } else if (owner) {
           userId = owner.id;
@@ -514,7 +506,7 @@ export const createAuth = (
           } catch {
             name = '';
           }
-          userId = createAppleUser(db, { ...identity, name }).id;
+          userId = (await createAppleUser(client, { ...identity, name })).id;
         }
         await storeRefreshToken(
           userId,
@@ -522,7 +514,7 @@ export const createAuth = (
           servicesId,
           redirectUri(c),
         );
-        startSession(c, userId);
+        await startSession(c, userId);
 
         return c.redirect(
           saved.mode === 'link'
@@ -574,7 +566,7 @@ export const createAuth = (
 
         return c.json({ error: 'Invalid Apple identity token' }, 401);
       }
-      const owner = findUserByAppleSub(db, identity.sub);
+      const owner = await findUserByAppleSub(client, identity.sub);
       let userId: string;
       if (body?.link === true) {
         const current = await resolveUser(c);
@@ -584,14 +576,14 @@ export const createAuth = (
         if (owner && owner.id !== current) {
           return c.json({ error: 'apple_in_use' }, 409);
         }
-        linkAppleSub(db, current, identity);
+        await linkAppleSub(client, current, identity);
         userId = current;
       } else if (owner) {
         userId = owner.id;
       } else {
         const name =
           typeof body?.fullName === 'string' ? body.fullName.trim() : '';
-        userId = createAppleUser(db, { ...identity, name }).id;
+        userId = (await createAppleUser(client, { ...identity, name })).id;
       }
       await storeRefreshToken(
         userId,
@@ -600,12 +592,12 @@ export const createAuth = (
           : undefined,
         bundleId,
       );
-      const session = createSession(db, userId, 'bearer');
+      const session = await createSession(client, userId, 'bearer');
 
       return c.json({
         token: session.token,
         expiresAt: session.expiresAt,
-        user: toAccount(getUser(db, userId)!),
+        user: toAccount((await getUser(client, userId))!),
       });
     });
 
@@ -613,7 +605,7 @@ export const createAuth = (
 
     app.delete('/auth/account', async (c) => {
       const userId = await resolveUser(c);
-      const user = userId ? getUser(db, userId) : null;
+      const user = userId ? await getUser(client, userId) : null;
       if (!user) {
         return c.json({ error: 'Unauthorized' }, 401);
       }
@@ -647,7 +639,7 @@ export const createAuth = (
           console.error('Apple revoke failed', err);
         }
       }
-      deleteUserData(db, user.id);
+      await deleteUserData(client, user.id);
       deleteCookie(c, COOKIE, { path: '/' });
 
       return c.body(null, 204);

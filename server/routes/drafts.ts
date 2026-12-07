@@ -5,7 +5,7 @@
  *   DELETE /api/people/:personId/drafts/:kind/:key
  */
 import type { DraftKind } from '../../shared/drafts.ts';
-import type { DB } from '../db.ts';
+import type { Client } from '@libsql/client';
 import type { Context, Hono } from 'hono';
 
 import { z } from 'zod';
@@ -35,14 +35,14 @@ const target = (
   return { kind, key };
 };
 
-export const registerDraftRoutes = (person: PersonApp, db: DB) => {
-  person.get('/drafts/:kind/:key', (c) => {
+export const registerDraftRoutes = (person: PersonApp, client: Client) => {
+  person.get('/drafts/:kind/:key', async (c) => {
     const t = target(c);
     if ('response' in t) {
       return t.response;
     }
 
-    return c.json(getDraft(db, c.get('personId'), t.kind, t.key));
+    return c.json(await getDraft(client, c.get('personId'), t.kind, t.key));
   });
 
   person.put('/drafts/:kind/:key', async (c) => {
@@ -64,8 +64,8 @@ export const registerDraftRoutes = (person: PersonApp, db: DB) => {
     if (!parsed.success || parsed.data.data === undefined) {
       return c.json({ error: 'Invalid draft' }, 400);
     }
-    saveDraft(
-      db,
+    await saveDraft(
+      client,
       c.get('personId'),
       t.kind,
       t.key,
@@ -76,12 +76,12 @@ export const registerDraftRoutes = (person: PersonApp, db: DB) => {
     return c.body(null, 204);
   });
 
-  person.delete('/drafts/:kind/:key', (c) => {
+  person.delete('/drafts/:kind/:key', async (c) => {
     const t = target(c);
     if ('response' in t) {
       return t.response;
     }
-    deleteDraft(db, c.get('personId'), t.kind, t.key);
+    await deleteDraft(client, c.get('personId'), t.kind, t.key);
 
     return c.body(null, 204);
   });

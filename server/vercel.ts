@@ -8,11 +8,8 @@
  * the provider is xAI (never Ollama).
  *
  * The libsql client is reused on a warm function (opening per request would
- * re-run migrations). wrapLibsql recycles the HTTP client after idle time
- * and reconnects on dropped keep-alive / Hrana errors.
+ * re-run migrations).
  */
-import type { IOpenedDatabase } from './db.ts';
-
 import { getRequestListener } from '@hono/node-server';
 import { join } from 'node:path';
 
@@ -23,25 +20,28 @@ process.env.AI_ENABLED ??= 'false';
 process.env.DB_DRIVER ??= 'libsql';
 process.env.MIGRATIONS_DIR ??= join(import.meta.dirname, 'migrations');
 
-let opened: IOpenedDatabase | null = null;
-let listener: ReturnType<typeof getRequestListener> | null = null;
+type Listener = ReturnType<typeof getRequestListener>;
 
-const getListener = () => {
-  if (!listener) {
-    opened = openDatabase();
+let listenerPromise: Promise<Listener> | null = null;
+
+const getListener = (): Promise<Listener> => {
+  listenerPromise ??= (async () => {
+    const opened = await openDatabase();
     if (opened.applied.length > 0) {
       console.log(`Applied migrations: ${opened.applied.join(', ')}`);
     }
-    listener = getRequestListener(
-      createApp(opened.db, opened.client, {
+
+    return getRequestListener(
+      createApp(opened.client, {
         beforeRequest: opened.sync,
         syncNow: opened.syncNow,
       }).fetch,
     );
-  }
+  })();
 
-  return listener;
+  return listenerPromise;
 };
 
-export default (...args: Parameters<ReturnType<typeof getRequestListener>>) =>
-  getListener()(...args);
+export default async (
+  ...args: Parameters<ReturnType<typeof getRequestListener>>
+) => (await getListener())(...args);

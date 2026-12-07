@@ -32,6 +32,7 @@ import { dirname, isAbsolute, resolve } from 'node:path';
 
 import { openDatabase } from '../server/db.ts';
 import { loadEnv, projectRoot } from '../server/env.ts';
+import { queryAll, queryOne } from '../server/sql.ts';
 
 loadEnv();
 
@@ -305,54 +306,60 @@ interface IDbSnapshot {
   tables: Array<{ name: string; rows: number; bytes: number; pages: number }>;
 }
 
-const snapshotDatabase = (): IDbSnapshot => {
-  const { db } = openDatabase();
+const snapshotDatabase = async (): Promise<IDbSnapshot> => {
+  const { client } = await openDatabase();
   try {
-    const size = db
-      .prepare(
-        `SELECT
+    const size = (await queryOne<{
+      page_count: number;
+      page_size: number;
+      freelist: number;
+    }>(
+      client,
+      `SELECT
            (SELECT page_count FROM pragma_page_count()) AS page_count,
            (SELECT page_size FROM pragma_page_size()) AS page_size,
            (SELECT freelist_count FROM pragma_freelist_count()) AS freelist`,
-      )
-      .get() as { page_count: number; page_size: number; freelist: number };
+    ))!;
     const names = (
-      db
-        .prepare(
-          `SELECT name FROM sqlite_master
+      await queryAll<{ name: string }>(
+        client,
+        `SELECT name FROM sqlite_master
             WHERE type = 'table'
               AND name NOT LIKE 'sqlite_%'
               AND name NOT LIKE 'libsql_%'
             ORDER BY name`,
-        )
-        .all() as { name: string }[]
+      )
     ).map((r) => r.name);
     const bytesByName = new Map<string, { bytes: number; pages: number }>();
-    for (const row of db
-      .prepare(
-        'SELECT name, SUM(pgsize) AS bytes, COUNT(*) AS pages FROM dbstat GROUP BY name',
-      )
-      .all() as { name: string; bytes: number; pages: number }[]) {
+    for (const row of await queryAll<{
+      name: string;
+      bytes: number;
+      pages: number;
+    }>(
+      client,
+      'SELECT name, SUM(pgsize) AS bytes, COUNT(*) AS pages FROM dbstat GROUP BY name',
+    )) {
       bytesByName.set(row.name, {
         bytes: Number(row.bytes),
         pages: Number(row.pages),
       });
     }
-    const tables = names.map((name) => {
-      const rows = (
-        db.prepare(`SELECT COUNT(*) AS n FROM ${sqlIdent(name)}`).get() as {
-          n: number;
-        }
-      ).n;
+    const tables: IDbSnapshot['tables'] = [];
+    for (const name of names) {
+      const rows = Number(
+        (await queryOne<{ n: number }>(
+          client,
+          `SELECT COUNT(*) AS n FROM ${sqlIdent(name)}`,
+        ))!.n,
+      );
       const sizeOf = bytesByName.get(name) ?? { bytes: 0, pages: 0 };
-
-      return {
+      tables.push({
         name,
         rows: Number(rows),
         bytes: sizeOf.bytes,
         pages: sizeOf.pages,
-      };
-    });
+      });
+    }
     tables.sort((a, b) => b.rows - a.rows || a.name.localeCompare(b.name));
 
     return {
@@ -363,7 +370,7 @@ const snapshotDatabase = (): IDbSnapshot => {
       tables,
     };
   } finally {
-    db.close();
+    client.close();
   }
 };
 
@@ -726,7 +733,7 @@ const database = process.env.TURSO_DATABASE?.trim() || derived.database;
 const token = process.env.TURSO_API_TOKEN?.trim();
 
 console.log('Reading database size and row counts…');
-const snap = snapshotDatabase();
+const snap = await snapshotDatabase();
 console.log(
   `Size ${fmtBytes(snap.sizeBytes)} (${fmtInt(snap.pageCount)} pages). Tables: ${snap.tables.length}.`,
 );

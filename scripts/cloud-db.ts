@@ -13,7 +13,7 @@
  * (read-only backup) and reads only from that copy (pending migrations are
  * applied to the copy, not to the original). Then it checks row counts per table.
  */
-import type { DB } from '../server/db.ts';
+import type { Client } from '@libsql/client';
 
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -22,6 +22,7 @@ import { join } from 'node:path';
 
 import { openDatabase, resolveDbPath } from '../server/db.ts';
 import { loadEnv } from '../server/env.ts';
+import { queryAll, queryOne, runSql } from '../server/sql.ts';
 
 loadEnv();
 
@@ -37,15 +38,14 @@ if (!process.env.DATABASE_URL?.trim()) {
   fail('DATABASE_URL is not set (.env)');
 }
 
-const openCloud = () => openDatabase();
+const openCloud = async () => await openDatabase();
 
 /** Data tables (no sqlite_*, schema_migrations, FTS tables + their shadow tables). */
-const dataTables = (db: DB): string[] => {
-  const rows = db
-    .prepare(
-      "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
-    )
-    .all() as { name: string; sql: string | null }[];
+const dataTables = async (client: Client): Promise<string[]> => {
+  const rows = await queryAll<{ name: string; sql: string | null }>(
+    client,
+    "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+  );
   const virtual = rows
     .filter((r) => /^CREATE VIRTUAL TABLE/i.test(r.sql ?? ''))
     .map((r) => r.name);
@@ -61,31 +61,39 @@ const dataTables = (db: DB): string[] => {
 
 const q = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
-const count = (db: DB, table: string): number =>
-  (db.prepare(`SELECT COUNT(*) AS n FROM ${q(table)}`).get() as { n: number })
-    .n;
+const count = async (client: Client, table: string): Promise<number> =>
+  Number(
+    (await queryOne<{ n: number }>(
+      client,
+      `SELECT COUNT(*) AS n FROM ${q(table)}`,
+    ))!.n,
+  );
 
 /** Content fingerprint of a table (rows ordered by all columns). */
-const fingerprint = (db: DB, table: string, cols: string[]): string => {
+const fingerprint = async (
+  client: Client,
+  table: string,
+  cols: string[],
+): Promise<string> => {
   const list = cols.map(q).join(', ');
-  const rows = db
-    .prepare(`SELECT ${list} FROM ${q(table)} ORDER BY ${list}`)
-    .raw()
-    .all();
+  const result = await client.execute(
+    `SELECT ${list} FROM ${q(table)} ORDER BY ${list}`,
+  );
+  const rows = result.rows.map((row) => result.columns.map((col) => row[col]));
 
   return createHash('sha256')
     .update(
       JSON.stringify(rows, (_k, v: unknown) =>
-        Buffer.isBuffer(v) ? v.toString('base64') : v,
+        v instanceof Uint8Array ? Buffer.from(v).toString('base64') : v,
       ),
     )
     .digest('hex')
     .slice(0, 12);
 };
 
-const columns = (db: DB, table: string): string[] =>
+const columns = async (client: Client, table: string): Promise<string[]> =>
   (
-    db.prepare(`PRAGMA table_info(${q(table)})`).all() as { name: string }[]
+    await queryAll<{ name: string }>(client, `PRAGMA table_info(${q(table)})`)
   ).map((c) => c.name);
 
 interface IForeignKey {
@@ -93,70 +101,82 @@ interface IForeignKey {
   from: string;
 }
 
-const foreignKeys = (db: DB, table: string): IForeignKey[] =>
-  db.prepare(`PRAGMA foreign_key_list(${q(table)})`).all() as IForeignKey[];
+const foreignKeys = async (
+  client: Client,
+  table: string,
+): Promise<IForeignKey[]> =>
+  queryAll<IForeignKey>(client, `PRAGMA foreign_key_list(${q(table)})`);
 
 /** Parents before children; self references are handled separately. */
-const topoOrder = (db: DB, tables: string[]): string[] => {
+const topoOrder = async (
+  client: Client,
+  tables: string[],
+): Promise<string[]> => {
   const order: string[] = [];
   const seen = new Set<string>();
-  const visit = (t: string, path: Set<string>) => {
+  const visit = async (t: string, path: Set<string>): Promise<void> => {
     if (seen.has(t) || path.has(t)) {
       return;
     }
     path.add(t);
-    for (const fk of foreignKeys(db, t)) {
+    for (const fk of await foreignKeys(client, t)) {
       if (fk.table !== t && tables.includes(fk.table)) {
-        visit(fk.table, path);
+        await visit(fk.table, path);
       }
     }
     seen.add(t);
     order.push(t);
   };
-  tables.forEach((t) => visit(t, new Set()));
+  for (const t of tables) {
+    await visit(t, new Set());
+  }
 
   return order;
 };
 
-const printCounts = (label: string, db: DB) => {
+const printCounts = async (label: string, client: Client): Promise<void> => {
   console.log(label);
-  for (const t of dataTables(db)) {
-    console.log(`  ${t.padEnd(28)} ${count(db, t)}`);
+  for (const t of await dataTables(client)) {
+    console.log(`  ${t.padEnd(28)} ${await count(client, t)}`);
   }
 };
 
 const MAX_PARAMS = 900;
 
-const copyTable = (source: DB, target: DB, table: string) => {
+const copyTable = async (
+  source: Client,
+  target: Client,
+  table: string,
+): Promise<void> => {
   // Case-insensitive: libsql may upper-case keyword-like column names (key -> KEY).
   const targetCols = new Set(
     (
-      target.prepare(`PRAGMA table_info(${q(table)})`).all() as {
-        name: string;
-      }[]
+      await queryAll<{ name: string }>(target, `PRAGMA table_info(${q(table)})`)
     ).map((c) => c.name.toLowerCase()),
   );
   const cols = (
-    source.prepare(`PRAGMA table_info(${q(table)})`).all() as { name: string }[]
+    await queryAll<{ name: string }>(source, `PRAGMA table_info(${q(table)})`)
   )
     .map((c) => c.name)
     .filter((c) => targetCols.has(c.toLowerCase()));
-  const selfRefs = foreignKeys(source, table)
+  const selfRefs = (await foreignKeys(source, table))
     .filter((fk) => fk.table === table)
     .map((fk) => fk.from);
   const pk = (
-    source.prepare(`PRAGMA table_info(${q(table)})`).all() as {
-      name: string;
-      pk: number;
-    }[]
+    await queryAll<{ name: string; pk: number }>(
+      source,
+      `PRAGMA table_info(${q(table)})`,
+    )
   )
     .filter((c) => c.pk > 0)
     .map((c) => c.name);
 
-  const rows = source
-    .prepare(`SELECT ${cols.map(q).join(', ')} FROM ${q(table)}`)
-    .raw()
-    .all() as unknown[][];
+  const result = await source.execute(
+    `SELECT ${cols.map(q).join(', ')} FROM ${q(table)}`,
+  );
+  const rows: unknown[][] = result.rows.map((row) =>
+    result.columns.map((col) => row[col]),
+  );
   const perStatement = Math.max(1, Math.floor(MAX_PARAMS / cols.length));
   const placeholders = `(${cols.map(() => '?').join(', ')})`;
   const selfIdx = selfRefs.map((c) => cols.indexOf(c));
@@ -166,22 +186,25 @@ const copyTable = (source: DB, target: DB, table: string) => {
     const values = chunk.flatMap((row) =>
       row.map((v, idx) => (selfIdx.includes(idx) ? null : v)),
     );
-    target
-      .prepare(
-        `INSERT INTO ${q(table)} (${cols.map(q).join(', ')}) VALUES ${chunk.map(() => placeholders).join(', ')}`,
-      )
-      .run(...values);
+    await runSql(
+      target,
+      `INSERT INTO ${q(table)} (${cols.map(q).join(', ')}) VALUES ${chunk.map(() => placeholders).join(', ')}`,
+      values as Array<string | number | bigint | Uint8Array | null>,
+    );
   }
 
   // Second pass: self references (e.g. exercise progressions) once all rows exist.
   if (selfRefs.length > 0 && pk.length > 0) {
-    const update = target.prepare(
-      `UPDATE ${q(table)} SET ${selfRefs.map((c) => `${q(c)} = ?`).join(', ')} WHERE ${pk.map((c) => `${q(c)} = ?`).join(' AND ')}`,
-    );
+    const updateSql = `UPDATE ${q(table)} SET ${selfRefs.map((c) => `${q(c)} = ?`).join(', ')} WHERE ${pk.map((c) => `${q(c)} = ?`).join(' AND ')}`;
     for (const row of rows) {
       const refs = selfIdx.map((idx) => row[idx]);
       if (refs.some((v) => v !== null)) {
-        update.run(...refs, ...pk.map((c) => row[cols.indexOf(c)]));
+        await runSql(target, updateSql, [
+          ...(refs as Array<string | number | bigint | Uint8Array | null>),
+          ...(pk.map((c) => row[cols.indexOf(c)]) as Array<
+            string | number | bigint | Uint8Array | null
+          >),
+        ]);
       }
     }
   }
@@ -201,7 +224,7 @@ const copyLocal = async () => {
   const savedToken = process.env.DATABASE_TOKEN;
   process.env.DATABASE_URL = `file:${copy}`;
   delete process.env.DATABASE_TOKEN;
-  const source = openDatabase();
+  const source = await openDatabase();
   process.env.DATABASE_URL = savedUrl;
   if (savedToken) {
     process.env.DATABASE_TOKEN = savedToken;
@@ -211,24 +234,28 @@ const copyLocal = async () => {
     console.log(`Snapshot migrated: ${source.applied.join(', ')}`);
   }
 
-  const tables = topoOrder(source.db, dataTables(source.db));
-  printCounts('Local (snapshot):', source.db);
+  const tables = await topoOrder(
+    source.client,
+    await dataTables(source.client),
+  );
+  await printCounts('Local (snapshot):', source.client);
 
   if (!confirmed) {
     console.log(
       '\nDry run. Re-run with --yes to REPLACE all cloud data with this copy.',
     );
-    source.db.close();
+    source.client.close();
     cleanup();
 
     return;
   }
 
-  const target = openCloud();
+  const target = await openCloud();
   if (target.applied.length > 0) {
     console.log(`Cloud migrated: ${target.applied.join(', ')}`);
   }
-  const missing = tables.filter((t) => !dataTables(target.db).includes(t));
+  const targetTables = await dataTables(target.client);
+  const missing = tables.filter((t) => !targetTables.includes(t));
   if (missing.length > 0) {
     fail(`cloud DB lacks tables: ${missing.join(', ')}`);
   }
@@ -236,14 +263,14 @@ const copyLocal = async () => {
   console.log('\nClearing cloud tables...');
   // People first: cascades to everything person-scoped (incl. workout_sources,
   // whose delete trigger only allows deletion together with the person/workout).
-  target.db.prepare('DELETE FROM people').run();
+  await runSql(target.client, 'DELETE FROM people');
   for (const t of [...tables].reverse()) {
-    target.db.prepare(`DELETE FROM ${q(t)}`).run();
+    await runSql(target.client, `DELETE FROM ${q(t)}`);
   }
 
   for (const t of tables) {
     const started = Date.now();
-    copyTable(source.db, target.db, t);
+    await copyTable(source.client, target.client, t);
     console.log(`  copied ${t} (${Date.now() - started} ms)`);
   }
 
@@ -251,10 +278,12 @@ const copyLocal = async () => {
   console.log('\nVerify (local snapshot vs cloud: rows + content hash):');
   let ok = true;
   for (const t of tables) {
-    const a = count(source.db, t);
-    const b = count(target.db, t);
-    const targetCols = columns(target.db, t).map((c) => c.toLowerCase());
-    const cols = columns(source.db, t);
+    const a = await count(source.client, t);
+    const b = await count(target.client, t);
+    const targetCols = (await columns(target.client, t)).map((c) =>
+      c.toLowerCase(),
+    );
+    const cols = await columns(source.client, t);
     const lost = cols.filter((c) => !targetCols.includes(c.toLowerCase()));
     if (lost.length > 0) {
       console.log(`  ${t}: columns missing in cloud: ${lost.join(', ')}`);
@@ -262,21 +291,22 @@ const copyLocal = async () => {
     }
     const same =
       a === b &&
-      fingerprint(source.db, t, cols) === fingerprint(target.db, t, cols);
+      (await fingerprint(source.client, t, cols)) ===
+        (await fingerprint(target.client, t, cols));
     ok &&= same;
     console.log(
       `  ${t.padEnd(28)} ${String(a).padStart(6)} ${String(b).padStart(6)} ${same ? 'OK' : 'MISMATCH'}`,
     );
   }
-  const fts = count(target.db, 'exercises_fts');
-  const ex = count(target.db, 'exercises');
+  const fts = await count(target.client, 'exercises_fts');
+  const ex = await count(target.client, 'exercises');
   console.log(
     `  exercises_fts (search index) ${fts} / ${ex} exercises ${fts === ex ? 'OK' : 'MISMATCH'}`,
   );
   ok &&= fts === ex;
 
-  source.db.close();
-  target.db.close();
+  source.client.close();
+  target.client.close();
   cleanup();
   if (!ok) {
     fail('cloud data differs from the local snapshot');
@@ -286,20 +316,20 @@ const copyLocal = async () => {
 
 switch (command) {
   case 'status': {
-    const { db } = openCloud();
-    printCounts('Cloud DB:', db);
-    db.close();
+    const { client } = await openCloud();
+    await printCounts('Cloud DB:', client);
+    client.close();
     break;
   }
   case 'migrate': {
-    const { db, applied } = openCloud();
+    const { client, applied } = await openCloud();
     console.log(
       applied.length > 0
         ? `Applied migrations: ${applied.join(', ')}`
         : 'Cloud DB schema is up to date.',
     );
-    printCounts('Cloud DB:', db);
-    db.close();
+    await printCounts('Cloud DB:', client);
+    client.close();
     break;
   }
   case 'copy-local':

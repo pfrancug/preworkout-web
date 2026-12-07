@@ -1,6 +1,6 @@
-import type { DB } from './db.ts';
+import type { Client } from '@libsql/client';
 
-import Database from 'libsql';
+import { createClient } from '@libsql/client';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,15 +27,15 @@ const sha256 = (content: string): string =>
 
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
-let databases: DB[] = [];
+let databases: Client[] = [];
 let fixtureDirs: string[] = [];
 let originalMigrationsDir: string | undefined;
 
-const openMemory = (): DB => {
-  const db = new Database(':memory:') as unknown as DB;
-  databases.push(db);
+const openMemory = (): Client => {
+  const client = createClient({ url: ':memory:' });
+  databases.push(client);
 
-  return db;
+  return client;
 };
 
 const useMigrations = (files: Record<string, string>): void => {
@@ -47,35 +47,35 @@ const useMigrations = (files: Record<string, string>): void => {
   process.env.MIGRATIONS_DIR = dir;
 };
 
-const migrationRows = (db: DB): IMigrationRow[] =>
-  (
-    db.prepare('SELECT * FROM schema_migrations ORDER BY name').all() as Record<
-      string,
-      unknown
-    >[]
-  ).map((row) => ({
+const migrationRows = async (client: Client): Promise<IMigrationRow[]> => {
+  const result = await client.execute(
+    'SELECT * FROM schema_migrations ORDER BY name',
+  );
+
+  return result.rows.map((row) => ({
     name: String(row.name),
     applied_at: String(row.applied_at),
     checksum: typeof row.checksum === 'string' ? row.checksum : null,
   }));
+};
 
-const tableInfo = (db: DB): Map<string, ITableInfoRow> =>
-  new Map(
-    (
-      db
-        .prepare('PRAGMA table_info(schema_migrations)')
-        .all() as ITableInfoRow[]
-    ).map((row) => [row.name, row]),
+const tableInfo = async (
+  client: Client,
+): Promise<Map<string, ITableInfoRow>> => {
+  const result = await client.execute('PRAGMA table_info(schema_migrations)');
+
+  return new Map(
+    (result.rows as unknown as ITableInfoRow[]).map((row) => [row.name, row]),
   );
+};
 
-const hasTable = (db: DB, name: string): boolean =>
+const hasTable = async (client: Client, name: string): Promise<boolean> =>
   (
-    db
-      .prepare(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
-      )
-      .all(name) as { name: string }[]
-  ).length > 0;
+    await client.execute({
+      sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+      args: [name],
+    })
+  ).rows.length > 0;
 
 beforeEach(() => {
   databases = [];
@@ -84,8 +84,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const db of databases) {
-    db.close();
+  for (const client of databases) {
+    client.close();
   }
   for (const dir of fixtureDirs) {
     rmSync(dir, { force: true, recursive: true });
@@ -115,7 +115,7 @@ describe('migrate (in-memory libsql only)', () => {
     expect(process.env.DATABASE_EMBEDDED_REPLICA).toBeUndefined();
   });
 
-  test('applies pending files in name order and records sha256 checksums', () => {
+  test('applies pending files in name order and records sha256 checksums', async () => {
     const first = 'CREATE TABLE first_table (id TEXT PRIMARY KEY);';
     const second = 'CREATE TABLE second_table (id TEXT PRIMARY KEY);';
     const addChecksum =
@@ -126,17 +126,17 @@ describe('migrate (in-memory libsql only)', () => {
       '003_add_checksum.sql': addChecksum,
       '001_first.sql': first,
     });
-    const db = openMemory();
+    const client = openMemory();
 
-    expect(migrate(db)).toEqual([
+    expect(await migrate(client)).toEqual([
       '001_first.sql',
       '002_second.sql',
       '003_add_checksum.sql',
     ]);
-    expect(hasTable(db, 'first_table')).toBe(true);
-    expect(hasTable(db, 'second_table')).toBe(true);
+    expect(await hasTable(client, 'first_table')).toBe(true);
+    expect(await hasTable(client, 'second_table')).toBe(true);
 
-    const rows = migrationRows(db);
+    const rows = await migrationRows(client);
     expect(rows.map((row) => row.name)).toEqual([
       '001_first.sql',
       '002_second.sql',
@@ -151,58 +151,61 @@ describe('migrate (in-memory libsql only)', () => {
     }
   });
 
-  test('is idempotent: a second run applies and records nothing new', () => {
+  test('is idempotent: a second run applies and records nothing new', async () => {
     useMigrations({
       '001_first.sql': 'CREATE TABLE first_table (id TEXT);',
       '002_add_checksum.sql':
         'ALTER TABLE schema_migrations ADD COLUMN checksum TEXT;',
     });
-    const db = openMemory();
-    migrate(db);
-    const before = migrationRows(db);
+    const client = openMemory();
+    await migrate(client);
+    const before = await migrationRows(client);
 
-    expect(migrate(db)).toEqual([]);
-    expect(migrationRows(db)).toEqual(before);
+    expect(await migrate(client)).toEqual([]);
+    expect(await migrationRows(client)).toEqual(before);
   });
 
-  test('backfills a NULL checksum without re-applying the migration', () => {
+  test('backfills a NULL checksum without re-applying the migration', async () => {
     const contents = 'CREATE TABLE marker_table (id TEXT);';
     useMigrations({ '001_first.sql': contents });
-    const db = openMemory();
-    db.exec(`CREATE TABLE schema_migrations (
+    const client = openMemory();
+    await client.executeMultiple(`CREATE TABLE schema_migrations (
       name TEXT NOT NULL PRIMARY KEY,
       applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
       checksum TEXT
     )`);
-    db.prepare(
-      'INSERT INTO schema_migrations (name, applied_at, checksum) VALUES (?, ?, NULL)',
-    ).run('001_first.sql', '2020-01-01T00:00:00.000Z');
+    await client.execute({
+      sql: 'INSERT INTO schema_migrations (name, applied_at, checksum) VALUES (?, ?, NULL)',
+      args: ['001_first.sql', '2020-01-01T00:00:00.000Z'],
+    });
 
-    expect(migrate(db)).toEqual([]);
+    expect(await migrate(client)).toEqual([]);
 
-    const rows = migrationRows(db);
+    const rows = await migrationRows(client);
     expect(rows).toHaveLength(1);
     expect(rows[0].checksum).toBe(sha256(contents));
     expect(rows[0].applied_at).toBe('2020-01-01T00:00:00.000Z');
     // The skipped migration body must not have run.
-    expect(hasTable(db, 'marker_table')).toBe(false);
+    expect(await hasTable(client, 'marker_table')).toBe(false);
   });
 
-  test('rolls back a failing migration and records nothing for it', () => {
+  test('rolls back a failing migration and records nothing for it', async () => {
     useMigrations({
       '001_good.sql': 'CREATE TABLE good_table (id TEXT);',
       '002_bad.sql':
         'CREATE TABLE partial_table (id TEXT); INSERT INTO missing_table VALUES (1);',
     });
-    const db = openMemory();
+    const client = openMemory();
 
-    expect(() => migrate(db)).toThrow(/missing_table/);
-    expect(hasTable(db, 'good_table')).toBe(true);
-    expect(hasTable(db, 'partial_table')).toBe(false);
-    expect(migrationRows(db).map((row) => row.name)).toEqual(['001_good.sql']);
+    await expect(migrate(client)).rejects.toThrow(/missing_table/);
+    expect(await hasTable(client, 'good_table')).toBe(true);
+    expect(await hasTable(client, 'partial_table')).toBe(false);
+    expect((await migrationRows(client)).map((row) => row.name)).toEqual([
+      '001_good.sql',
+    ]);
   });
 
-  test('repairs the legacy schema_migrations shape (real 028 migration)', () => {
+  test('repairs the legacy schema_migrations shape (real 028 migration)', async () => {
     const repair = readFileSync(
       fileURLToPath(
         new URL(
@@ -217,26 +220,28 @@ describe('migrate (in-memory libsql only)', () => {
       '001_init.sql': firstContents,
       '028_repair_schema_migrations.sql': repair,
     });
-    const db = openMemory();
+    const client = openMemory();
     // Pre-028 keyless shape: no PRIMARY KEY, nullable applied_at, no checksum.
-    db.exec('CREATE TABLE schema_migrations (name TEXT, applied_at TEXT)');
-    db.exec(`INSERT INTO schema_migrations (name, applied_at) VALUES
+    await client.executeMultiple(
+      'CREATE TABLE schema_migrations (name TEXT, applied_at TEXT)',
+    );
+    await client.executeMultiple(`INSERT INTO schema_migrations (name, applied_at) VALUES
       ('001_init.sql', NULL),
       ('001_init.sql', '2020-01-01T00:00:00.000Z'),
       (NULL, '2020-01-01T00:00:00.000Z'),
       ('999_missing.sql', NULL)`);
 
-    expect(migrate(db)).toEqual(['028_repair_schema_migrations.sql']);
+    expect(await migrate(client)).toEqual(['028_repair_schema_migrations.sql']);
 
-    const info = tableInfo(db);
+    const info = await tableInfo(client);
     expect(info.get('name')).toMatchObject({ notnull: 1, pk: 1 });
     expect(info.get('applied_at')).toMatchObject({ notnull: 1, pk: 0 });
     expect(info.get('checksum')).toMatchObject({ notnull: 0, pk: 0 });
-    expect(() =>
-      db.prepare('INSERT INTO schema_migrations (name) VALUES (NULL)').run(),
-    ).toThrow();
+    await expect(
+      client.execute('INSERT INTO schema_migrations (name) VALUES (NULL)'),
+    ).rejects.toThrow();
 
-    const rows = migrationRows(db);
+    const rows = await migrationRows(client);
     // First row per name wins, NULL name dropped, no duplicate 001.
     expect(rows.map((row) => row.name)).toEqual([
       '001_init.sql',
