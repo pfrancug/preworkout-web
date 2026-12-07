@@ -21,7 +21,8 @@ import {
 
 /**
  * Live workout ("Prowadź trening"): one active session per person, kept in
- * localStorage + the drafts table (kind `workout`, key `live-session`).
+ * localStorage only — never in the server drafts table (kind `workout`,
+ * key `live-session` is a localStorage key, not a synced draft).
  * Every timer is stored as timestamps (epoch ms), never as a running counter,
  * so a reload, HMR or a sleeping phone does not lose or skew time.
  */
