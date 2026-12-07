@@ -1,5 +1,6 @@
 import type { ComboStepField } from '../../../shared/workoutSets';
 import type { LogSheetState } from './LogSheet';
+import type { Mood, Sheet } from './types';
 import type { IExercise, IWorkoutSet } from '@lib/api';
 import type { AddMode, ILiveExercise, ILiveSession } from '@lib/live/session';
 import type { PointerEvent, ReactNode } from 'react';
@@ -65,173 +66,33 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { isComboSequence } from '../../../shared/workoutSets';
+import { AddSheet } from './AddSheet';
 import { ComboSetPills, ComboStepList } from './ComboSteps';
+import { ConfirmSheet } from './ConfirmSheet';
+import { Dots } from './Dots';
+import { ExercisesSheet } from './ExercisesSheet';
 import { FinishScreen } from './FinishScreen';
 import { formatClock, formatElapsed } from './format';
-import { LogSheet } from './LogSheet';
-import { exerciseName, groupLabelsOf, setText } from './names';
 import {
-  AddSheet,
-  ConfirmSheet,
-  ExercisesSheet,
-  MenuSheet,
-  UnfinishedSheet,
-} from './sheets';
+  applyTimedStepSeconds,
+  elapsedTimerSeconds,
+  exerciseTotals,
+  holdTargetOf,
+  moodOf,
+  range,
+  targetTextOf,
+  upNextOf,
+} from './liveLogic';
+import { LogSheet } from './LogSheet';
+import { MenuSheet } from './MenuSheet';
+import { exerciseName, groupLabelsOf, setText } from './names';
+import { Orb } from './Orb';
+import { Segments } from './Segments';
+import { SideButton } from './SideButton';
 import { LvIconButton, LvPill, Ring, RollText } from './ui';
+import { UnfinishedSheet } from './UnfinishedSheet';
 
 import './live.css';
-
-type Sheet = 'log' | 'list' | 'add' | 'menu' | 'discard' | 'unfinished' | null;
-type Mood = 'active' | 'rest' | 'done' | 'paused';
-
-const range = (min: number | null, max: number | null): string | null =>
-  min !== null && max !== null && min !== max
-    ? `${min}${EN_DASH}${max}`
-    : (max ?? min) !== null
-      ? String(max ?? min)
-      : null;
-
-/** Thin story-style progress: one segment per exercise. */
-const Segments = ({ session }: { session: ILiveSession }) => (
-  <div className={'flex gap-1 px-5'}>
-    {session.exercises.map((e, i) => {
-      const planned = Math.max(e.plannedSets, e.item.sets.length, 1);
-      const fill =
-        e.status === 'done' || e.status === 'skipped'
-          ? 1
-          : e.item.sets.length / planned;
-
-      return (
-        <span
-          key={e.item.id}
-          className={
-            'relative h-[3px] flex-1 overflow-hidden rounded-full bg-white/12'
-          }
-        >
-          <span
-            className={cn(
-              'absolute inset-y-0 left-0 rounded-full transition-[width] duration-700 ease-[var(--lv-spring)]',
-              e.status === 'skipped'
-                ? 'bg-white/25'
-                : i === session.current
-                  ? 'bg-gradient-to-r from-[var(--lv-glow)] to-[var(--lv-glow-2)] shadow-[0_0_8px_var(--lv-glow)]'
-                  : 'bg-white/80',
-            )}
-            style={{
-              width: `${Math.max(fill, i === session.current ? 0.06 : 0) * 100}%`,
-            }}
-          />
-        </span>
-      );
-    })}
-  </div>
-);
-
-/** Set progress dots: done, current (wide, glowing), to go. */
-const Dots = ({ done, total }: { done: number; total: number }) => (
-  <div className={'flex items-center justify-center gap-1.5'}>
-    {Array.from({ length: Math.max(total, done) }, (_, i) => (
-      <span
-        key={i}
-        className={cn(
-          'h-2 rounded-full transition-all duration-500 ease-[var(--lv-spring)]',
-          i < done
-            ? 'w-2 bg-white'
-            : i === done
-              ? 'w-6 bg-gradient-to-r from-[var(--lv-glow)] to-[var(--lv-glow-2)] shadow-[0_0_10px_var(--lv-glow)]'
-              : 'w-2 bg-white/20',
-        )}
-      />
-    ))}
-  </div>
-);
-
-/** The big round primary button; tap or swipe it up. */
-const Orb = ({
-  onPress,
-  children,
-  label,
-  size = 96,
-}: {
-  onPress: () => void;
-  children: ReactNode;
-  label: string;
-  size?: number;
-}) => {
-  const [lift, setLift] = useState(0);
-  const start = useRef<number | null>(null);
-  const fired = useRef(false);
-
-  const onDown = (e: PointerEvent) => {
-    start.current = e.clientY;
-    fired.current = false;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  };
-  const onMove = (e: PointerEvent) => {
-    if (start.current === null) {
-      return;
-    }
-    const dy = Math.min(0, e.clientY - start.current);
-    setLift(Math.max(dy, -90));
-    if (dy < -70 && !fired.current) {
-      fired.current = true;
-      onPress();
-    }
-  };
-  const onUp = () => {
-    start.current = null;
-    setLift(0);
-  };
-
-  return (
-    <button
-      aria-label={label}
-      onClick={() => !fired.current && onPress()}
-      onPointerCancel={onUp}
-      onPointerDown={onDown}
-      onPointerMove={onMove}
-      onPointerUp={onUp}
-      type={'button'}
-      className={
-        'lv-cta lv-orb grid shrink-0 touch-none place-items-center rounded-full active:scale-95'
-      }
-      style={{
-        width: size,
-        height: size,
-        transform: `translateY(${lift}px) scale(${1 + Math.abs(lift) / 600})`,
-        transition: lift === 0 ? 'transform 420ms var(--lv-bounce)' : 'none',
-      }}
-    >
-      {children}
-    </button>
-  );
-};
-
-const SideButton = ({
-  icon,
-  label,
-  onClick,
-  disabled,
-}: {
-  icon: ReactNode;
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-}) => (
-  <div className={'flex w-20 flex-col items-center gap-1.5'}>
-    <LvIconButton
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      size={58}
-    >
-      {icon}
-    </LvIconButton>
-    <span className={'text-[11px] font-medium text-[var(--lv-muted)]'}>
-      {label}
-    </span>
-  </div>
-);
 
 /** The running session: one focus per state (set, rest, done), sheets for the rest. */
 export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
@@ -400,17 +261,13 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
       act((s, at) => {
         let next = s;
         if (s.setTimer && timedStep) {
-          const seconds = Math.max(
-            1,
-            Math.round(setTimerElapsed(s.setTimer, at)),
+          const seconds = elapsedTimerSeconds(s.setTimer, at);
+          next = applyTimedStepSeconds(
+            s,
+            timedStep.index,
+            timedStep.field,
+            seconds,
           );
-          const live = s.exercises[s.current];
-          const steps = (live?.pending.steps ?? []).map((step, i) =>
-            i === timedStep.index
-              ? { ...step, [timedStep.field]: seconds }
-              : step,
-          );
-          next = setPendingSteps({ ...s, setTimer: null }, s.current, steps);
         }
 
         return logSet(next, at);
@@ -421,10 +278,7 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
     }
     const field = timerFieldOf(current);
     if (session.setTimer && field) {
-      const seconds = Math.max(
-        1,
-        Math.round(setTimerElapsed(session.setTimer, Date.now())),
-      );
+      const seconds = elapsedTimerSeconds(session.setTimer, Date.now());
       act((s, at) => stopSetTimer(s, at, field));
       openLog({ ...current.pending, [field]: seconds });
 
@@ -549,76 +403,17 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
     }
   };
 
-  const mood: Mood = paused
-    ? 'paused'
-    : finishing
-      ? 'done'
-      : session.rest
-        ? 'rest'
-        : complete
-          ? 'done'
-          : 'active';
+  const mood: Mood = moodOf(paused, finishing, !!session.rest, complete);
 
   const elapsed = elapsedMs(session, now);
 
-  // What comes after the rest
-  const upNext = (() => {
-    if (!current) {
-      return null;
-    }
-    if (!complete) {
-      return { e: current, setNo: logged + 1 };
-    }
-    if (nextIndex === null) {
-      return null;
-    }
-    const e = session.exercises[nextIndex];
+  const upNext = upNextOf(session, current, complete, nextIndex);
 
-    return { e, setNo: e.item.sets.length + 1 };
-  })();
-
-  const targetText = (e: ILiveExercise): string => {
-    if (isComboSequence(e.item.sequence) && e.pending.steps?.length) {
-      const stepped = e.pending.steps
-        .map((step) =>
-          step.reps !== null
-            ? String(step.reps)
-            : step.holdSeconds !== null
-              ? `${step.holdSeconds}s`
-              : step.durationSeconds !== null
-                ? `${step.durationSeconds}s`
-                : EN_DASH,
-        )
-        .join(' / ');
-      const w = e.target?.targetWeightKg ?? e.pending.weightKg;
-
-      return w ? `${stepped} ${MIDDLE_DOT} +${w} kg` : stepped;
-    }
-    const m = measurementOf(e);
-    const tg = e.target;
-    const parts: string[] = [];
-    if (m === 'hold') {
-      const h = tg ? range(tg.targetHoldMin, tg.targetHoldMax) : null;
-      const v =
-        h ??
-        (e.pending.holdSeconds !== null ? String(e.pending.holdSeconds) : null);
-      if (v) {
-        parts.push(`${v} ${t('training.units.seconds')}`);
-      }
-    } else {
-      const r = tg ? range(tg.targetRepsMin, tg.targetRepsMax) : null;
-      const v = r ?? (e.pending.reps !== null ? String(e.pending.reps) : null);
-      if (v) {
-        parts.push(`${v} ${t('training.live.u.repsShort')}`);
-      }
-    }
-    const w = tg?.targetWeightKg ?? e.pending.weightKg;
-    if (w) {
-      parts.push(`+${w} kg`);
-    }
-
-    return parts.join(` ${MIDDLE_DOT} `);
-  };
+  const targetText = (e: ILiveExercise): string =>
+    targetTextOf(e, measurementOf(e), {
+      reps: t('training.live.u.repsShort'),
+      seconds: t('training.units.seconds'),
+    });
 
   // Screens
 
@@ -698,13 +493,7 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
   const activeScreen = (e: ILiveExercise) => {
     const field = timerFieldOf(e);
     const running = !!session.setTimer;
-    const holdTarget =
-      field === 'holdSeconds'
-        ? (e.target?.targetHoldMax ??
-          e.target?.targetHoldMin ??
-          e.pending.holdSeconds ??
-          null)
-        : null;
+    const holdTarget = holdTargetOf(e, field);
     const last = e.item.sets.at(-1);
     const tg = e.target;
     const weight = tg?.targetWeightKg ?? e.pending.weightKg;
@@ -729,21 +518,13 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
                 session.setTimer &&
                 timedStep.index === stepIndex
               ) {
-                const seconds = Math.max(
-                  1,
-                  Math.round(setTimerElapsed(session.setTimer, Date.now())),
+                const seconds = elapsedTimerSeconds(
+                  session.setTimer,
+                  Date.now(),
                 );
-                act((s) => {
-                  const live = s.exercises[s.current];
-                  const steps = (live?.pending.steps ?? []).map((step, i) =>
-                    i === stepIndex ? { ...step, [stepField]: seconds } : step,
-                  );
-
-                  return {
-                    ...setPendingSteps(s, s.current, steps),
-                    setTimer: null,
-                  };
-                });
+                act((s) =>
+                  applyTimedStepSeconds(s, stepIndex, stepField, seconds),
+                );
                 setTimedStep(null);
 
                 return;
@@ -887,13 +668,7 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
   const activeDock = (e: ILiveExercise) => {
     const field = timerFieldOf(e);
     const running = !!session.setTimer;
-    const holdTarget =
-      field === 'holdSeconds'
-        ? (e.target?.targetHoldMax ??
-          e.target?.targetHoldMin ??
-          e.pending.holdSeconds ??
-          null)
-        : null;
+    const holdTarget = holdTargetOf(e, field);
     const combo = isComboSequence(e.item.sequence);
     const needsStart = !!field && !running && !combo;
 
@@ -1126,15 +901,7 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
 
   const completeScreen = (e: ILiveExercise) => {
     const sets = e.item.sets;
-    const reps = sets.reduce(
-      (n, x) =>
-        n +
-        (x.steps?.length
-          ? x.steps.reduce((sum, step) => sum + (step.reps ?? 0), 0)
-          : (x.reps ?? 0)),
-      0,
-    );
-    const best = Math.max(0, ...sets.map((x) => x.weightKg ?? 0));
+    const { best, reps } = exerciseTotals(e);
     const stats = [
       t('training.live.setsCount', { count: sets.length }),
       reps > 0 ? `${reps} ${t('training.live.u.repsShort')}` : null,
