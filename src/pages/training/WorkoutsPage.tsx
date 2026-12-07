@@ -1,6 +1,6 @@
 import type { ITrainingPlan } from '@lib/api';
 
-import { DisabledAiControl } from '@components/DisabledAiControl';
+import { DisabledAiControl } from '@components/ai/DisabledAiControl';
 import { PageContainer } from '@components/PageContainer';
 import { PageHeader } from '@components/training/PageHeader';
 import { Button } from '@components/ui/button';
@@ -160,15 +160,6 @@ export const WorkoutsPage = () => {
           </>
         }
       />
-
-      <a
-        href={`/api/people/${encodeURIComponent(activePersonId)}/workouts/export`}
-        className={
-          'text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
-        }
-      >
-        {t('training.workouts.export')}
-      </a>
 
       {error && (
         <div className={'flex items-center gap-3'}>

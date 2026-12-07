@@ -1,6 +1,6 @@
 import type { IAiJob, ITrainingPlan } from '@lib/api';
 
-import { DisabledAiControl } from '@components/DisabledAiControl';
+import { DisabledAiControl } from '@components/ai/DisabledAiControl';
 import { Button } from '@components/ui/button';
 import {
   Dialog,

@@ -1,4 +1,4 @@
-import { AiDisabledNotice } from '@components/AiDisabledNotice';
+import { AiDisabledNotice } from '@components/ai/AiDisabledNotice';
 import { PersonSwitcher } from '@components/PersonSwitcher';
 import {
   Sidebar,

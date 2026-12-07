@@ -41,7 +41,7 @@ export const resolveDbPath = (): string => {
   return isAbsolute(configured) ? configured : resolve(projectRoot, configured);
 };
 
-const migrationChecksum = (bytes: Buffer): string =>
+export const migrationChecksum = (bytes: Buffer): string =>
   createHash('sha256').update(bytes).digest('hex');
 
 const hasChecksumColumn = (db: DB): boolean =>
@@ -59,7 +59,7 @@ const hasChecksumColumn = (db: DB): boolean =>
  * may not exist yet on databases that predate 028, so recording checks for it
  * per migration — 028 itself adds the column during its own transaction.
  */
-const migrate = (db: DB): string[] => {
+export const migrate = (db: DB): string[] => {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
     name TEXT PRIMARY KEY,
     applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))

@@ -1,7 +1,7 @@
-import { AiDisabledBanner } from '@components/AiDisabledBanner';
+import { AiDisabledBanner } from '@components/ai/AiDisabledBanner';
+import { ReportGenerator } from '@components/ai/reports/ReportGenerator';
+import { ReportItem } from '@components/ai/reports/ReportItem';
 import { PageContainer } from '@components/PageContainer';
-import { ReportGenerator } from '@components/reports/ReportGenerator';
-import { ReportItem } from '@components/reports/ReportItem';
 import { PageHeader } from '@components/training/PageHeader';
 import { Skeleton } from '@components/ui/skeleton';
 import { AI_ENABLED } from '@constants/features';

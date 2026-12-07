@@ -5,24 +5,24 @@
  *   GET    /api/people/:personId/ai/reports/:id  one report incl. content + facts
  *   DELETE /api/people/:personId/ai/reports/:id
  */
-import type { DB } from '../db.ts';
+import type { DB } from '../../db.ts';
 import type { Hono } from 'hono';
 
 import { streamText } from 'ai';
 import { z } from 'zod';
 
-import { AI_PROVIDERS, REPORT_TYPES } from '../../shared/ai.ts';
-import { reportFacts, reportRange } from '../ai/prefetch.ts';
-import { taskSystemPrompt } from '../ai/prompts.ts';
-import { AiUnavailableError, resolveModel } from '../ai/provider.ts';
+import { AI_PROVIDERS, REPORT_TYPES } from '../../../shared/ai.ts';
+import { reportFacts, reportRange } from '../prefetch.ts';
+import { taskSystemPrompt } from '../prompts.ts';
+import { AiUnavailableError, resolveModel } from '../provider.ts';
 import {
   deleteReport,
   getReport,
   listReports,
   saveReport,
-} from '../ai/reports.ts';
-import { aiSseResponse } from '../ai/stream.ts';
-import { AI_TASK_CONFIG } from '../ai/tasks.ts';
+} from '../reports.ts';
+import { aiSseResponse } from '../stream.ts';
+import { AI_TASK_CONFIG } from '../tasks.ts';
 
 type PersonApp = Hono<{ Variables: { personId: string } }>;
 

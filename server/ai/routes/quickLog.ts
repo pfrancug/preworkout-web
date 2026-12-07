@@ -12,16 +12,21 @@
  * record either); the client reviews the result and overwrites the workout
  * with PUT …/workouts/:id.
  */
-import type { IQuickLogResult } from '../../shared/quickLog.ts';
-import type { DB } from '../db.ts';
+import type { IQuickLogResult } from '../../../shared/quickLog.ts';
+import type { DB } from '../../db.ts';
 import type { ModelMessage } from 'ai';
 import type { Hono } from 'hono';
 
 import { Output, stepCountIs, streamText } from 'ai';
 import { z } from 'zod';
 
-import { AI_PROVIDERS } from '../../shared/ai.ts';
-import { AiUnavailableError, resolveModel } from '../ai/provider.ts';
+import { AI_PROVIDERS } from '../../../shared/ai.ts';
+import { todayKey } from '../../analytics/index.ts';
+import {
+  createWorkoutSource,
+  getSourceOfWorkout,
+} from '../../training/sources.ts';
+import { AiUnavailableError, resolveModel } from '../provider.ts';
 import {
   buildQuickLog,
   QUICK_LOG_SEARCH_MESSAGE,
@@ -29,14 +34,9 @@ import {
   quickLogSchema,
   quickLogSystemPrompt,
   quickLogTools,
-} from '../ai/quickLog.ts';
-import { aiSseResponse } from '../ai/stream.ts';
-import { AI_TASK_CONFIG } from '../ai/tasks.ts';
-import { todayKey } from '../analytics/index.ts';
-import {
-  createWorkoutSource,
-  getSourceOfWorkout,
-} from '../training/sources.ts';
+} from '../quickLog.ts';
+import { aiSseResponse } from '../stream.ts';
+import { AI_TASK_CONFIG } from '../tasks.ts';
 
 type PersonApp = Hono<{ Variables: { personId: string } }>;
 

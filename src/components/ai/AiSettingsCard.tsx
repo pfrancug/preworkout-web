@@ -1,6 +1,6 @@
+import { AiDisabledBanner } from '@components/ai/AiDisabledBanner';
 import { AiProviderSelect } from '@components/ai/AiProviderSelect';
 import { AiStatusDetails } from '@components/ai/AiStatusDetails';
-import { AiDisabledBanner } from '@components/AiDisabledBanner';
 import {
   Card,
   CardContent,

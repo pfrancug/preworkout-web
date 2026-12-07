@@ -1,10 +1,10 @@
-import { AiDisabledBanner } from '@components/AiDisabledBanner';
+import { AiDisabledBanner } from '@components/ai/AiDisabledBanner';
+import { ModelList } from '@components/ai/system/ModelList';
+import { PipelineSteps } from '@components/ai/system/PipelineSteps';
+import { ResourcesPanel } from '@components/ai/system/ResourcesPanel';
+import { StateChip } from '@components/ai/system/StateChip';
+import { TaskTable } from '@components/ai/system/TaskTable';
 import { PageContainer } from '@components/PageContainer';
-import { ModelList } from '@components/system/ModelList';
-import { PipelineSteps } from '@components/system/PipelineSteps';
-import { ResourcesPanel } from '@components/system/ResourcesPanel';
-import { StateChip } from '@components/system/StateChip';
-import { TaskTable } from '@components/system/TaskTable';
 import { PageHeader } from '@components/training/PageHeader';
 import { Alert, AlertDescription } from '@components/ui/alert';
 import { Button } from '@components/ui/button';

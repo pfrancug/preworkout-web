@@ -5,31 +5,31 @@
  *   POST /api/people/:personId/proposals/:id/accept      body {indexes?: number[]}
  *   POST /api/people/:personId/proposals/:id/reject
  */
-import type { DB } from '../db.ts';
+import type { DB } from '../../db.ts';
 import type { Context, Hono } from 'hono';
 
 import { Output, streamText } from 'ai';
 import { z } from 'zod';
 
-import { AI_PROVIDERS } from '../../shared/ai.ts';
-import { PLANS_IN_USE } from '../../shared/features.ts';
-import { createJob, finishJob, getJob, runningJob } from '../ai/jobs.ts';
-import {
-  adjustmentFacts,
-  proposalSchema,
-  resolveProposal,
-} from '../ai/planAdjust.ts';
-import { taskSystemPrompt } from '../ai/prompts.ts';
-import { AiUnavailableError, resolveModel } from '../ai/provider.ts';
-import { aiSseResponse, errorMessage } from '../ai/stream.ts';
-import { AI_TASK_CONFIG } from '../ai/tasks.ts';
-import { resolveRange, todayKey } from '../analytics/index.ts';
-import { getPlan } from '../training/plans.ts';
+import { AI_PROVIDERS } from '../../../shared/ai.ts';
+import { PLANS_IN_USE } from '../../../shared/features.ts';
+import { resolveRange, todayKey } from '../../analytics/index.ts';
+import { getPlan } from '../../training/plans.ts';
 import {
   decideProposal,
   listProposals,
   saveProposal,
-} from '../training/proposals.ts';
+} from '../../training/proposals.ts';
+import { createJob, finishJob, getJob, runningJob } from '../jobs.ts';
+import {
+  adjustmentFacts,
+  proposalSchema,
+  resolveProposal,
+} from '../planAdjust.ts';
+import { taskSystemPrompt } from '../prompts.ts';
+import { AiUnavailableError, resolveModel } from '../provider.ts';
+import { aiSseResponse, errorMessage } from '../stream.ts';
+import { AI_TASK_CONFIG } from '../tasks.ts';
 
 type PersonApp = Hono<{ Variables: { personId: string } }>;
 

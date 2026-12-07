@@ -2,23 +2,23 @@
  * GET /api/system: AI providers and models (Ollama status, loaded and
  * installed models), the AI pipeline step by step, task -> model, usage.
  */
-import type { AiProvider, AiTask } from '../../shared/ai.ts';
-import type { IPipelineStep, ISystemStatus } from '../../shared/system.ts';
-import type { DB } from '../db.ts';
+import type { AiProvider, AiTask } from '../../../shared/ai.ts';
+import type { IPipelineStep, ISystemStatus } from '../../../shared/system.ts';
+import type { DB } from '../../db.ts';
 
 import { Hono } from 'hono';
 
-import { AI_TASKS } from '../../shared/ai.ts';
-import { idleTimeoutMs, loadTimeoutMs, withTag } from '../ai/ollama.ts';
+import { AI_TASKS } from '../../../shared/ai.ts';
+import { getPreferences } from '../../repository.ts';
+import { isAdmin } from '../../users.ts';
+import { idleTimeoutMs, loadTimeoutMs, withTag } from '../ollama.ts';
 import {
   effectiveProvider,
   localStatus,
   ollamaConfig,
   xaiStatus,
-} from '../ai/provider.ts';
-import { AI_TASK_CONFIG } from '../ai/tasks.ts';
-import { getPreferences } from '../repository.ts';
-import { isAdmin } from '../users.ts';
+} from '../provider.ts';
+import { AI_TASK_CONFIG } from '../tasks.ts';
 
 const count = (db: DB, sql: string): number =>
   (db.prepare(sql).get() as { n: number }).n;

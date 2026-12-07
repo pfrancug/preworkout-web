@@ -1,4 +1,4 @@
-import { Chat } from '@components/Chat';
+import { Chat } from '@components/ai/Chat';
 import { PageContainer } from '@components/PageContainer';
 import { useDataSet } from '@contexts/useDataSet';
 

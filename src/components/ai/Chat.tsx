@@ -1,4 +1,4 @@
-import type { ChatProps, Message } from './types';
+import type { ChatProps, Message } from '@components/types';
 import type {
   IAiChatRequest,
   IAiStreamMeta,
@@ -6,10 +6,10 @@ import type {
 } from '@lib/api';
 import type { ChangeEvent, KeyboardEvent } from 'react';
 
+import { AiDisabledBanner } from '@components/ai/AiDisabledBanner';
 import { AiProviderSelect } from '@components/ai/AiProviderSelect';
 import { BackgroundBanner } from '@components/ai/BackgroundBanner';
-import { AiDisabledBanner } from '@components/AiDisabledBanner';
-import { ProposedPlanCard } from '@components/chat/ProposedPlanCard';
+import { ProposedPlanCard } from '@components/ai/chat/ProposedPlanCard';
 import { ExerciseMarkdown } from '@components/training/ExerciseMarkdown';
 import { PageHeader } from '@components/training/PageHeader';
 import { Alert, AlertDescription, AlertTitle } from '@components/ui/alert';

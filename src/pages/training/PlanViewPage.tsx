@@ -1,6 +1,6 @@
 import type { ITrainingPlan } from '@lib/api';
 
-import { DisabledAiControl } from '@components/DisabledAiControl';
+import { DisabledAiControl } from '@components/ai/DisabledAiControl';
 import { PageContainer } from '@components/PageContainer';
 import { PageHeader } from '@components/training/PageHeader';
 import { PlanDayView } from '@components/training/view/PlanDayView';

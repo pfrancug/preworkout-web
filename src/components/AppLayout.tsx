@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { Chat } from '@components/ai/Chat';
 import { AppSidebar } from '@components/AppSidebar';
-import { Chat } from '@components/Chat';
 import { LiveResumeBanner } from '@components/live/LiveResumeBanner';
 import { OutboxBanner } from '@components/OutboxBanner';
 import {

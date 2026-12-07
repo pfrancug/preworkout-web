@@ -6,6 +6,7 @@ import type { DB } from './db.ts';
 
 import { Hono } from 'hono';
 
+import { createAiRoutes, createSystemRoutes } from './ai/mountAiRoutes.ts';
 import { createAuth } from './auth.ts';
 import { aiEnabled, blockAiWhenDisabled } from './features.ts';
 import { createMcpRoutes } from './mcp.ts';
@@ -14,9 +15,7 @@ import {
   createOAuthSessionRoutes,
   createWellKnownRoutes,
 } from './oauth.ts';
-import { createAiRoutes } from './routes/ai.ts';
 import { createDataRoutes } from './routes/data.ts';
-import { createSystemRoutes } from './routes/system.ts';
 import { createExerciseRoutes } from './routes/training.ts';
 import {
   isDbDriverError,
@@ -33,10 +32,27 @@ export interface ICreateAppOptions {
 
 export const createApp = (db: DB, options: ICreateAppOptions = {}) => {
   const root = new Hono();
+  // Path versioning: /api/v1 is an alias of the legacy /api mount below.
+  // Internal middleware (auth, the AI gate, beforeRequest) matches on
+  // legacy /api paths, so normalize the version segment away before the
+  // shared sub-app runs; routing has already matched the /api/v1 mount
+  // by the time this middleware executes.
+  root.use('*', async (c, next) => {
+    if (c.req.path.startsWith('/api/v1/')) {
+      c.req.path = `/api${c.req.path.slice('/api/v1'.length)}`;
+    } else if (c.req.path === '/api/v1') {
+      c.req.path = '/api';
+    }
+
+    await next();
+  });
   // OAuth discovery for MCP clients lives outside /api (RFC 8414 / RFC 9728).
   root.route('/.well-known', createWellKnownRoutes());
+  // Unversioned liveness probe at the root; the /api/health route inside
+  // the shared sub-app stays untouched.
+  root.get('/health', (c) => c.json({ ok: true, ai: aiEnabled() }));
 
-  const app = new Hono().basePath('/api');
+  const app = new Hono();
 
   // Remote MCP and the public OAuth endpoints have their own auth, so they are
   // mounted before the session auth.
@@ -87,7 +103,11 @@ export const createApp = (db: DB, options: ICreateAppOptions = {}) => {
     return c.json({ error: 'Internal server error' }, 500);
   });
 
-  root.route('/', app);
+  // The same sub-app (MCP/OAuth public routes, session auth, AI gate,
+  // beforeRequest and onError included) is reachable under both the
+  // legacy prefix and the versioned one.
+  root.route('/api', app);
+  root.route('/api/v1', app);
 
   return root;
 };

@@ -1,9 +1,9 @@
 import type { ITrainingPlanSummary } from '@lib/api';
 
 import { BackgroundBanner } from '@components/ai/BackgroundBanner';
+import { CreatePlanWithAi } from '@components/ai/CreatePlanWithAi';
 import { PageContainer } from '@components/PageContainer';
 import { ConfirmDeleteDialog } from '@components/training/ConfirmDeleteDialog';
-import { CreatePlanWithAi } from '@components/training/CreatePlanWithAi';
 import { PageHeader } from '@components/training/PageHeader';
 import { Button } from '@components/ui/button';
 import { EN_DASH } from '@constants/display';

@@ -16,6 +16,7 @@ import {
   createHash,
   createPrivateKey,
   createPublicKey,
+  hkdfSync,
   type JsonWebKey,
   randomBytes,
   sign,
@@ -219,36 +220,82 @@ export const revokeAppleToken = async (
   }
 };
 
-// Refresh token at rest (AES-256-GCM)
+// Refresh token at rest (AES-256-GCM).
+// v2 envelope: `v2.<base64url(salt(16) + iv(12) + tag(16) + data)>` with the
+// key derived per encryption via HKDF-SHA256 over SESSION_SECRET and a random
+// salt. Legacy `g1.` ciphertexts (key = plain SHA-256 of the prefixed secret)
+// stay readable so existing Apple refresh tokens keep working; new writes use
+// v2, so stored tokens migrate lazily on the next write (code exchange).
 
-const aesKey = (secret: string): Buffer =>
+const HKDF_INFO = 'preworkout-apple-aes256gcm-v2';
+const SALT_BYTES = 16;
+const IV_BYTES = 12;
+const TAG_BYTES = 16;
+
+const legacyKey = (secret: string): Buffer =>
   createHash('sha256').update(`preworkout-apple:${secret}`).digest();
 
+const hkdfKey = (secret: string, salt: Buffer): Buffer =>
+  Buffer.from(
+    hkdfSync(
+      'sha256',
+      Buffer.from(secret, 'utf8'),
+      salt,
+      Buffer.from(HKDF_INFO, 'utf8'),
+      32,
+    ),
+  );
+
+const decryptWithKey = (
+  key: Buffer,
+  headerBytes: number,
+  raw: Buffer,
+): string => {
+  const decipher = createDecipheriv(
+    'aes-256-gcm',
+    key,
+    raw.subarray(headerBytes, headerBytes + IV_BYTES),
+  );
+  decipher.setAuthTag(
+    raw.subarray(headerBytes + IV_BYTES, headerBytes + IV_BYTES + TAG_BYTES),
+  );
+
+  return Buffer.concat([
+    decipher.update(raw.subarray(headerBytes + IV_BYTES + TAG_BYTES)),
+    decipher.final(),
+  ]).toString('utf8');
+};
+
 export const encryptSecret = (plain: string, secret: string): string => {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', aesKey(secret), iv);
+  const salt = randomBytes(SALT_BYTES);
+  const iv = randomBytes(IV_BYTES);
+  const cipher = createCipheriv('aes-256-gcm', hkdfKey(secret, salt), iv);
   const data = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
 
-  return `g1.${Buffer.concat([iv, cipher.getAuthTag(), data]).toString('base64url')}`;
+  return `v2.${Buffer.concat([salt, iv, cipher.getAuthTag(), data]).toString('base64url')}`;
 };
 
 export const decryptSecret = (value: string, secret: string): string | null => {
   try {
+    if (value.startsWith('v2.')) {
+      const raw = Buffer.from(value.slice(3), 'base64url');
+      if (raw.length < SALT_BYTES + IV_BYTES + TAG_BYTES) {
+        return null;
+      }
+      const salt = raw.subarray(0, SALT_BYTES);
+
+      return decryptWithKey(
+        hkdfKey(secret, Buffer.from(salt)),
+        SALT_BYTES,
+        raw,
+      );
+    }
     if (!value.startsWith('g1.')) {
       return null;
     }
     const raw = Buffer.from(value.slice(3), 'base64url');
-    const decipher = createDecipheriv(
-      'aes-256-gcm',
-      aesKey(secret),
-      raw.subarray(0, 12),
-    );
-    decipher.setAuthTag(raw.subarray(12, 28));
 
-    return Buffer.concat([
-      decipher.update(raw.subarray(28)),
-      decipher.final(),
-    ]).toString('utf8');
+    return decryptWithKey(legacyKey(secret), 0, raw);
   } catch {
     return null;
   }

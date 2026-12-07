@@ -18,8 +18,8 @@ import {
 } from '../analytics/index.ts';
 import { trainingSummary } from '../analytics/training.ts';
 import { getSettings } from '../repository.ts';
-import { calculateCaloriesTool } from '../tools.ts';
 import { personUserId } from '../users.ts';
+import { calculateCaloriesTool } from './calorieTool.ts';
 import { COACH_TOPICS, coachNote } from './coach.ts';
 import { searchExercises } from './knowledge.ts';
 import {

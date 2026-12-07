@@ -9,18 +9,22 @@
  *
  * SSE format: see server/ai/stream.ts. Jobs keep running if the client drops.
  */
-import type { IAiJobKind, IAiJobStatus, IAiStatus } from '../../shared/ai.ts';
-import type { ProposePlanSink } from '../ai/proposePlan.ts';
-import type { DB } from '../db.ts';
+import type {
+  IAiJobKind,
+  IAiJobStatus,
+  IAiStatus,
+} from '../../../shared/ai.ts';
+import type { DB } from '../../db.ts';
+import type { ProposePlanSink } from '../proposePlan.ts';
 import type { Hono } from 'hono';
 
 import { stepCountIs, streamText } from 'ai';
 import { Hono as HonoApp } from 'hono';
 import { z } from 'zod';
 
-import { AI_PROVIDERS } from '../../shared/ai.ts';
-import { buildSystemPrompt } from '../ai/context.ts';
-import { generateAndSavePlan } from '../ai/generatePlan.ts';
+import { AI_PROVIDERS } from '../../../shared/ai.ts';
+import { buildSystemPrompt } from '../context.ts';
+import { generateAndSavePlan } from '../generatePlan.ts';
 import {
   appendChatMessage,
   createJob,
@@ -30,8 +34,8 @@ import {
   listJobs,
   runningJob,
   updateChatMessage,
-} from '../ai/jobs.ts';
-import { ensureModelLoaded } from '../ai/ollama.ts';
+} from '../jobs.ts';
+import { ensureModelLoaded } from '../ollama.ts';
 import {
   AiUnavailableError,
   cloudAi,
@@ -40,14 +44,10 @@ import {
   resolveModel,
   xaiChatProviderOptions,
   xaiStatus,
-} from '../ai/provider.ts';
-import {
-  aiSseResponse,
-  aiSseTaskResponse,
-  errorMessage,
-} from '../ai/stream.ts';
-import { AI_TASK_CONFIG } from '../ai/tasks.ts';
-import { createPersonTools } from '../ai/tools.ts';
+} from '../provider.ts';
+import { aiSseResponse, aiSseTaskResponse, errorMessage } from '../stream.ts';
+import { AI_TASK_CONFIG } from '../tasks.ts';
+import { createPersonTools } from '../tools.ts';
 
 type PersonApp = Hono<{ Variables: { personId: string } }>;
 

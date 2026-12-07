@@ -1,9 +1,9 @@
 import type { ITrainingPlan } from '@lib/api';
 
-import { AiDisabledBanner } from '@components/AiDisabledBanner';
+import { AiDisabledBanner } from '@components/ai/AiDisabledBanner';
+import { AdjustGenerator } from '@components/ai/proposals/AdjustGenerator';
+import { ProposalCard } from '@components/ai/proposals/ProposalCard';
 import { PageContainer } from '@components/PageContainer';
-import { AdjustGenerator } from '@components/proposals/AdjustGenerator';
-import { ProposalCard } from '@components/proposals/ProposalCard';
 import { PageHeader } from '@components/training/PageHeader';
 import { Button } from '@components/ui/button';
 import { Skeleton } from '@components/ui/skeleton';

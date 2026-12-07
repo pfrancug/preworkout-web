@@ -6,7 +6,6 @@
  *   /api/exercises/:id/hidden            PUT { hidden } hide / unhide for the account
  *   /api/people/:personId/plans          training plans
  *   /api/people/:personId/workouts       workout logs
- *   .../workouts/export                    compact Markdown download (temporary)
  *   …/workouts/:id/source, …/workout-sources/:id  quick log source records (GET only)
  */
 import type { DB } from '../db.ts';
@@ -33,7 +32,6 @@ import {
 import * as exercisesRepo from '../training/exercises.ts';
 import * as plansRepo from '../training/plans.ts';
 import * as sourcesRepo from '../training/sources.ts';
-import * as workoutsExport from '../training/workoutExport.ts';
 import * as workoutsRepo from '../training/workouts.ts';
 
 type PersonApp = Hono<{ Variables: { personId: string } }>;
@@ -394,26 +392,6 @@ export const registerTrainingRoutes = (person: PersonApp, db: DB) => {
   );
 
   // Workout logs
-  person.get('/workouts/export', (c) => {
-    const from = c.req.query('from') ?? null;
-    const to = c.req.query('to') ?? null;
-    if ((from && !DATE_RE.test(from)) || (to && !DATE_RE.test(to))) {
-      return c.json({ error: 'Invalid date range' }, 400);
-    }
-    const markdown = workoutsExport.exportWorkoutsMarkdown(
-      db,
-      c.get('personId'),
-      from,
-      to,
-    );
-    const filename = workoutsExport.exportFilename();
-    c.header('Content-Type', 'text/markdown; charset=utf-8');
-    c.header('Content-Disposition', `attachment; filename="${filename}"`);
-    c.header('Cache-Control', 'no-store');
-
-    return c.body(markdown);
-  });
-
   person.get('/workouts', (c) => {
     const from = c.req.query('from') ?? null;
     const to = c.req.query('to') ?? null;

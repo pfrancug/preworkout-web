@@ -1,8 +1,8 @@
 import type { IWorkout } from '@lib/api';
 
-import { DisabledAiControl } from '@components/DisabledAiControl';
+import { DisabledAiControl } from '@components/ai/DisabledAiControl';
+import { WorkoutSourceCard } from '@components/ai/quicklog/WorkoutSourceCard';
 import { PageContainer } from '@components/PageContainer';
-import { WorkoutSourceCard } from '@components/quicklog/WorkoutSourceCard';
 import { PageHeader } from '@components/training/PageHeader';
 import { WorkoutExerciseView } from '@components/training/view/WorkoutExerciseView';
 import { Badge } from '@components/ui/badge';

@@ -1,7 +1,6 @@
 import type {
   IActivityCategory,
   ICalendarEntry,
-  IChatMessage,
   IRowData,
   IUserPreferences,
   IUserSettings,
@@ -24,6 +23,7 @@ import {
   userPreferencesSchema,
   userSettingsSchema,
 } from '../../shared/data.ts';
+import { registerAiPersonRoutes } from '../ai/mountAiRoutes.ts';
 import {
   categoriesStamp,
   diaryStamp,
@@ -39,13 +39,9 @@ import {
   TRANSIENT_DB_MESSAGE,
 } from '../sqliteErrors.ts';
 import { getUser } from '../users.ts';
-import { registerAiRoutes } from './ai.ts';
 import { registerAnalyticsRoutes } from './analytics.ts';
 import { registerDraftRoutes } from './drafts.ts';
 import { registerHealthRoutes } from './health.ts';
-import { registerProposalRoutes } from './proposals.ts';
-import { registerQuickLogRoutes } from './quickLog.ts';
-import { registerReportRoutes } from './reports.ts';
 import { registerTrainingRoutes } from './training.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -368,36 +364,10 @@ export const createDataRoutes = (
     return c.body(null, 204);
   });
 
-  // AI chat history
-  person.get('/messages', (c) =>
-    c.json(repo.getMessages(db, c.get('personId'))),
-  );
-  person.put('/messages', async (c) => {
-    const parsed = jsonArraySchema.safeParse(await jsonBody(c));
-    if (!parsed.success) {
-      return c.json({ error: 'Expected an array of messages' }, 400);
-    }
-    repo.replaceMessages(
-      db,
-      c.get('personId'),
-      parsed.data as unknown as IChatMessage[],
-    );
-
-    return c.body(null, 204);
-  });
-  person.delete('/messages', (c) => {
-    repo.replaceMessages(db, c.get('personId'), []);
-
-    return c.body(null, 204);
-  });
-
   // Training plans + workout logs
   registerTrainingRoutes(person, db);
   registerAnalyticsRoutes(person, db);
-  registerAiRoutes(person, db);
-  registerReportRoutes(person, db);
-  registerProposalRoutes(person, db);
-  registerQuickLogRoutes(person, db);
+  registerAiPersonRoutes(person, db);
   registerDraftRoutes(person, db);
   registerHealthRoutes(person, db);
 

@@ -1,7 +1,7 @@
 import type { IWorkoutInput } from '@lib/api';
 
+import { WorkoutSourceCard } from '@components/ai/quicklog/WorkoutSourceCard';
 import { PageContainer } from '@components/PageContainer';
-import { WorkoutSourceCard } from '@components/quicklog/WorkoutSourceCard';
 import { ConfirmDeleteDialog } from '@components/training/ConfirmDeleteDialog';
 import { DraftStatus } from '@components/training/DraftStatus';
 import { ExercisePicker } from '@components/training/ExercisePicker';

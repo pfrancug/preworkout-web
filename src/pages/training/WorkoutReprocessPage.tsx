@@ -1,10 +1,10 @@
 import type { IQuickLogResult, IWorkout, IWorkoutInput } from '@lib/api';
 import type { QuickLogPick } from '@lib/quickLog';
 
+import { AiDisabledBanner } from '@components/ai/AiDisabledBanner';
 import { AiProviderSelect } from '@components/ai/AiProviderSelect';
-import { AiDisabledBanner } from '@components/AiDisabledBanner';
+import { QuickLogReview } from '@components/ai/quicklog/QuickLogReview';
 import { PageContainer } from '@components/PageContainer';
-import { QuickLogReview } from '@components/quicklog/QuickLogReview';
 import { ConfirmDeleteDialog } from '@components/training/ConfirmDeleteDialog';
 import { PageHeader } from '@components/training/PageHeader';
 import { Button } from '@components/ui/button';
