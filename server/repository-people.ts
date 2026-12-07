@@ -1,0 +1,427 @@
+// People/settings/preferences repository: SQL for people, settings and
+// user_preferences (extracted verbatim from server/repository.ts;
+// re-exported by ./repository.ts).
+import type { ExerciseDataset } from '../shared/exerciseTokens.ts';
+import type {
+  IPerson,
+  IPersonInput,
+  IUserPreferences,
+  IUserSettings,
+} from '../shared/types.ts';
+import type { Executor } from './repository-db.ts';
+import type { Client } from '@libsql/client';
+
+import { randomUUID } from 'node:crypto';
+
+import { resolveAge, saneLegacyAge } from '../shared/age.ts';
+import { EXERCISE_DATASETS } from '../shared/exerciseTokens.ts';
+import {
+  now,
+  queryAll,
+  queryOne,
+  runSql,
+  withWriteTx,
+} from './repository-db.ts';
+
+// People / settings
+
+export const personExists = async (
+  client: Executor,
+  personId: string,
+): Promise<boolean> =>
+  !!(await queryOne(client, 'SELECT 1 FROM people WHERE id = ?', [personId]));
+
+/** The person exists and belongs to this account. */
+export const personOwnedBy = async (
+  client: Executor,
+  personId: string,
+  userId: string,
+): Promise<boolean> =>
+  !!(await queryOne(
+    client,
+    'SELECT 1 FROM people WHERE id = ? AND user_id = ?',
+    [personId, userId],
+  ));
+
+interface PersonListRow {
+  id: string;
+  is_owner: number;
+  name: string;
+  last_name: string;
+  age: string;
+  birth_date: string | null;
+  height: string;
+  sex: IUserSettings['sex'];
+  avatar_url: string | null;
+  activity: number | null;
+  weight: string;
+  exercise_collections: string | null;
+  created_at: string;
+}
+
+const validExerciseCollections = (
+  values: readonly unknown[],
+): ExerciseDataset[] => {
+  const valid = new Set<string>(EXERCISE_DATASETS);
+
+  return [
+    ...new Set(
+      values.filter(
+        (value): value is ExerciseDataset =>
+          typeof value === 'string' && valid.has(value),
+      ),
+    ),
+  ];
+};
+
+const parseExerciseCollections = (
+  raw: string | null,
+): ExerciseDataset[] | undefined => {
+  if (raw === null) {
+    return undefined;
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+
+    return Array.isArray(parsed) ? validExerciseCollections(parsed) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const toPerson = (r: PersonListRow): IPerson => {
+  const exerciseCollections = parseExerciseCollections(r.exercise_collections);
+
+  return {
+    id: r.id,
+    isOwner: r.is_owner === 1,
+    name: r.name,
+    lastName: r.last_name ?? '',
+    age: resolveAge(r.birth_date, r.age),
+    birthDate: r.birth_date ?? null,
+    height: r.height,
+    sex: r.sex,
+    activity: r.activity ?? null,
+    weight: r.weight ?? '',
+    createdAt: r.created_at,
+    ...(r.avatar_url ? { avatarUrl: r.avatar_url } : {}),
+    ...(exerciseCollections ? { exerciseCollections } : {}),
+  };
+};
+
+const PERSON_COLUMNS =
+  'id, is_owner, name, last_name, age, birth_date, height, sex, avatar_url, activity, weight, exercise_collections, created_at';
+
+/** The account's own profile first, then its people in creation order. */
+export const listPeople = async (
+  client: Executor,
+  userId: string,
+): Promise<IPerson[]> =>
+  (
+    await queryAll<PersonListRow>(
+      client,
+      `SELECT ${PERSON_COLUMNS} FROM people WHERE user_id = ?
+       ORDER BY is_owner DESC, created_at, rowid`,
+      [userId],
+    )
+  ).map(toPerson);
+
+/** Creates the account's main profile if it has none (e.g. a missed insert). */
+export const ensureOwnerPerson = async (
+  client: Executor,
+  userId: string,
+  name: string,
+): Promise<void> => {
+  await runSql(
+    client,
+    `INSERT INTO people (id, user_id, is_owner, name) VALUES (?, ?, 1, ?)
+     ON CONFLICT DO NOTHING`,
+    [randomUUID(), userId, name],
+  );
+};
+
+export const getPerson = async (
+  client: Executor,
+  personId: string,
+): Promise<IPerson | null> => {
+  const row = await queryOne<PersonListRow>(
+    client,
+    `SELECT ${PERSON_COLUMNS} FROM people WHERE id = ?`,
+    [personId],
+  );
+
+  return row ? toPerson(row) : null;
+};
+
+export const createPerson = async (
+  client: Executor,
+  userId: string,
+  input: IPersonInput,
+): Promise<IPerson> => {
+  const id = randomUUID();
+  await runSql(
+    client,
+    `INSERT INTO people (id, user_id, name, last_name, age, birth_date, height, sex, activity, weight, exercise_collections)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      userId,
+      input.name?.trim() ?? '',
+      input.lastName?.trim() ?? '',
+      input.birthDate ? '' : (input.age ?? ''),
+      input.birthDate || null,
+      input.height ?? '',
+      input.sex ?? '',
+      input.activity ?? null,
+      input.weight ?? '',
+      input.exerciseCollections === undefined
+        ? null
+        : JSON.stringify(validExerciseCollections(input.exerciseCollections)),
+    ],
+  );
+
+  return (await getPerson(client, id))!;
+};
+
+/**
+ * Column updates for a profile write. `birthDate` (string or null) is
+ * authoritative when sent. Older app builds only send `age`: a changed sane
+ * age replaces the birth date (legacy age wins), an unchanged echo keeps it.
+ */
+const ageUpdate = async (
+  exec: Executor,
+  personId: string,
+  birthDate: string | null | undefined,
+  age: string | undefined,
+): Promise<Array<[string, string | null]>> => {
+  if (birthDate !== undefined) {
+    if (birthDate) {
+      return [['birth_date', birthDate]];
+    }
+
+    return age === undefined
+      ? [['birth_date', null]]
+      : [
+          ['birth_date', null],
+          ['age', saneLegacyAge(age) === null ? '' : age.trim()],
+        ];
+  }
+  if (age === undefined) {
+    return [];
+  }
+  const row = await queryOne<{ age: string; birth_date: string | null }>(
+    exec,
+    'SELECT age, birth_date FROM people WHERE id = ?',
+    [personId],
+  );
+  if (!row) {
+    return [];
+  }
+  const incoming = saneLegacyAge(age);
+  if (
+    incoming === null ||
+    String(incoming) === resolveAge(row.birth_date, row.age)
+  ) {
+    return [];
+  }
+
+  return [
+    ['birth_date', null],
+    ['age', String(incoming)],
+  ];
+};
+
+export const updatePerson = async (
+  client: Executor,
+  personId: string,
+  input: IPersonInput,
+): Promise<IPerson | null> => {
+  const sets: string[] = [];
+  const values: Array<string | number | null> = [];
+  for (const [field, value] of [
+    ['name', input.name !== undefined ? input.name.trim() : undefined],
+    [
+      'last_name',
+      input.lastName !== undefined ? input.lastName.trim() : undefined,
+    ],
+    ['height', input.height],
+    ['sex', input.sex],
+    ['weight', input.weight],
+  ] as const) {
+    if (value !== undefined) {
+      sets.push(`${field} = ?`);
+      values.push(value);
+    }
+  }
+  const ageFields = await ageUpdate(
+    client,
+    personId,
+    input.birthDate,
+    input.age,
+  );
+  for (const [field, value] of ageFields) {
+    sets.push(`${field} = ?`);
+    values.push(value);
+  }
+  if (input.activity !== undefined) {
+    sets.push('activity = ?');
+    values.push(input.activity);
+  }
+  if (input.exerciseCollections !== undefined) {
+    sets.push('exercise_collections = ?');
+    values.push(
+      JSON.stringify(validExerciseCollections(input.exerciseCollections)),
+    );
+  }
+  if (sets.length > 0) {
+    await runSql(
+      client,
+      `UPDATE people SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`,
+      [...values, now(), personId],
+    );
+  }
+
+  return await getPerson(client, personId);
+};
+
+/** Deletes a non-owner person; their data goes with them (ON DELETE CASCADE). */
+export const deletePerson = async (
+  client: Executor,
+  personId: string,
+): Promise<void> => {
+  await runSql(client, 'DELETE FROM people WHERE id = ? AND is_owner = 0', [
+    personId,
+  ]);
+};
+
+interface PersonRow {
+  name: string;
+  last_name: string;
+  age: string;
+  birth_date: string | null;
+  height: string;
+  sex: IUserSettings['sex'];
+  avatar_url: string | null;
+  activity: number | null;
+  weight: string;
+  exercise_collections: string | null;
+}
+
+export const getSettings = async (
+  client: Executor,
+  personId: string,
+): Promise<IUserSettings | null> => {
+  const row = await queryOne<PersonRow>(
+    client,
+    'SELECT name, last_name, age, birth_date, height, sex, avatar_url, activity, weight, exercise_collections FROM people WHERE id = ?',
+    [personId],
+  );
+
+  if (!row) {
+    return null;
+  }
+
+  const exerciseCollections = parseExerciseCollections(
+    row.exercise_collections,
+  );
+
+  return {
+    name: row.name,
+    lastName: row.last_name ?? '',
+    age: resolveAge(row.birth_date, row.age),
+    birthDate: row.birth_date ?? null,
+    height: row.height,
+    sex: row.sex,
+    activity: row.activity ?? null,
+    weight: row.weight ?? '',
+    ...(row.avatar_url ? { avatarUrl: row.avatar_url } : {}),
+    ...(exerciseCollections ? { exerciseCollections } : {}),
+  };
+};
+
+export const saveSettings = async (
+  exec: Executor,
+  personId: string,
+  settings: IUserSettings,
+): Promise<void> => {
+  const ageFields = await ageUpdate(
+    exec,
+    personId,
+    settings.birthDate,
+    settings.age,
+  );
+  // Omitted = keep the stored selection (older clients send no field).
+  const exerciseCollections =
+    settings.exerciseCollections === undefined
+      ? undefined
+      : JSON.stringify(validExerciseCollections(settings.exerciseCollections));
+  await runSql(
+    exec,
+    `UPDATE people
+     SET name = ?, last_name = ?, height = ?, sex = ?, avatar_url = ?,
+         activity = ?, weight = ?, updated_at = ?${ageFields
+           .map(([field]) => `, ${field} = ?`)
+           .join('')}${
+           exerciseCollections === undefined ? '' : ', exercise_collections = ?'
+         }
+     WHERE id = ?`,
+    [
+      settings.name ?? '',
+      settings.lastName ?? '',
+      settings.height ?? '',
+      settings.sex ?? '',
+      settings.avatarUrl ?? null,
+      settings.activity ?? null,
+      settings.weight ?? '',
+      now(),
+      ...ageFields.map(([, value]) => value),
+      ...(exerciseCollections === undefined ? [] : [exerciseCollections]),
+      personId,
+    ],
+  );
+};
+
+// App preferences (per account UI)
+
+// Aliased: libsql (Turso) names the column `KEY` (keyword) in result rows.
+export const getPreferences = async (
+  client: Executor,
+  userId: string,
+): Promise<IUserPreferences | null> => {
+  const rows = await queryAll<{ key: string; value: string }>(
+    client,
+    'SELECT key AS "key", value FROM user_preferences WHERE user_id = ?',
+    [userId],
+  );
+
+  if (rows.length === 0) {
+    return null;
+  }
+
+  return Object.fromEntries(
+    rows.map((r) => [r.key, JSON.parse(r.value)]),
+  ) as IUserPreferences;
+};
+
+export const savePreferencesTx = async (
+  exec: Executor,
+  userId: string,
+  prefs: IUserPreferences,
+): Promise<void> => {
+  for (const [key, value] of Object.entries(prefs)) {
+    await runSql(
+      exec,
+      `INSERT INTO user_preferences (user_id, key, value) VALUES (?, ?, ?)
+     ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value`,
+      [userId, key, JSON.stringify(value)],
+    );
+  }
+};
+
+export const savePreferences = async (
+  client: Client,
+  userId: string,
+  prefs: IUserPreferences,
+): Promise<void> => {
+  await withWriteTx(client, (tx) => savePreferencesTx(tx, userId, prefs));
+};
