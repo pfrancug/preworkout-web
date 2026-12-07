@@ -2,6 +2,7 @@ import type { ICalculatorForm } from './types';
 
 import { NutritionGoalCard } from '@components/goals/NutritionGoalCard';
 import { PageContainer } from '@components/PageContainer';
+import { PageHeader } from '@components/training/PageHeader';
 import { CALCULATOR_DEFAULTS } from '@constants/storage';
 import { useDataSet } from '@contexts/useDataSet';
 import { useSettings } from '@contexts/useSettings';
@@ -33,8 +34,10 @@ export const CalculatorPage = () => {
     return rowWithWeight?.weight ?? null;
   }, [dataSet]);
 
-  const initialValues = useMemo<ICalculatorForm>(
-    () => ({
+  const initialValues = useMemo<ICalculatorForm>(() => {
+    const profileWeight = Number(settings.weight);
+
+    return {
       gender:
         settings.sex === 'male' || settings.sex === 'female'
           ? settings.sex
@@ -43,11 +46,24 @@ export const CalculatorPage = () => {
       height: settings.height
         ? Number(settings.height)
         : CALCULATOR_DEFAULTS.HEIGHT,
-      weight: lastWeight ?? CALCULATOR_DEFAULTS.WEIGHT,
-      activity: CALCULATOR_DEFAULTS.ACTIVITY,
-    }),
-    [settings.sex, settings.age, settings.height, lastWeight],
-  );
+      // The server profile weight wins; the diary's last weight is the fallback.
+      weight:
+        profileWeight > 0 && Number.isFinite(profileWeight)
+          ? profileWeight
+          : (lastWeight ?? CALCULATOR_DEFAULTS.WEIGHT),
+      activity:
+        settings.activity && settings.activity > 0
+          ? settings.activity
+          : CALCULATOR_DEFAULTS.ACTIVITY,
+    };
+  }, [
+    settings.sex,
+    settings.age,
+    settings.height,
+    settings.weight,
+    settings.activity,
+    lastWeight,
+  ]);
 
   const [formValues, setFormValues] = useState<ICalculatorForm>(initialValues);
 
@@ -62,13 +78,10 @@ export const CalculatorPage = () => {
 
   return (
     <PageContainer className={'gap-4 p-4 lg:gap-8 lg:p-6'}>
-      <div className={'space-y-1'}>
-        <h1 className={'text-3xl font-bold tracking-tight'}>
-          {t('calculator.title')}
-        </h1>
-
-        <p className={'text-muted-foreground'}>{t('calculator.description')}</p>
-      </div>
+      <PageHeader
+        description={t('calculator.description')}
+        title={t('calculator.title')}
+      />
 
       <CalculatorForm onChange={handleChange} values={formValues} />
 

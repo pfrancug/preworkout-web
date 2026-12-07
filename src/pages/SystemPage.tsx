@@ -5,6 +5,7 @@ import { PipelineSteps } from '@components/system/PipelineSteps';
 import { ResourcesPanel } from '@components/system/ResourcesPanel';
 import { StateChip } from '@components/system/StateChip';
 import { TaskTable } from '@components/system/TaskTable';
+import { PageHeader } from '@components/training/PageHeader';
 import { Alert, AlertDescription } from '@components/ui/alert';
 import { Button } from '@components/ui/button';
 import { Skeleton } from '@components/ui/skeleton';
@@ -49,35 +50,31 @@ export const SystemPage = () => {
 
   return (
     <PageContainer className={'gap-4 p-4 lg:gap-6 lg:p-6'}>
-      <div className={'flex flex-wrap items-start justify-between gap-3'}>
-        <div className={'space-y-1'}>
-          <div className={'flex items-center gap-3'}>
-            <h1 className={'text-3xl font-bold tracking-tight'}>
-              {t('system.title')}
-            </h1>
-
+      <PageHeader
+        description={t('system.description')}
+        title={t('system.title')}
+        actions={
+          <>
             {status && (
               <StateChip
                 label={healthy ? t('system.live') : t('system.problem')}
                 tone={healthy ? 'ok' : 'error'}
               />
             )}
-          </div>
 
-          <p className={'text-muted-foreground'}>{t('system.description')}</p>
-        </div>
-
-        {status?.provider === 'local' && status.status.local.available && (
-          <Button
-            disabled={warming}
-            onClick={() => void warmup()}
-            variant={'outline'}
-          >
-            {warming ? <Loader2 className={'animate-spin'} /> : <Zap />}
-            {t('system.warmup.button')}
-          </Button>
-        )}
-      </div>
+            {status?.provider === 'local' && status.status.local.available && (
+              <Button
+                disabled={warming}
+                onClick={() => void warmup()}
+                variant={'outline'}
+              >
+                {warming ? <Loader2 className={'animate-spin'} /> : <Zap />}
+                {t('system.warmup.button')}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {!AI_ENABLED && <AiDisabledBanner />}
 

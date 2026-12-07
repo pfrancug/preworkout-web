@@ -2,17 +2,27 @@ import type {
   IActivityCategory,
   ICalendarEntry,
   IChatMessage,
-  IPersonInput,
   IRowData,
   IUserPreferences,
   IUserSettings,
 } from '../../shared/types.ts';
 import type { DB } from '../db.ts';
+import type { z } from 'zod';
 
 import { Hono } from 'hono';
 
-import { birthDateError } from '../../shared/age.ts';
-import { inRange, LIMITS, parseDecimalText } from '../../shared/limits.ts';
+import {
+  calendarEntryCreateSchema,
+  calendarEntryPatchSchema,
+  calendarNoteSchema,
+  createPersonInputSchema,
+  diaryEntriesBatchSchema,
+  diaryPatchSchema,
+  jsonArraySchema,
+  updatePersonInputSchema,
+  userPreferencesSchema,
+  userSettingsSchema,
+} from '../../shared/data.ts';
 import {
   categoriesStamp,
   diaryStamp,
@@ -39,177 +49,12 @@ import { registerTrainingRoutes } from './training.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Error message for an invalid `birthDate` (undefined / null / '' clear it), else null. */
-const validateBirthDate = (birthDate: unknown): string | null => {
-  if (birthDate === undefined || birthDate === null || birthDate === '') {
-    return null;
-  }
+const errorMessageOf = (error: z.ZodError): string =>
+  error.issues[0]?.message ?? 'Invalid request';
 
-  return birthDateError(birthDate);
-};
-const SEXES = ['', 'male', 'female'];
-
-/** Returns an error message, or null when the person input is valid. */
-const validatePersonInput = (
-  input: IPersonInput,
-  requireName: boolean,
-): string | null => {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    return 'Invalid person';
-  }
-  if (requireName && !input.name?.trim()) {
-    return 'Name is required';
-  }
-  if (input.name !== undefined && !input.name.trim()) {
-    return 'Name cannot be empty';
-  }
-  for (const field of [
-    'name',
-    'lastName',
-    'age',
-    'height',
-    'sex',
-    'weight',
-  ] as const) {
-    if (input[field] !== undefined && typeof input[field] !== 'string') {
-      return `Invalid ${field}`;
-    }
-  }
-  if (input.sex !== undefined && !SEXES.includes(input.sex)) {
-    return 'Invalid sex';
-  }
-  const birthDateIssue = validateBirthDate(input.birthDate);
-  if (birthDateIssue) {
-    return birthDateIssue;
-  }
-  const textIssue = validatePersonNumbers(input);
-  if (textIssue) {
-    return textIssue;
-  }
-  if (
-    input.activity !== undefined &&
-    input.activity !== null &&
-    (typeof input.activity !== 'number' ||
-      Number.isNaN(input.activity) ||
-      input.activity < 1 ||
-      input.activity > 3)
-  ) {
-    return 'Invalid activity';
-  }
-
-  return null;
-};
-
-/** Numbers kept as text on a person (empty = not set) must be sane. */
-const validatePersonNumbers = (input: IPersonInput): string | null => {
-  for (const field of ['name', 'lastName'] as const) {
-    if ((input[field]?.length ?? 0) > 200) {
-      return `${field} is too long`;
-    }
-  }
-  const age = input.age?.trim();
-  if (age) {
-    const value = Number(age);
-    if (
-      !Number.isInteger(value) ||
-      !inRange(value, LIMITS.ageYears.min, LIMITS.ageYears.max)
-    ) {
-      return `Age must be between ${LIMITS.ageYears.min} and ${LIMITS.ageYears.max}`;
-    }
-  }
-  const height = input.height?.trim();
-  if (height) {
-    const value = parseDecimalText(height);
-    if (
-      value === null ||
-      !inRange(value, LIMITS.heightCm.min, LIMITS.heightCm.max)
-    ) {
-      return `Height must be between ${LIMITS.heightCm.min} and ${LIMITS.heightCm.max} cm`;
-    }
-  }
-  const weight = input.weight?.trim();
-  if (weight) {
-    const value = parseDecimalText(weight);
-    if (
-      value === null ||
-      !inRange(value, LIMITS.bodyWeightKg.min, LIMITS.bodyWeightKg.max)
-    ) {
-      return `Weight must be between ${LIMITS.bodyWeightKg.min} and ${LIMITS.bodyWeightKg.max} kg`;
-    }
-  }
-
-  return null;
-};
-
-const isOptionalNumber = (value: unknown): boolean =>
-  value === undefined ||
-  value === null ||
-  (typeof value === 'number' && Number.isFinite(value));
-
-/** null / undefined / 0 (cleared) or a plausible body weight. */
-const isBodyWeightOrNull = (value: unknown): boolean =>
-  value === undefined ||
-  value === null ||
-  value === 0 ||
-  inRange(value, LIMITS.bodyWeightKg.min, LIMITS.bodyWeightKg.max);
-
-/** null / undefined or a number in [0, max]. */
-const isCapped = (value: unknown, max: number): boolean =>
-  value === undefined || value === null || inRange(value, 0, max);
-
-/** Returns an error message, or null when the diary patch is valid. */
-const validateDiaryPatch = (input: repo.IDiaryPatch): string | null => {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    return 'Invalid entry';
-  }
-  const date = input.date?.split('T')[0];
-  if (!DATE_RE.test(date ?? '')) {
-    return 'Invalid date';
-  }
-  if (
-    input.id !== undefined &&
-    input.id !== null &&
-    (typeof input.id !== 'number' ||
-      !Number.isInteger(input.id) ||
-      input.id < 0)
-  ) {
-    return 'Invalid id';
-  }
-  for (const field of ['weight', 'kcal', 'protein', 'fat', 'carbs'] as const) {
-    if (!isOptionalNumber(input[field])) {
-      return `Invalid ${field}`;
-    }
-  }
-  if (!isBodyWeightOrNull(input.weight)) {
-    return `Weight must be between ${LIMITS.bodyWeightKg.min} and ${LIMITS.bodyWeightKg.max} kg`;
-  }
-  if (!isCapped(input.kcal, LIMITS.diaryKcal.max)) {
-    return `kcal must be between 0 and ${LIMITS.diaryKcal.max}`;
-  }
-  for (const field of ['protein', 'fat', 'carbs'] as const) {
-    if (!isCapped(input[field], LIMITS.diaryMacroGrams.max)) {
-      return `${field} must be between 0 and ${LIMITS.diaryMacroGrams.max}`;
-    }
-  }
-  if (input.completed !== undefined && typeof input.completed !== 'boolean') {
-    return 'Invalid completed';
-  }
-  if (
-    input.source !== undefined &&
-    input.source !== 'app' &&
-    input.source !== 'health'
-  ) {
-    return 'Invalid source';
-  }
-  if (!isOptionalNumber(input.healthWeight)) {
-    return 'Invalid healthWeight';
-  }
-  if (!isBodyWeightOrNull(input.healthWeight)) {
-    return `healthWeight must be between ${LIMITS.bodyWeightKg.min} and ${LIMITS.bodyWeightKg.max} kg`;
-  }
-
-  return null;
-};
+/** Request JSON body, or null (the schemas below turn that into a 400). */
+const jsonBody = async (c: { req: { json: () => Promise<unknown> } }) =>
+  c.req.json().catch(() => null);
 
 /**
  * REST CRUD for the app data, all scoped to one person of the signed-in
@@ -230,11 +75,15 @@ export const createDataRoutes = (
   });
 
   app.put('/preferences', async (c) => {
-    const prefs = await c.req.json<IUserPreferences>();
-    if (!prefs || typeof prefs !== 'object' || Array.isArray(prefs)) {
+    const parsed = userPreferencesSchema.safeParse(await jsonBody(c));
+    if (!parsed.success) {
       return c.json({ error: 'Invalid preferences' }, 400);
     }
-    repo.savePreferences(db, c.get('userId'), prefs);
+    repo.savePreferences(
+      db,
+      c.get('userId'),
+      parsed.data as unknown as IUserPreferences,
+    );
 
     return c.body(null, 204);
   });
@@ -260,13 +109,12 @@ export const createDataRoutes = (
     return jsonWithEtag(c, peopleStamp(db, userId), people);
   });
   app.post('/people', async (c) => {
-    const input = await c.req.json<IPersonInput>();
-    const error = validatePersonInput(input, true);
-    if (error) {
-      return c.json({ error }, 400);
+    const parsed = createPersonInputSchema.safeParse(await jsonBody(c));
+    if (!parsed.success) {
+      return c.json({ error: errorMessageOf(parsed.error) }, 400);
     }
 
-    return c.json(repo.createPerson(db, c.get('userId'), input), 201);
+    return c.json(repo.createPerson(db, c.get('userId'), parsed.data), 201);
   });
 
   const person = new Hono<{ Variables: { personId: string } }>();
@@ -288,13 +136,12 @@ export const createDataRoutes = (
     );
   });
   person.patch('/', async (c) => {
-    const input = await c.req.json<IPersonInput>();
-    const error = validatePersonInput(input, false);
-    if (error) {
-      return c.json({ error }, 400);
+    const parsed = updatePersonInputSchema.safeParse(await jsonBody(c));
+    if (!parsed.success) {
+      return c.json({ error: errorMessageOf(parsed.error) }, 400);
     }
 
-    return c.json(repo.updatePerson(db, c.get('personId'), input));
+    return c.json(repo.updatePerson(db, c.get('personId'), parsed.data));
   });
   person.delete('/', (c) => {
     if (repo.getPerson(db, c.get('personId'))?.isOwner) {
@@ -314,12 +161,15 @@ export const createDataRoutes = (
     );
   });
   person.put('/settings', async (c) => {
-    const settings = await c.req.json<IUserSettings>();
-    const birthDateIssue = validateBirthDate(settings?.birthDate);
-    if (birthDateIssue) {
-      return c.json({ error: birthDateIssue }, 400);
+    const parsed = userSettingsSchema.safeParse(await jsonBody(c));
+    if (!parsed.success) {
+      return c.json({ error: errorMessageOf(parsed.error) }, 400);
     }
-    repo.saveSettings(db, c.get('personId'), settings);
+    repo.saveSettings(
+      db,
+      c.get('personId'),
+      parsed.data as unknown as IUserSettings,
+    );
 
     return c.body(null, 204);
   });
@@ -333,31 +183,40 @@ export const createDataRoutes = (
     );
   });
   person.put('/diary', async (c) => {
-    const rows = await c.req.json<IRowData[]>();
-    if (!Array.isArray(rows)) {
+    const parsed = jsonArraySchema.safeParse(await jsonBody(c));
+    if (!parsed.success) {
       return c.json({ error: 'Expected an array of rows' }, 400);
     }
-    repo.replaceDiary(db, c.get('personId'), rows);
+    repo.replaceDiary(
+      db,
+      c.get('personId'),
+      parsed.data as unknown as IRowData[],
+    );
 
     return c.body(null, 204);
   });
   person.put('/diary/entries/batch', async (c) => {
-    const body = await c.req.json<
-      { entries?: repo.IDiaryPatch[] } | repo.IDiaryPatch[]
-    >();
-    const entries = Array.isArray(body) ? body : body?.entries;
-    if (!Array.isArray(entries) || entries.length === 0) {
+    const parsed = diaryEntriesBatchSchema.safeParse(await jsonBody(c));
+    if (!parsed.success) {
       return c.json({ error: 'Expected an array of entries' }, 400);
     }
-    if (entries.length > 1000) {
+    const rawEntries = Array.isArray(parsed.data)
+      ? parsed.data
+      : parsed.data.entries;
+    if (!Array.isArray(rawEntries) || rawEntries.length === 0) {
+      return c.json({ error: 'Expected an array of entries' }, 400);
+    }
+    if (rawEntries.length > 1000) {
       return c.json({ error: 'Too many entries' }, 400);
     }
-    for (const input of entries) {
-      const error = validateDiaryPatch(input);
-      if (error) {
-        return c.json({ error }, 400);
+    const entries: repo.IDiaryPatch[] = [];
+    for (const raw of rawEntries) {
+      const entry = diaryPatchSchema.safeParse(raw);
+      if (!entry.success) {
+        return c.json({ error: errorMessageOf(entry.error) }, 400);
       }
-      input.date = input.date.split('T')[0];
+      entry.data.date = entry.data.date.split('T')[0];
+      entries.push(entry.data as unknown as repo.IDiaryPatch);
     }
 
     try {
@@ -376,11 +235,11 @@ export const createDataRoutes = (
     }
   });
   person.put('/diary/entries', async (c) => {
-    const input = await c.req.json<repo.IDiaryPatch>();
-    const error = validateDiaryPatch(input);
-    if (error) {
-      return c.json({ error }, 400);
+    const parsed = diaryPatchSchema.safeParse(await jsonBody(c));
+    if (!parsed.success) {
+      return c.json({ error: errorMessageOf(parsed.error) }, 400);
     }
+    const input = parsed.data as unknown as repo.IDiaryPatch;
     input.date = input.date.split('T')[0];
 
     return c.json(repo.upsertDiaryEntry(db, c.get('personId'), input));
@@ -406,11 +265,15 @@ export const createDataRoutes = (
     );
   });
   person.put('/categories', async (c) => {
-    const categories = await c.req.json<IActivityCategory[]>();
-    if (!Array.isArray(categories)) {
+    const parsed = jsonArraySchema.safeParse(await jsonBody(c));
+    if (!parsed.success) {
       return c.json({ error: 'Expected an array of categories' }, 400);
     }
-    repo.replaceCategories(db, c.get('personId'), categories);
+    repo.replaceCategories(
+      db,
+      c.get('personId'),
+      parsed.data as unknown as IActivityCategory[],
+    );
 
     return c.body(null, 204);
   });
@@ -420,33 +283,35 @@ export const createDataRoutes = (
     c.json(repo.getCalendarEntries(db, c.get('personId'))),
   );
   person.post('/calendar/entries', async (c) => {
-    const { date, entry } = await c.req.json<{
-      date: string;
-      entry: Omit<ICalendarEntry, 'id'>;
-    }>();
-    if (!DATE_RE.test(date ?? '') || !entry) {
-      return c.json({ error: 'Invalid entry' }, 400);
-    }
-    if (entry.type !== 'activity' && entry.type !== 'custom') {
-      return c.json({ error: 'Invalid entry type' }, 400);
+    const parsed = calendarEntryCreateSchema.safeParse(await jsonBody(c));
+    if (!parsed.success) {
+      return c.json({ error: errorMessageOf(parsed.error) }, 400);
     }
 
     return c.json(
-      repo.createCalendarEntry(db, c.get('personId'), date, entry),
+      repo.createCalendarEntry(
+        db,
+        c.get('personId'),
+        parsed.data.date,
+        parsed.data.entry as unknown as Omit<ICalendarEntry, 'id'>,
+      ),
       201,
     );
   });
   person.patch('/calendar/entries/:entryId', async (c) => {
-    const patch = await c.req.json<{
-      note?: string;
-      time?: string | null;
-      timeEnd?: string | null;
-    }>();
+    const parsed = calendarEntryPatchSchema.safeParse(await jsonBody(c));
+    if (!parsed.success) {
+      return c.json({ error: errorMessageOf(parsed.error) }, 400);
+    }
     const ok = repo.updateCalendarEntry(
       db,
       c.get('personId'),
       c.req.param('entryId'),
-      patch,
+      parsed.data as unknown as {
+        note?: string;
+        time?: string | null;
+        timeEnd?: string | null;
+      },
     );
 
     return ok ? c.body(null, 204) : c.json({ error: 'Entry not found' }, 404);
@@ -463,11 +328,11 @@ export const createDataRoutes = (
   );
   person.put('/calendar/notes/:date', async (c) => {
     const date = c.req.param('date');
-    const { note } = await c.req.json<{ note: string }>();
-    if (!DATE_RE.test(date) || typeof note !== 'string') {
+    const parsed = calendarNoteSchema.safeParse(await jsonBody(c));
+    if (!DATE_RE.test(date) || !parsed.success) {
       return c.json({ error: 'Invalid note' }, 400);
     }
-    repo.saveCalendarNote(db, c.get('personId'), date, note);
+    repo.saveCalendarNote(db, c.get('personId'), date, parsed.data.note);
 
     return c.body(null, 204);
   });
@@ -477,11 +342,15 @@ export const createDataRoutes = (
     c.json(repo.getMessages(db, c.get('personId'))),
   );
   person.put('/messages', async (c) => {
-    const messages = await c.req.json<IChatMessage[]>();
-    if (!Array.isArray(messages)) {
+    const parsed = jsonArraySchema.safeParse(await jsonBody(c));
+    if (!parsed.success) {
       return c.json({ error: 'Expected an array of messages' }, 400);
     }
-    repo.replaceMessages(db, c.get('personId'), messages);
+    repo.replaceMessages(
+      db,
+      c.get('personId'),
+      parsed.data as unknown as IChatMessage[],
+    );
 
     return c.body(null, 204);
   });

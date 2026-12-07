@@ -40,7 +40,8 @@ const tables = (
 
 const summary: Record<string, number> = {};
 for (const table of tables) {
-  const rows = db.prepare(`SELECT * FROM "${table}"`).all();
+  const quoted = `"${table.replaceAll('"', '""')}"`;
+  const rows = db.prepare(`SELECT * FROM ${quoted}`).all();
   writeFileSync(join(dir, `${table}.json`), JSON.stringify(rows));
   summary[table] = rows.length;
 }

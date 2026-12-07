@@ -3,21 +3,6 @@
     "title": "Activity Calendar",
     "description": "Track your workouts and activities.",
     "today": "Today",
-    "weekDays": {
-      "mon": "Mon",
-      "tue": "Tue",
-      "wed": "Wed",
-      "thu": "Thu",
-      "fri": "Fri",
-      "sat": "Sat",
-      "sun": "Sun"
-    },
-    "activities": {
-      "training": "Training",
-      "personal": "Personal Training",
-      "run": "Run",
-      "another": "Another"
-    },
     "note": "Note",
     "notePlaceholder": "Add a note...",
     "addActivity": "Add activity",

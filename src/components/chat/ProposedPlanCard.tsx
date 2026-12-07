@@ -1,5 +1,7 @@
 import type { IProposedTrainingPlan } from '@lib/api';
 
+import { Button } from '@components/ui/button';
+import { EM_DASH } from '@constants/display';
 import { formatTarget } from '@lib/training';
 import { cn } from '@lib/utils';
 import { formatSeconds } from '@lib/workoutView';
@@ -33,16 +35,14 @@ export const ProposedPlanCard = ({
   return (
     <article
       className={cn(
-        'mt-3 w-full max-w-lg overflow-hidden rounded-2xl border border-zinc-300/80 bg-zinc-50/80 text-zinc-900 shadow-[0_10px_40px_-24px_rgba(0,0,0,0.45)] dark:border-white/10 dark:bg-zinc-950/70 dark:text-zinc-100',
+        'mt-3 w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-sm',
         className,
       )}
     >
-      <header
-        className={'border-b border-zinc-200/80 px-4 py-3 dark:border-white/10'}
-      >
+      <header className={'border-b border-border px-4 py-3'}>
         <p
           className={
-            'text-[10px] font-semibold tracking-[0.18em] text-zinc-500 uppercase dark:text-zinc-400'
+            'text-[10px] font-semibold tracking-[0.18em] text-muted-foreground uppercase'
           }
         >
           {t('chat.proposedPlan.label')}
@@ -50,25 +50,21 @@ export const ProposedPlanCard = ({
         <h2 className={'mt-1 text-lg font-semibold tracking-tight'}>
           {plan.name}
         </h2>
-        <p className={'mt-1 text-xs text-zinc-500 dark:text-zinc-400'}>
+        <p className={'mt-1 text-xs text-muted-foreground'}>
           {t('chat.proposedPlan.meta', {
             days: dayCount,
-            weeks: plan.weeks ?? '—',
+            weeks: plan.weeks ?? EM_DASH,
           })}
         </p>
         {plan.goal.trim() ? (
-          <p
-            className={
-              'mt-2 text-sm leading-snug text-zinc-600 dark:text-zinc-300'
-            }
-          >
+          <p className={'mt-2 text-sm leading-snug text-foreground/80'}>
             {plan.goal}
           </p>
         ) : null}
         {plan.rationale.trim() ? (
           <p
             className={
-              'mt-2 text-sm leading-relaxed text-zinc-500 italic dark:text-zinc-400'
+              'mt-2 text-sm leading-relaxed text-muted-foreground italic'
             }
           >
             {plan.rationale}
@@ -76,7 +72,7 @@ export const ProposedPlanCard = ({
         ) : null}
       </header>
 
-      <div className={'divide-y divide-zinc-200/80 dark:divide-white/10'}>
+      <div className={'divide-y divide-border'}>
         {plan.days.map((day) => (
           <section className={'px-4 py-3'} key={day.id}>
             <div
@@ -86,7 +82,7 @@ export const ProposedPlanCard = ({
               {day.week !== null && (
                 <span
                   className={
-                    'text-[11px] font-medium tracking-wide text-zinc-500 uppercase'
+                    'text-[11px] font-medium tracking-wide text-muted-foreground uppercase'
                   }
                 >
                   {t('training.fields.week')} {day.week}
@@ -104,7 +100,7 @@ export const ProposedPlanCard = ({
                     >
                       <span
                         className={
-                          'w-4 shrink-0 text-xs tabular-nums text-zinc-400'
+                          'w-4 shrink-0 text-xs tabular-nums text-muted-foreground'
                         }
                       >
                         {i + 1}
@@ -113,7 +109,11 @@ export const ProposedPlanCard = ({
                       <span className={'min-w-0 text-sm font-medium'}>
                         {ex.exerciseName}
                         {ex.variant ? (
-                          <span className={'ml-1.5 font-normal text-zinc-500'}>
+                          <span
+                            className={
+                              'ml-1.5 font-normal text-muted-foreground'
+                            }
+                          >
                             {ex.variant}
                           </span>
                         ) : null}
@@ -121,7 +121,7 @@ export const ProposedPlanCard = ({
                       {target ? (
                         <span
                           className={
-                            'rounded-md border border-zinc-300/80 bg-white/70 px-1.5 py-0.5 text-xs font-semibold tabular-nums dark:border-white/15 dark:bg-white/5'
+                            'rounded-md border border-border bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums'
                           }
                         >
                           {target}
@@ -130,7 +130,7 @@ export const ProposedPlanCard = ({
                     </div>
                     <div
                       className={
-                        'space-y-0.5 pl-6 text-xs text-zinc-500 dark:text-zinc-400'
+                        'space-y-0.5 pl-6 text-xs text-muted-foreground'
                       }
                     >
                       {ex.restSeconds !== null && (
@@ -163,27 +163,19 @@ export const ProposedPlanCard = ({
         ))}
       </div>
 
-      <footer
-        className={'border-t border-zinc-200/80 px-4 py-3 dark:border-white/10'}
-      >
+      <footer className={'border-t border-border px-4 py-3'}>
         {savedId ? (
-          <Link
-            to={`/plans/${encodeURIComponent(savedId)}`}
-            className={
-              'flex h-12 items-center justify-center gap-2 rounded-xl bg-zinc-900 text-sm font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white'
-            }
-          >
-            <Check className={'h-4 w-4'} />
-            {t('chat.proposedPlan.open')}
-          </Link>
+          <Button asChild className={'h-12 w-full'}>
+            <Link to={`/plans/${encodeURIComponent(savedId)}`}>
+              <Check className={'h-4 w-4'} />
+              {t('chat.proposedPlan.open')}
+            </Link>
+          </Button>
         ) : (
-          <button
+          <Button
+            className={'h-12 w-full'}
             disabled={saving || !onSave}
             onClick={onSave}
-            type={'button'}
-            className={
-              'flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 text-sm font-semibold text-white transition-colors hover:bg-zinc-800 disabled:cursor-wait disabled:opacity-70 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white'
-            }
           >
             {saving ? (
               <Loader2 className={'h-4 w-4 animate-spin'} />
@@ -193,7 +185,7 @@ export const ProposedPlanCard = ({
             {saving
               ? t('chat.proposedPlan.saving')
               : t('chat.proposedPlan.save')}
-          </button>
+          </Button>
         )}
       </footer>
     </article>

@@ -464,12 +464,6 @@
       "next": "Up next",
       "addExercise": "Add exercise",
       "addShort": "Add",
-      "addMode": {
-        "end": "At the end",
-        "next": "Right after the current one",
-        "superset": "Superset with the current one",
-        "combo": "Into the current combo (no rest)"
-      },
       "sound": "Sound at the end of rest",
       "vibration": "Vibration",
       "wakeLockUnavailable": "Keeping the screen on needs HTTPS or localhost; over the home network (http) the phone may dim the screen: raise its auto-lock time if needed.",

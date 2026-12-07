@@ -10,6 +10,9 @@
     "error": "Błąd",
     "waitingForNetwork": "Czeka na sieć",
     "saveError": "Nie udało się zapisać zmian. Spróbuj ponownie.",
+    "dataLoadError": "Nie udało się wczytać danych. Spróbuj ponownie.",
+    "dataSaveError": "Nie udało się zapisać danych. Spróbuj ponownie.",
+    "peopleLoadError": "Nie udało się wczytać osób. Spróbuj ponownie.",
     "success": "Sukces",
     "yes": "Tak",
     "no": "Nie"

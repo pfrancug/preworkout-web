@@ -1,5 +1,6 @@
 import { DataTable } from '@components/dataTable/DataTable';
 import { PageContainer } from '@components/PageContainer';
+import { PageHeader } from '@components/training/PageHeader';
 import { Button } from '@components/ui/button';
 import { useDataSet } from '@contexts/useDataSet';
 import { getColumns } from '@data/columns';
@@ -14,13 +15,10 @@ export const DiaryPage = () => {
 
   return (
     <PageContainer className={'gap-4 p-4 lg:gap-8 lg:p-6'}>
-      <div className={'space-y-1'}>
-        <h1 className={'text-3xl font-bold tracking-tight'}>
-          {t('diary.title')}
-        </h1>
-
-        <p className={'text-muted-foreground'}>{t('diary.description')}</p>
-      </div>
+      <PageHeader
+        description={t('diary.description')}
+        title={t('diary.title')}
+      />
 
       {dirty && (
         <div className={'flex items-center justify-between gap-3'}>

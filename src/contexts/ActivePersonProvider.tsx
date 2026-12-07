@@ -2,6 +2,7 @@ import type { IPerson } from '@lib/api';
 import type { ReactNode } from 'react';
 
 import { ACTIVE_PERSON_STORAGE_KEY, OWNER_ID } from '@constants/owner';
+import { i18n } from '@i18n';
 import { listPeople } from '@lib/api';
 import { loadBootstrap, readCachedBootstrap } from '@lib/bootstrap';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -55,9 +56,7 @@ export const ActivePersonProvider = ({ children }: { children: ReactNode }) => {
         listPeople()
           .then(applyPeople)
           .catch(() => {
-            toast.error(
-              'Failed to load people. Is the local API server running (npm run dev:server)?',
-            );
+            toast.error(i18n.t('common.peopleLoadError'));
             setPeople((current) => current);
             setActiveId((current) => current || OWNER_ID);
           }),

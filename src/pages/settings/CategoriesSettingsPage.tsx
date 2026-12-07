@@ -4,6 +4,7 @@ import type { IActivityCategory } from '@lib/api';
 import { ActivityIcon } from '@components/ActivityIcon';
 import { IconColorPicker } from '@components/IconColorPicker';
 import { PageContainer } from '@components/PageContainer';
+import { PageHeader } from '@components/training/PageHeader';
 import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
 import {
@@ -201,15 +202,10 @@ export const CategoriesSettingsPage = () => {
 
   return (
     <PageContainer className={'gap-4 p-4 lg:gap-8 lg:p-6'}>
-      <div className={'space-y-1'}>
-        <h1 className={'text-3xl font-bold tracking-tight'}>
-          {t('settings.categories.pageTitle')}
-        </h1>
-
-        <p className={'text-muted-foreground'}>
-          {t('settings.categories.pageDescription')}
-        </p>
-      </div>
+      <PageHeader
+        description={t('settings.categories.pageDescription')}
+        title={t('settings.categories.pageTitle')}
+      />
 
       <Card>
         <CardHeader>

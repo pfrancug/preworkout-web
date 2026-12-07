@@ -14,7 +14,11 @@ export type AiErrorCode =
   /** The model went silent for OLLAMA_IDLE_TIMEOUT_MS while generating */
   | 'ollama_timeout'
   /** The SSE stream ended or went idle before [DONE] */
-  | 'stream_interrupted';
+  | 'stream_interrupted'
+  /** The response had no readable body to stream */
+  | 'no_response_body'
+  /** The stream finished without any answer text */
+  | 'empty_response';
 
 export interface IAiProviderStatus {
   available: boolean;

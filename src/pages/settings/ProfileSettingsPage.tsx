@@ -2,6 +2,7 @@ import type { IUserSettings } from '@contexts/SettingsContext';
 import type { ChangeEvent } from 'react';
 
 import { PageContainer } from '@components/PageContainer';
+import { PageHeader } from '@components/training/PageHeader';
 import { Avatar, AvatarFallback, AvatarImage } from '@components/ui/avatar';
 import { Button } from '@components/ui/button';
 import {
@@ -14,9 +15,17 @@ import {
 import { Input } from '@components/ui/input';
 import { Label } from '@components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@components/ui/radio-group';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@components/ui/select';
 import { Separator } from '@components/ui/separator';
 import { useSettings } from '@contexts/useSettings';
 import { cropToSquareDataUrl } from '@lib/image';
+import { ActivityOptions } from '@pages/Calculator/constants/activity-options';
 import { Camera, Loader2, Save } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -46,9 +55,11 @@ export const ProfileSettingsPage = () => {
   const hasChanges = useMemo(
     () =>
       formData.name !== settings.name ||
+      formData.lastName !== settings.lastName ||
       formData.birthDate !== settings.birthDate ||
       formData.height !== settings.height ||
-      formData.sex !== settings.sex,
+      formData.sex !== settings.sex ||
+      formData.activity !== settings.activity,
     [formData, settings],
   );
 
@@ -125,15 +136,10 @@ export const ProfileSettingsPage = () => {
 
   return (
     <PageContainer className={'gap-4 p-4 lg:gap-8 lg:p-6'}>
-      <div className={'space-y-1'}>
-        <h1 className={'text-3xl font-bold tracking-tight'}>
-          {t('settings.profile.pageTitle')}
-        </h1>
-
-        <p className={'text-muted-foreground'}>
-          {t('settings.profile.pageDescription')}
-        </p>
-      </div>
+      <PageHeader
+        description={t('settings.profile.pageDescription')}
+        title={t('settings.profile.pageTitle')}
+      />
 
       <Card>
         <CardHeader>
@@ -205,17 +211,34 @@ export const ProfileSettingsPage = () => {
 
           <Separator />
 
-          <div className={'space-y-2'}>
-            <Label htmlFor={'name'}>{t('settings.fields.name')}</Label>
+          <div className={'grid gap-4 sm:grid-cols-2'}>
+            <div className={'space-y-2'}>
+              <Label htmlFor={'name'}>{t('settings.fields.name')}</Label>
 
-            <Input
-              id={'name'}
-              placeholder={t('settings.fields.namePlaceholder')}
-              value={formData.name}
-              onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                handleChange('name', e.target.value)
-              }
-            />
+              <Input
+                id={'name'}
+                placeholder={t('settings.fields.namePlaceholder')}
+                value={formData.name}
+                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                  handleChange('name', e.target.value)
+                }
+              />
+            </div>
+
+            <div className={'space-y-2'}>
+              <Label htmlFor={'lastName'}>
+                {t('settings.fields.lastName')}
+              </Label>
+
+              <Input
+                id={'lastName'}
+                placeholder={t('settings.fields.lastNamePlaceholder')}
+                value={formData.lastName}
+                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                  handleChange('lastName', e.target.value)
+                }
+              />
+            </div>
           </div>
 
           <div className={'space-y-3'}>
@@ -297,6 +320,37 @@ export const ProfileSettingsPage = () => {
                 }
               />
             </div>
+          </div>
+
+          <div className={'space-y-2'}>
+            <Label htmlFor={'activity'}>{t('calculator.form.activity')}</Label>
+
+            <Select
+              value={formData.activity?.toString() ?? ''}
+              onValueChange={(value) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  activity: Number(value),
+                }))
+              }
+            >
+              <SelectTrigger id={'activity'}>
+                <SelectValue
+                  placeholder={t('calculator.form.activityPlaceholder')}
+                />
+              </SelectTrigger>
+
+              <SelectContent>
+                {ActivityOptions.map((option) => (
+                  <SelectItem
+                    key={option.value}
+                    value={option.value.toString()}
+                  >
+                    {t(option.labelKey)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className={'pt-4'}>

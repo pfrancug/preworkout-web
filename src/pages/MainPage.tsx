@@ -3,6 +3,7 @@ import { SparkChart } from '@components/charts/SparkChart';
 import { LiveHomeCard } from '@components/live/LiveHomeCard';
 import { PageContainer } from '@components/PageContainer';
 import { TodayPanel } from '@components/TodayPanel';
+import { PageHeader } from '@components/training/PageHeader';
 import { useDataSet } from '@contexts/useDataSet';
 import { useTranslation } from 'react-i18next';
 
@@ -13,13 +14,10 @@ export const MainPage = () => {
   return (
     <PageContainer className={'space-y-4 p-4 lg:space-y-8 lg:p-6'}>
       {/* Page header */}
-      <div className={'space-y-1'}>
-        <h1 className={'text-3xl font-bold tracking-tight'}>
-          {t('dashboard.title')}
-        </h1>
-
-        <p className={'text-muted-foreground'}>{t('dashboard.description')}</p>
-      </div>
+      <PageHeader
+        description={t('dashboard.description')}
+        title={t('dashboard.title')}
+      />
 
       {/* Live workout: start / resume */}
       <LiveHomeCard />

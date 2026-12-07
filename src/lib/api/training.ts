@@ -29,7 +29,7 @@ import { invalidateResource, subscribeResource } from './store';
 
 const EXERCISES_KEY = 'exercises';
 
-export const loadExercises = (): Promise<IExercise[]> => syncExerciseLibrary();
+const loadExercises = (): Promise<IExercise[]> => syncExerciseLibrary();
 
 export const subscribeToExercises = (
   callback: (data: IExercise[]) => void,
@@ -87,7 +87,7 @@ export const deleteExercise = async (id: string): Promise<void> => {
 const plansKey = (personId: string) => `plans:${personId}`;
 const plansPath = (personId: string) => `${personPath(personId)}/plans`;
 
-export const loadPlans = (personId: string): Promise<ITrainingPlanSummary[]> =>
+const loadPlans = (personId: string): Promise<ITrainingPlanSummary[]> =>
   request<ITrainingPlanSummary[]>('GET', plansPath(personId));
 
 export const subscribeToPlans = (
@@ -166,7 +166,7 @@ export const deletePlan = async (
 const workoutsKey = (personId: string) => `workouts:${personId}`;
 const workoutsPath = (personId: string) => `${personPath(personId)}/workouts`;
 
-export const loadWorkouts = (personId: string): Promise<IWorkoutSummary[]> =>
+const loadWorkouts = (personId: string): Promise<IWorkoutSummary[]> =>
   request<IWorkoutSummary[]>('GET', workoutsPath(personId));
 
 export const subscribeToWorkouts = (
@@ -253,17 +253,4 @@ export const deleteWorkout = async (
   );
   await invalidateResource(workoutsKey(personId));
   await invalidateAnalytics(personId);
-};
-
-/** Ranked ids from the SQLite FTS5 search (name, aliases, muscles, description). */
-export const searchExerciseIds = async (
-  query: string,
-  limit = 2000,
-): Promise<string[]> => {
-  const rows = await request<{ id: string; name: string }[]>(
-    'GET',
-    `/exercises/search?q=${encodeURIComponent(query)}&limit=${limit}`,
-  );
-
-  return rows.map((r) => r.id);
 };

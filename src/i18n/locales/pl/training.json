@@ -474,12 +474,6 @@
       "next": "Dalej",
       "addExercise": "Dodaj ćwiczenie",
       "addShort": "Dodaj",
-      "addMode": {
-        "end": "Na koniec",
-        "next": "Zaraz po bieżącym",
-        "superset": "Superseria z bieżącym",
-        "combo": "Do bieżącej kombinacji (bez przerwy)"
-      },
       "sound": "Dźwięk na koniec przerwy",
       "vibration": "Wibracje",
       "wakeLockUnavailable": "Blokada wygaszania ekranu wymaga HTTPS lub localhost; w domowej sieci (http) telefon może przygaszać ekran — w razie potrzeby wydłuż czas autoblokady.",

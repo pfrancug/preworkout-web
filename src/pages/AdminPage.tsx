@@ -2,6 +2,7 @@ import type { PersonFormValues } from './admin/types';
 import type { IPerson } from '@lib/api';
 
 import { PageContainer } from '@components/PageContainer';
+import { PageHeader } from '@components/training/PageHeader';
 import { Avatar, AvatarFallback, AvatarImage } from '@components/ui/avatar';
 import { Badge } from '@components/ui/badge';
 import { Button } from '@components/ui/button';
@@ -101,24 +102,17 @@ export const AdminPage = () => {
 
   return (
     <PageContainer className={'gap-4 p-4 lg:gap-8 lg:p-6'}>
-      <div className={'flex flex-wrap items-end justify-between gap-4'}>
-        <div className={'space-y-1'}>
-          <div className={'flex items-center gap-2'}>
-            <Users className={'h-8 w-8 text-primary'} />
-
-            <h1 className={'text-3xl font-bold tracking-tight'}>
-              {t('admin.title')}
-            </h1>
-          </div>
-
-          <p className={'text-muted-foreground'}>{t('admin.description')}</p>
-        </div>
-
-        <Button onClick={() => setFormState({ mode: 'create' })}>
-          <Plus className={'mr-2 h-4 w-4'} />
-          {t('admin.add')}
-        </Button>
-      </div>
+      <PageHeader
+        description={t('admin.description')}
+        icon={<Users className={'size-7 text-primary'} />}
+        title={t('admin.title')}
+        actions={
+          <Button onClick={() => setFormState({ mode: 'create' })}>
+            <Plus className={'mr-2 h-4 w-4'} />
+            {t('admin.add')}
+          </Button>
+        }
+      />
 
       <Card>
         <CardHeader>

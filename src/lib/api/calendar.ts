@@ -11,7 +11,7 @@ const notesKey = (personId: string) => `calendarNotes:${personId}`;
 
 // Calendar notes
 
-export const loadCalendarNotes = (personId: string): Promise<ICalendarNotes> =>
+const loadCalendarNotes = (personId: string): Promise<ICalendarNotes> =>
   request<ICalendarNotes>('GET', `${personPath(personId)}/calendar/notes`);
 
 /** Saves a day note; an empty note deletes it. */

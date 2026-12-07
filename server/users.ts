@@ -6,7 +6,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 /** Account that owns all data from before accounts existed. */
 export const OWNER_USER_ID = 'owner-user';
 
-/** Session lifetime (same as the old password cookie). */
+/** Session lifetime (180 days). */
 export const SESSION_MAX_AGE_S = 60 * 60 * 24 * 180;
 
 /** Prefix of new opaque session tokens (old signed cookies start with `v1.`). */
@@ -135,7 +135,6 @@ export const createSession = (
   db: DB,
   userId: string,
   kind: 'cookie' | 'bearer',
-  method: 'apple' | 'password',
 ): { token: string; expiresAt: string } => {
   const token = `${TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`;
   const expiresAt = new Date(
@@ -143,8 +142,8 @@ export const createSession = (
   ).toISOString();
   db.prepare(
     `INSERT INTO sessions (id, user_id, token_hash, kind, method, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  ).run(randomUUID(), userId, hashToken(token), kind, method, expiresAt);
+     VALUES (?, ?, ?, ?, 'apple', ?)`,
+  ).run(randomUUID(), userId, hashToken(token), kind, expiresAt);
 
   return { token, expiresAt };
 };
@@ -152,7 +151,7 @@ export const createSession = (
 interface SessionRow {
   id: string;
   user_id: string;
-  method: 'apple' | 'password';
+  method: string;
   expires_at: string;
   last_used_at: string;
 }
@@ -161,7 +160,7 @@ interface SessionRow {
 export const sessionUser = (
   db: DB,
   token: string,
-): { userId: string; method: 'apple' | 'password' } | null => {
+): { userId: string; method: string } | null => {
   const row = db
     .prepare(
       `SELECT s.id, s.user_id, s.method, s.expires_at, s.last_used_at FROM sessions s

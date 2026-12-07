@@ -11,6 +11,7 @@ import { BackgroundBanner } from '@components/ai/BackgroundBanner';
 import { AiDisabledBanner } from '@components/AiDisabledBanner';
 import { ProposedPlanCard } from '@components/chat/ProposedPlanCard';
 import { ExerciseMarkdown } from '@components/training/ExerciseMarkdown';
+import { PageHeader } from '@components/training/PageHeader';
 import { Alert, AlertDescription, AlertTitle } from '@components/ui/alert';
 import { Button } from '@components/ui/button';
 import { ScrollArea } from '@components/ui/scroll-area';
@@ -423,14 +424,11 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
     >
       {/* Header */}
       {isPage ? (
-        <div className={'shrink-0 px-6 pt-6 space-y-1'}>
-          <div className={'flex items-center justify-between'}>
-            <h1 className={'text-3xl font-bold tracking-tight'}>
-              {t('chat.title')}
-            </h1>
-          </div>
-
-          <p className={'text-muted-foreground'}>{t('chat.description')}</p>
+        <div className={'shrink-0 px-6 pt-6'}>
+          <PageHeader
+            description={t('chat.description')}
+            title={t('chat.title')}
+          />
         </div>
       ) : (
         <header
@@ -525,12 +523,12 @@ export const Chat = ({ dataset, variant = 'drawer' }: ChatProps) => {
                       className={cn(
                         'min-w-0 overflow-hidden text-sm',
                         isUser
-                          ? 'rounded-3xl rounded-br-sm border border-zinc-200 px-4 py-2.5 dark:border-zinc-700'
+                          ? 'rounded-3xl rounded-br-sm border px-4 py-2.5'
                           : 'py-1',
                         isUser
                           ? isPage
-                            ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
-                            : 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
+                            ? 'border-border bg-muted text-foreground'
+                            : 'border-sidebar-border bg-sidebar-accent text-sidebar-accent-foreground'
                           : isPage
                             ? 'text-foreground'
                             : 'text-sidebar-foreground',

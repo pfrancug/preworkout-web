@@ -9,7 +9,7 @@ export const PageHeader = ({
   <div className={'flex flex-wrap items-end justify-between gap-2 sm:gap-4'}>
     <div className={'min-w-0 flex-1 space-y-0.5'}>
       <div className={'flex items-center gap-2'}>
-        <span className={'hidden shrink-0 sm:contents'}>{icon}</span>
+        {icon && <span className={'hidden shrink-0 sm:contents'}>{icon}</span>}
         <h1
           className={
             'truncate text-xl font-semibold tracking-tight sm:text-3xl sm:font-bold'

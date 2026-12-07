@@ -540,9 +540,6 @@ const openLibsql = (url: string): IOpenedDatabase => {
   };
 };
 
-/** Always Turso / libsql (local SQLite is no longer a runtime option). */
-export const usesLibsql = (): boolean => true;
-
 export const openDatabase = (): IOpenedDatabase => {
   const url = process.env.DATABASE_URL?.trim();
   if (!url) {

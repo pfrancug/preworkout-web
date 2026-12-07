@@ -1,6 +1,7 @@
 import type { IAccount, IAuthSession } from '@lib/api';
 
 import { PageContainer } from '@components/PageContainer';
+import { PageHeader } from '@components/training/PageHeader';
 import { Button } from '@components/ui/button';
 import {
   Card,
@@ -79,15 +80,10 @@ export const AccountSettingsPage = () => {
 
   return (
     <PageContainer className={'gap-4 p-4 lg:gap-8 lg:p-6'}>
-      <div className={'space-y-1'}>
-        <h1 className={'text-3xl font-bold tracking-tight'}>
-          {t('settings.account.pageTitle')}
-        </h1>
-
-        <p className={'text-muted-foreground'}>
-          {t('settings.account.pageDescription')}
-        </p>
-      </div>
+      <PageHeader
+        description={t('settings.account.pageDescription')}
+        title={t('settings.account.pageTitle')}
+      />
 
       {!session ? (
         <Loader2 className={'size-6 animate-spin text-muted-foreground'} />

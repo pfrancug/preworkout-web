@@ -15,7 +15,7 @@ const analyticsKey = (personId: string, days: number) =>
   `analytics:${personId}:${days}`;
 
 /** Code-computed stats of a person for the last `days` days (ending today). */
-export const loadAnalyticsSummary = (
+const loadAnalyticsSummary = (
   personId: string,
   days: number,
 ): Promise<IAnalyticsSummary> =>
@@ -51,7 +51,7 @@ const muscleKey = (
   modalities: string,
 ) => `analytics:${personId}:muscles:${from}:${to}:${metric}:${modalities}`;
 
-export const loadMuscleBalance = (
+const loadMuscleBalance = (
   personId: string,
   range: { from: string; to: string; days?: number },
   metric: MuscleMetric,
@@ -95,9 +95,7 @@ export const loadAiStatus = (): Promise<IAiStatus> =>
 
 const goalKey = (personId: string) => `goal:${personId}`;
 
-export const loadNutritionGoal = (
-  personId: string,
-): Promise<INutritionGoal | null> =>
+const loadNutritionGoal = (personId: string): Promise<INutritionGoal | null> =>
   request<INutritionGoal | null>('GET', `${personPath(personId)}/goals`);
 
 export const subscribeToNutritionGoal = (

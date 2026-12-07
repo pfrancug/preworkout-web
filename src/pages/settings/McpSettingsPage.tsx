@@ -1,6 +1,7 @@
 import type { IOAuthConnection } from '@lib/api';
 
 import { PageContainer } from '@components/PageContainer';
+import { PageHeader } from '@components/training/PageHeader';
 import { Button } from '@components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@components/ui/card';
 import { Input } from '@components/ui/input';
@@ -64,15 +65,10 @@ export const McpSettingsPage = () => {
 
   return (
     <PageContainer className={'gap-4 p-4 lg:gap-8 lg:p-6'}>
-      <div className={'space-y-1'}>
-        <h1 className={'text-3xl font-bold tracking-tight'}>
-          {t('settings.mcp.pageTitle')}
-        </h1>
-
-        <p className={'text-muted-foreground'}>
-          {t('settings.mcp.pageDescription')}
-        </p>
-      </div>
+      <PageHeader
+        description={t('settings.mcp.pageDescription')}
+        title={t('settings.mcp.pageTitle')}
+      />
 
       <Card>
         <CardHeader>

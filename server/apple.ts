@@ -8,7 +8,7 @@
  *   APPLE_SIGNIN_KEY_ID       Key ID of the Sign in with Apple .p8 key
  *   APPLE_SIGNIN_PRIVATE_KEY  .p8 contents (PEM; literal `\n` allowed)
  *
- * Missing values only disable the matching flow (the password login keeps working).
+ * Missing values only disable the matching flow.
  */
 import {
   createCipheriv,
@@ -60,7 +60,7 @@ const parseJwtPart = (part: string): Record<string, unknown> =>
   >;
 
 /** ES256 client_secret for Apple's token / revoke endpoints (valid 5 min). */
-export const appleClientSecret = (clientId: string): string => {
+const appleClientSecret = (clientId: string): string => {
   const c = appleConfig();
   const iat = Math.floor(Date.now() / 1000);
   const input = `${b64urlJson({ alg: 'ES256', kid: c.keyId })}.${b64urlJson({
@@ -109,7 +109,9 @@ export interface IAppleIdentity {
 /**
  * Verifies an Apple identity token (RS256, issuer, audience, expiry, nonce).
  * `nonce` = the value that must appear in the token (web: raw nonce; native:
- * sha256 hex of the raw nonce the app generated).
+ * sha256 hex of the raw nonce the app generated). When a nonce is expected it
+ * must match exactly; when omitted the check is skipped, which keeps legacy
+ * native clients that do not send a nonce yet able to sign in.
  */
 export const verifyAppleIdToken = async (
   idToken: string,
@@ -154,7 +156,7 @@ export const verifyAppleIdToken = async (
   ) {
     throw new Error('Identity token expired');
   }
-  if (nonce !== undefined && claims.nonce !== nonce) {
+  if (nonce !== undefined && (nonce === '' || claims.nonce !== nonce)) {
     throw new Error('Bad identity token nonce');
   }
   if (typeof claims.sub !== 'string' || !claims.sub) {

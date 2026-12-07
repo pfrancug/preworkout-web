@@ -5,7 +5,7 @@ import type { AddMode, ILiveExercise, ILiveSession } from '@lib/live/session';
 import type { PointerEvent, ReactNode } from 'react';
 
 import { ExerciseRefChip } from '@components/training/ExerciseRefChip';
-import { MIDDLE_DOT } from '@constants/display';
+import { EN_DASH, MIDDLE_DOT, MINUS, RIGHT_ARROW } from '@constants/display';
 import { useExercises } from '@hooks/useExercises';
 import { useLivePrefs } from '@hooks/useLivePrefs';
 import { useLiveSession } from '@hooks/useLiveSession';
@@ -86,7 +86,7 @@ type Mood = 'active' | 'rest' | 'done' | 'paused';
 
 const range = (min: number | null, max: number | null): string | null =>
   min !== null && max !== null && min !== max
-    ? `${min}–${max}`
+    ? `${min}${EN_DASH}${max}`
     : (max ?? min) !== null
       ? String(max ?? min)
       : null;
@@ -485,7 +485,7 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
       grouped
         ? {
             action: {
-              label: t('training.live.undo'),
+              label: t('live.undo'),
               onClick: () => setSession(previous),
             },
           }
@@ -587,7 +587,7 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
               ? `${step.holdSeconds}s`
               : step.durationSeconds !== null
                 ? `${step.durationSeconds}s`
-                : '–',
+                : EN_DASH,
         )
         .join(' / ');
       const w = e.target?.targetWeightKg ?? e.pending.weightKg;
@@ -668,7 +668,9 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
 
             return (
               <span key={`${id}-${k}`}>
-                {k > 0 && <span className={'mx-1.5 text-white/35'}>{'→'}</span>}
+                {k > 0 && (
+                  <span className={'mx-1.5 text-white/35'}>{RIGHT_ARROW}</span>
+                )}
                 {ex ? (
                   <ExerciseRefChip
                     byId={byId}
@@ -802,7 +804,7 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
         </Ring>
       );
     } else if (repsText) {
-      const [lo, hi] = repsText.split('–');
+      const [lo, hi] = repsText.split(EN_DASH);
       hero = (
         <div className={'relative flex flex-col items-center'}>
           <span aria-hidden className={'lv-halo'} />
@@ -1051,7 +1053,7 @@ export const LiveWorkoutView = ({ session }: { session: ILiveSession }) => {
                 act((s, at) => adjustRest(s, -15, at));
               }}
             >
-              {'−15'}
+              {`${MINUS}15`}
             </LvPill>
             <LvPill
               aria-label={t('training.live.restPlus')}

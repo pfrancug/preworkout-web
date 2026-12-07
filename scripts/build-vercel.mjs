@@ -15,6 +15,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -30,6 +31,9 @@ const COPIED = ['libsql'];
 
 // This branch ships the web app without AI entry points. Re-enable by setting this to 'true'.
 process.env.VITE_AI_ENABLED = 'false';
+
+console.log('> typecheck');
+execSync('npm run typecheck', { cwd: root, stdio: 'inherit' });
 
 console.log('> vite build (VITE_AI_ENABLED=%s)', process.env.VITE_AI_ENABLED);
 execSync('npx vite build', { cwd: root, stdio: 'inherit' });
@@ -50,7 +54,7 @@ await build({
   logLevel: 'warning',
   outfile: join(func, 'index.mjs'),
   platform: 'node',
-  target: 'node22',
+  target: 'node24',
 });
 
 cpSync(join(root, 'db', 'migrations'), join(func, 'migrations'), {
@@ -59,6 +63,16 @@ cpSync(join(root, 'db', 'migrations'), join(func, 'migrations'), {
 cpSync(join(root, 'server', 'ai', 'coach-notes'), join(func, 'coach-notes'), {
   recursive: true,
 });
+
+// The AI reads these notes at runtime; a bundle change must not lose them silently.
+for (const topic of ['progressions', 'periodization', 'nutrition']) {
+  const copied = join(func, 'coach-notes', `${topic}.md`);
+  if (!existsSync(copied) || statSync(copied).size === 0) {
+    throw new Error(
+      `coach-notes/${topic}.md missing or empty in the Vercel function bundle`,
+    );
+  }
+}
 
 /** Node-style lookup of `<dir>/node_modules/<name>/package.json` up the tree (ignores `exports`). */
 const findPackageJson = (name, fromDir) => {
@@ -105,7 +119,7 @@ writeFileSync(
   JSON.stringify(
     {
       handler: 'index.mjs',
-      includeFiles: ['coach-notes/**'],
+      includeFiles: ['coach-notes/**', 'migrations/**'],
       launcherType: 'Nodejs',
       maxDuration: 300, // Hobby Fluid compute max (chat + tools can exceed 60s)
       // Turso primary is aws-eu-central-1; pin next to it (and to PL users).

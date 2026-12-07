@@ -5,7 +5,7 @@ import { invalidateResource, subscribeResource } from './store';
 
 const key = (personId: string) => `messages:${personId}`;
 
-export const loadUserMessages = (personId: string): Promise<Message[]> =>
+const loadUserMessages = (personId: string): Promise<Message[]> =>
   request<Message[]>('GET', `${personPath(personId)}/messages`);
 
 /** Replaces the whole chat history of a person. */

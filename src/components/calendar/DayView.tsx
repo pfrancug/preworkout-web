@@ -5,6 +5,7 @@ import { DayWorkouts } from '@components/training/DayWorkouts';
 import { Button } from '@components/ui/button';
 import { DialogHeader, DialogTitle } from '@components/ui/dialog';
 import { ACTIVITY_COLOR_MAP } from '@constants/activities';
+import { EN_DASH } from '@constants/display';
 import { cn } from '@lib/utils';
 import { Clock, Pencil } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -140,7 +141,7 @@ export const DayView = ({
                     >
                       <Clock className={'h-3 w-3'} />
                       {entry.time}
-                      {entry.timeEnd && ` – ${entry.timeEnd}`}
+                      {entry.timeEnd && ` ${EN_DASH} ${entry.timeEnd}`}
                     </span>
                   )}
                 </div>

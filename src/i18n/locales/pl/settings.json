@@ -100,6 +100,8 @@
     "fields": {
       "name": "Imię",
       "namePlaceholder": "Wpisz swoje imię",
+      "lastName": "Nazwisko",
+      "lastNamePlaceholder": "Wpisz swoje nazwisko",
       "sex": "Płeć",
       "male": "Mężczyzna",
       "female": "Kobieta",

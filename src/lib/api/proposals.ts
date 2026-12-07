@@ -6,7 +6,7 @@ import { invalidateResourcePrefix, subscribeResource } from './store';
 const proposalsKey = (personId: string, planId: string) =>
   `proposals:${personId}:${planId}`;
 
-export const loadProposals = (
+const loadProposals = (
   personId: string,
   planId: string,
 ): Promise<IPlanProposal[]> =>

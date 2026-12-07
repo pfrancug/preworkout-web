@@ -31,7 +31,9 @@
       "ollama_load_failed": "Ollama could not load {{model}} (often: not enough GPU memory). Close other GPU apps or use a smaller model, then try again.",
       "ollama_load_timeout": "The local model {{model}} did not load in time and the request was stopped. Check \"ollama ps\", restart Ollama or use a smaller model.",
       "ollama_timeout": "The local model stopped responding and the request was cancelled. Try again or use a smaller model.",
-      "stream_interrupted": "The connection dropped before the answer finished. Try again."
+      "stream_interrupted": "The connection dropped before the answer finished. Try again.",
+      "no_response_body": "The server returned an empty response. Try again.",
+      "empty_response": "The model did not produce an answer. Please try again."
     },
     "loadingModel": "Loading {{model}} into memory (first use can take up to a minute)…",
     "proposedPlan": {

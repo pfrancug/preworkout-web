@@ -183,7 +183,7 @@ export const WorkoutsPage = () => {
       >
         {workouts.map((w) => {
           const summary = [
-            t('training.plans.exercisesCount', { count: w.exerciseCount }),
+            t('plans.exercisesCount', { count: w.exerciseCount }),
             t('training.workouts.setsCount', { count: w.setCount }),
             w.durationMin !== null
               ? `${w.durationMin} ${t('training.units.min')}`

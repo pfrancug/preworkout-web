@@ -5,6 +5,7 @@ import { PageContainer } from '@components/PageContainer';
 import { ExerciseRefChip } from '@components/training/ExerciseRefChip';
 import { PageHeader } from '@components/training/PageHeader';
 import { Button } from '@components/ui/button';
+import { EN_DASH } from '@constants/display';
 import { useExercises } from '@hooks/useExercises';
 import { useMuscleBalance } from '@hooks/useMuscleBalance';
 import {
@@ -185,7 +186,7 @@ const MusclesPage = () => {
               type={'date'}
               value={customFrom}
             />
-            <span className={'text-muted-foreground'}>{'–'}</span>
+            <span className={'text-muted-foreground'}>{EN_DASH}</span>
             <input
               className={'h-9 rounded-md border bg-background px-2'}
               min={customFrom}

@@ -21,7 +21,8 @@
  *   --confirm        actually write (otherwise only print what would happen)
  *
  * Never imported: messages, preferences, limits, sharingPreferences, trainer*, trainingSessions.
- * Uses SQLITE_PATH from .env (default ./data/preworkout.sqlite); migrations run first.
+ * Writes to the Turso database configured by DATABASE_URL / DATABASE_TOKEN in
+ * .env (the same primary as local dev and production); migrations run first.
  */
 import type {
   IActivityCategory,
@@ -36,7 +37,7 @@ import type {
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { openDatabase, resolveDbPath } from '../server/db.ts';
+import { openDatabase } from '../server/db.ts';
 import { loadEnv, projectRoot } from '../server/env.ts';
 import { getCategories, importPersonData } from '../server/repository.ts';
 
@@ -282,7 +283,6 @@ const parseNotes = (): ICalendarNotes => {
 };
 
 loadEnv();
-const dbPath = resolveDbPath();
 
 const payload: Partial<IAllUserData> = {};
 const summary: string[] = [];
@@ -306,9 +306,7 @@ if (parts.includes('notes')) {
 }
 
 console.log(`Export:  ${usersPath}`);
-console.log(
-  `DB:      ${dbPath}${existsSync(dbPath) ? '' : ' (will be created)'}`,
-);
+console.log(`DB:      Turso (DATABASE_URL from .env)`);
 console.log(`Person:  ${personId}`);
 console.log(
   `Mode:    ${confirm ? 'WRITE' : 'dry run (add --confirm to write)'}`,

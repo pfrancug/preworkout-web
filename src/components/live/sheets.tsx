@@ -263,13 +263,13 @@ export const ExercisesSheet = ({
               {e.item.groupId && (
                 <LvPill onClick={() => pa((s) => ungroup(s, i))}>
                   <Unlink className={'size-3.5'} />
-                  {t('training.live.pullFromSuperset')}
+                  {t('live.pullFromSuperset')}
                 </LvPill>
               )}
               {e.item.sequence.length > 1 && (
                 <LvPill onClick={() => pa((s) => splitCombo(s, i))}>
                   <Unlink className={'size-3.5'} />
-                  {t('training.live.splitCombo')}
+                  {t('live.splitCombo')}
                 </LvPill>
               )}
             </div>
@@ -364,7 +364,7 @@ export const ExercisesSheet = ({
                     'lv-press text-[12px] font-semibold text-[#c4b5fd]'
                   }
                 >
-                  {t('training.live.splitSuperset')}
+                  {t('live.splitSuperset')}
                 </button>
               </div>
               <div className={'divide-y divide-white/6'}>
@@ -378,7 +378,7 @@ export const ExercisesSheet = ({
                 }
               >
                 <Plus className={'size-3.5'} />
-                {t('training.live.addToSuperset')}
+                {t('live.addToSuperset')}
               </button>
             </div>
           );
@@ -524,7 +524,7 @@ export const AddSheet = ({
         onClose={onClose}
         title={
           targetGroupId
-            ? t('training.live.addToSuperset')
+            ? t('live.addToSuperset')
             : t('training.live.addExercise')
         }
       />
@@ -559,7 +559,7 @@ export const AddSheet = ({
         )}
         {targetGroupId && (
           <p className={'text-[12px] text-[var(--lv-muted)]'}>
-            {t('training.live.addToSupersetHint')}
+            {t('live.addToSupersetHint')}
           </p>
         )}
       </div>
@@ -570,7 +570,7 @@ export const AddSheet = ({
               items={uniqueById(recent)}
               mode={mode}
               onPick={pick}
-              title={t('training.live.recentExercises')}
+              title={t('live.recentExercises')}
             />
             <AddSection
               items={uniqueById(fromPlan)}
@@ -582,7 +582,7 @@ export const AddSheet = ({
               items={browse}
               mode={mode}
               onPick={pick}
-              title={t('training.live.allExercises')}
+              title={t('live.allExercises')}
             />
           </>
         ) : results.length === 0 ? (
@@ -680,19 +680,15 @@ export const UnfinishedSheet = ({
   const count = names.length;
 
   return (
-    <LvSheet
-      label={t('training.live.unfinishedTitle')}
-      onClose={onClose}
-      open={open}
-    >
+    <LvSheet label={t('live.unfinishedTitle')} onClose={onClose} open={open}>
       <div className={'px-5 pt-1 pb-2'}>
         <h2
           className={'text-[22px] leading-tight font-semibold tracking-tight'}
         >
-          {t('training.live.unfinishedTitle')}
+          {t('live.unfinishedTitle')}
         </h2>
         <p className={'mt-1 text-[15px] text-[var(--lv-muted)]'}>
-          {t('training.live.unfinishedCount', { count })}
+          {t('live.unfinishedCount', { count })}
         </p>
         <ul className={'mt-3 space-y-1.5'}>
           {names.map((name, i) => (
@@ -712,7 +708,7 @@ export const UnfinishedSheet = ({
               'lv-press h-12 w-full rounded-full bg-white/10 text-[15px] font-semibold'
             }
           >
-            {t('training.live.skipUnfinished')}
+            {t('live.skipUnfinished')}
           </button>
           <button
             onClick={onRemove}
@@ -721,7 +717,7 @@ export const UnfinishedSheet = ({
               'lv-press h-12 w-full rounded-full text-[15px] font-semibold text-[var(--lv-danger)]'
             }
           >
-            {t('training.live.removeUnfinished')}
+            {t('live.removeUnfinished')}
           </button>
           <button
             onClick={onClose}
@@ -730,7 +726,7 @@ export const UnfinishedSheet = ({
               'lv-press h-11 w-full rounded-full text-[15px] font-medium text-[var(--lv-muted)]'
             }
           >
-            {t('training.live.continueWorkout')}
+            {t('live.continueWorkout')}
           </button>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import type { IExercise, IExerciseSync } from '@lib/api/types';
 
-import { ApiError } from '@lib/api/http';
+import { ApiError, fetchExerciseSync } from '@lib/api/http';
 import {
   idbClear,
   idbDelete,
@@ -88,16 +88,12 @@ export const removeCachedExercise = async (id: string): Promise<void> => {
 export const syncExerciseLibrary = async (): Promise<IExercise[]> => {
   const cached = (await readCachedExercises()) ?? [];
   const meta = await readExerciseCacheMeta();
-  const query = meta?.updatedAt
-    ? `?since=${encodeURIComponent(meta.updatedAt)}`
-    : '';
-  const headers: HeadersInit = {};
-  if (meta?.etag) {
-    headers['If-None-Match'] = meta.etag;
-  }
 
   try {
-    const res = await fetch(`/api/exercises/sync${query}`, { headers });
+    const res = await fetchExerciseSync(
+      meta?.updatedAt ?? null,
+      meta?.etag ?? null,
+    );
     if (res.status === 401) {
       window.location.reload();
       throw new ApiError(401, 'Unauthorized');
@@ -105,7 +101,7 @@ export const syncExerciseLibrary = async (): Promise<IExercise[]> => {
     if (res.status === 304) {
       return cached;
     }
-    if (!res.ok) {
+    if (res.status < 200 || res.status >= 300) {
       if (cached.length > 0) {
         return cached;
       }
@@ -114,8 +110,8 @@ export const syncExerciseLibrary = async (): Promise<IExercise[]> => {
         `API GET /exercises/sync failed (${res.status})`,
       );
     }
-    const data = (await res.json()) as IExerciseSync;
-    const etag = res.headers.get('ETag') ?? data.etag;
+    const data = res.body as IExerciseSync;
+    const etag = res.etag ?? data.etag;
 
     return applyExerciseDelta({ ...data, etag }, cached);
   } catch (error) {

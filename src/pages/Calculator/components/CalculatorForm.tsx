@@ -130,7 +130,7 @@ export const CalculatorForm = ({ values, onChange }: CalculatorFormProps) => {
             <SelectContent>
               {ActivityOptions.map((option) => (
                 <SelectItem key={option.value} value={option.value.toString()}>
-                  {t(option.label)}
+                  {t(option.labelKey)}
                 </SelectItem>
               ))}
             </SelectContent>

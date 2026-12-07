@@ -6,7 +6,7 @@ import { invalidateResource, subscribeResource } from './store';
 const reportsKey = (personId: string) => `reports:${personId}`;
 const reportsPath = (personId: string) => `${personPath(personId)}/ai/reports`;
 
-export const loadReports = (personId: string): Promise<IAiReportSummary[]> =>
+const loadReports = (personId: string): Promise<IAiReportSummary[]> =>
   request<IAiReportSummary[]>('GET', reportsPath(personId));
 
 export const subscribeToReports = (

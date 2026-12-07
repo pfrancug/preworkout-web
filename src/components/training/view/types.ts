@@ -24,11 +24,6 @@ export interface WorkoutExerciseViewProps {
   target?: string | null;
 }
 
-export interface ExerciseNameProps {
-  id: string;
-  byId: Map<string, IExercise>;
-}
-
 export interface PlanDayViewProps {
   day: IPlanDay;
   byId: Map<string, IExercise>;

@@ -1,6 +1,7 @@
 /**
- * Coach method notes (server/ai/coach-notes/*.md) as AI context. Read on every request,
- * so edits apply without a restart. Topics per task: `coach` in tasks.ts.
+ * Coach method notes (server/ai/coach-notes/*.md) as AI context. Successful
+ * reads are cached in memory (the notes are static per deploy); failed reads
+ * are logged and retried next time. Topics per task: `coach` in tasks.ts.
  */
 import { readFileSync } from 'node:fs';
 
@@ -19,13 +20,34 @@ export type CoachTopic = (typeof COACH_TOPICS)[number];
  */
 const COACH_DIR = new URL('./coach-notes/', import.meta.url);
 
-/** One note without its "Sources" list (keeps the prompt short); '' if missing. */
+/**
+ * The note without its "Sources" section (keeps the prompt short). Any
+ * heading level and case match (`## Sources`, `### sources:`, ...), so a
+ * heading-format tweak cannot leak the source list into the prompt.
+ */
+const stripSources = (text: string): string => {
+  const heading = /^#{1,6}[ \t]*sources\b/im.exec(text);
+
+  return (heading ? text.slice(0, heading.index) : text).trim();
+};
+
+const noteCache = new Map<CoachTopic, string>();
+
+/** One note without its "Sources" list; '' (logged) when it cannot be read. */
 export const coachNote = (topic: CoachTopic): string => {
+  const cached = noteCache.get(topic);
+  if (cached !== undefined) {
+    return cached;
+  }
   try {
     const text = readFileSync(new URL(`${topic}.md`, COACH_DIR), 'utf8');
+    const note = stripSources(text);
+    noteCache.set(topic, note);
 
-    return text.split(/\n## Sources\b/)[0]?.trim() ?? '';
-  } catch {
+    return note;
+  } catch (err) {
+    console.error(`coach-notes: failed to read ${topic}.md`, err);
+
     return '';
   }
 };

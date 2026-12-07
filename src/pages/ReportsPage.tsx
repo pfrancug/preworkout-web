@@ -2,6 +2,7 @@ import { AiDisabledBanner } from '@components/AiDisabledBanner';
 import { PageContainer } from '@components/PageContainer';
 import { ReportGenerator } from '@components/reports/ReportGenerator';
 import { ReportItem } from '@components/reports/ReportItem';
+import { PageHeader } from '@components/training/PageHeader';
 import { Skeleton } from '@components/ui/skeleton';
 import { AI_ENABLED } from '@constants/features';
 import { useReports } from '@hooks/useReports';
@@ -16,13 +17,10 @@ export const ReportsPage = () => {
 
   return (
     <PageContainer className={'gap-4 p-4 lg:gap-6 lg:p-6'}>
-      <div className={'space-y-1'}>
-        <h1 className={'text-3xl font-bold tracking-tight'}>
-          {t('reports.title')}
-        </h1>
-
-        <p className={'text-muted-foreground'}>{t('reports.description')}</p>
-      </div>
+      <PageHeader
+        description={t('reports.description')}
+        title={t('reports.title')}
+      />
 
       {!AI_ENABLED && <AiDisabledBanner />}
 

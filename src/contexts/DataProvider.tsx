@@ -4,6 +4,7 @@ import type { IOutboxItem } from '@lib/outbox/outbox';
 import type { ReactNode } from 'react';
 
 import { OUTBOX_FLUSHED_EVENT } from '@hooks/useOutbox';
+import { i18n } from '@i18n';
 import { loadUserData, saveUserData } from '@lib/api';
 import { fromStorageFormat } from '@lib/data-format';
 import { ensureTodayAndFillGaps, persistableDiaryRows } from '@lib/diary';
@@ -122,9 +123,7 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
       })
       .catch(() => {
         // Stay in loading state: never treat a failed load as an empty diary
-        toast.error(
-          'Failed to load data. Is the local API server running (npm run dev:server)?',
-        );
+        toast.error(i18n.t('common.dataLoadError'));
       });
   }, [activePersonId]);
 
@@ -190,7 +189,7 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
 
         return;
       }
-      toast.error('Failed to save data.');
+      toast.error(i18n.t('common.dataSaveError'));
     } finally {
       setSaving(false);
     }

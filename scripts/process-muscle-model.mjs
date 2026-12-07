@@ -1,3 +1,10 @@
+/**
+ * One-off muscle-model processing (not wired into package.json on purpose:
+ * @gltf-transform/* and meshoptimizer are not project dependencies).
+ * Run with `node scripts/process-muscle-model.mjs` after installing those
+ * packages ad hoc. Paths come from MUSCLE_MODEL_SRC / MUSCLE_MODEL_OUT,
+ * defaulting to a `pw-muscles` folder under the OS temp dir (Windows-safe).
+ */
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import {
@@ -16,9 +23,13 @@ import { clearNodeTransform } from '@gltf-transform/functions';
 import { dequantize } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import { statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-const SRC = process.env.MUSCLE_MODEL_SRC ?? '/tmp/pw-muscles/ecorche.glb';
-const OUT = process.env.MUSCLE_MODEL_OUT ?? '/tmp/pw-muscles/muscles-ecorche-v1.glb';
+const defaultDir = join(tmpdir(), 'pw-muscles');
+const SRC = process.env.MUSCLE_MODEL_SRC ?? join(defaultDir, 'ecorche.glb');
+const OUT =
+  process.env.MUSCLE_MODEL_OUT ?? join(defaultDir, 'muscles-ecorche-v1.glb');
 
 const FACE =
   /frontalis|mentalis|nasalis|risorius|orbicularis|zygomaticus|depressor anguli|depressor labii|levator labii|procerus|corrugator|masseter|temporalis|pterygoid/i;

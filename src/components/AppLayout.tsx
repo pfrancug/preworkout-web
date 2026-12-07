@@ -43,6 +43,7 @@ const PAGE_TITLE_KEYS: Record<string, string> = {
   '/live': 'nav.live',
   '/plans': 'nav.plans',
   '/exercises': 'nav.exercises',
+  '/muscles': 'nav.muscles',
 };
 
 /** Prefixes for nested routes (e.g. /workouts/:id). */

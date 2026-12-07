@@ -16,6 +16,7 @@
     "format": "prettier --write .",
     "import:owner": "tsx scripts/import-owner-export.ts",
     "lint": "eslint . --fix",
+    "lint:check": "eslint .",
     "prepare": "husky",
     "preview": "vite preview",
     "setup:local": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/setup-local.ps1",

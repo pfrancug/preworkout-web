@@ -56,6 +56,11 @@ export const registerProposalRoutes = (person: PersonApp, db: DB) => {
       ? next()
       : c.json({ error: 'Plan adjustment is disabled' }, 403),
   );
+  person.use('/plans/:planId/proposals', async (c, next) =>
+    PLANS_IN_USE
+      ? next()
+      : c.json({ error: 'Plan adjustment is disabled' }, 403),
+  );
 
   person.get('/plans/:planId/proposals', (c) =>
     c.json(listProposals(db, c.get('personId'), c.req.param('planId'))),

@@ -5,7 +5,7 @@ import { Button } from '@components/ui/button';
 import { AI_ENABLED } from '@constants/features';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useSettings } from '@contexts/useSettings';
-import { AiChatError, streamCreatePlan } from '@lib/ai';
+import { AiChatError, aiErrorText, streamCreatePlan } from '@lib/ai';
 import { loadAiJob, loadAiJobs, refreshPlans } from '@lib/api';
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
@@ -90,11 +90,13 @@ export const CreatePlanWithAi = () => {
         return;
       } catch (waitErr) {
         const message =
-          err instanceof AiChatError || err instanceof Error
-            ? err.message
-            : waitErr instanceof Error
-              ? waitErr.message
-              : t('training.plans.createWithAiError');
+          err instanceof AiChatError && err.code
+            ? aiErrorText(err, t, '')
+            : err instanceof Error
+              ? err.message
+              : waitErr instanceof Error
+                ? waitErr.message
+                : t('training.plans.createWithAiError');
         setError(message || t('training.plans.createWithAiError'));
       }
     } finally {

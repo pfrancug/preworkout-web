@@ -84,7 +84,7 @@ export const createApp = (db: DB, options: ICreateAppOptions = {}) => {
       return c.json({ error: 'Internal server error' }, 500);
     }
 
-    return c.json({ error: err.message || 'Internal server error' }, 500);
+    return c.json({ error: 'Internal server error' }, 500);
   });
 
   root.route('/', app);

@@ -1,3 +1,4 @@
+import { ConfirmDeleteDialog } from '@components/training/ConfirmDeleteDialog';
 import { EM_DASH } from '@constants/display';
 import { useActivePerson } from '@contexts/useActivePerson';
 import { useGoalHistory } from '@hooks/useGoalHistory';
@@ -14,20 +15,26 @@ export const GoalHistory = () => {
   const history = useGoalHistory();
   const { activePersonId } = useActivePerson();
   const [busy, setBusy] = useState(false);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   if (history.length === 0) {
     return null;
   }
-  const remove = (validFrom: string | null) => {
-    if (
-      validFrom === null &&
-      !window.confirm(t('calculator.goal.clearHistoryConfirm'))
-    ) {
-      return;
-    }
+  const remove = (validFrom: string) => {
     setBusy(true);
     deleteGoalHistory(activePersonId, validFrom)
       .catch(() => undefined)
       .finally(() => setBusy(false));
+  };
+  const clearHistory = async () => {
+    setBusy(true);
+    try {
+      await deleteGoalHistory(activePersonId, null);
+    } catch {
+      // Keep the previous behaviour: a failed clear is swallowed here.
+    } finally {
+      setBusy(false);
+      setConfirmClearOpen(false);
+    }
   };
   const show = (v: number | null) => (v === null ? EM_DASH : String(v));
 
@@ -37,7 +44,7 @@ export const GoalHistory = () => {
         <p className={'text-sm font-medium'}>{t('calculator.goal.history')}</p>
         <button
           disabled={busy}
-          onClick={() => remove(null)}
+          onClick={() => setConfirmClearOpen(true)}
           type={'button'}
           className={
             'text-xs text-muted-foreground hover:text-destructive disabled:opacity-50'
@@ -81,6 +88,15 @@ export const GoalHistory = () => {
           </li>
         ))}
       </ul>
+
+      <ConfirmDeleteDialog
+        confirmLabel={t('calculator.goal.clearHistory')}
+        description={t('calculator.goal.clearHistoryConfirm')}
+        onConfirm={clearHistory}
+        onOpenChange={setConfirmClearOpen}
+        open={confirmClearOpen}
+        title={t('calculator.goal.history')}
+      />
     </div>
   );
 };

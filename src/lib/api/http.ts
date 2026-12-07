@@ -49,3 +49,32 @@ export const request = async <T = void>(
 /** Base path of one person's data on the local API. */
 export const personPath = (personId: string) =>
   `/people/${encodeURIComponent(personId)}`;
+
+export interface IExerciseSyncResponse {
+  status: number;
+  etag: string | null;
+  body: unknown;
+}
+
+/**
+ * Raw exercise-library delta pull (ETag / `since`). Unlike `request`,
+ * non-2xx statuses are returned to the caller: the exercise cache falls
+ * back to its IndexedDB copy instead of failing.
+ */
+export const fetchExerciseSync = async (
+  since: string | null,
+  etag: string | null,
+): Promise<IExerciseSyncResponse> => {
+  const query = since ? `?since=${encodeURIComponent(since)}` : '';
+  const headers: HeadersInit = {};
+  if (etag) {
+    headers['If-None-Match'] = etag;
+  }
+  const res = await fetch(`${API_BASE}/exercises/sync${query}`, { headers });
+  const body =
+    res.status >= 200 && res.status < 300
+      ? await res.json().catch(() => null)
+      : null;
+
+  return { status: res.status, etag: res.headers.get('ETag'), body };
+};

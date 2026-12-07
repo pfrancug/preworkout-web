@@ -81,10 +81,28 @@ const sha256hex = (value: string): string =>
 /** Signs the Apple state cookie and encrypts stored Apple refresh tokens. */
 const authSecret = (): string => process.env.SESSION_SECRET?.trim() || '';
 
+/**
+ * Rejects obviously weak/short SESSION_SECRET values at startup (an unset
+ * secret stays allowed: local dev without Apple config needs none). Key
+ * derivation is intentionally unchanged; moving it to a KDF is a separate
+ * migration decision because stored ciphertexts depend on the current scheme.
+ */
+const assertStrongSessionSecret = (): void => {
+  const secret = authSecret();
+  if (!secret) {
+    return;
+  }
+  if (secret.length < 32 || new Set(secret).size < 8) {
+    throw new Error(
+      'SESSION_SECRET is too weak: set a random secret of at least 32 characters (e.g. `openssl rand -hex 32`).',
+    );
+  }
+};
+
 const webAppleAvailable = (): boolean => appleWebEnabled() && !!authSecret();
 
 /** Login required: on Vercel, or whenever Sign in with Apple is configured. */
-export const authRequired = (): boolean =>
+const authRequired = (): boolean =>
   appleWebEnabled() || appleNativeEnabled() || !!process.env.VERCEL;
 
 /** Same-origin path to return to after sign-in (e.g. the OAuth consent screen). */
@@ -123,6 +141,7 @@ export interface IAuthOptions {
 }
 
 export const createAuth = (db: DB, options: IAuthOptions = {}) => {
+  assertStrongSessionSecret();
   let lastForcedSync = 0;
   const forceSync = (): boolean => {
     if (!options.syncNow || Date.now() - lastForcedSync < 1000) {
@@ -142,8 +161,8 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
 
   const lookup = (token: string): string | null => {
     const row = sessionUser(db, token);
-    // Old shared-password sessions are no longer accepted.
-    if (!row || row.method === 'password') {
+    // Only Apple sessions are accepted; old password sessions stay rejected.
+    if (!row || row.method !== 'apple') {
       return null;
     }
 
@@ -202,7 +221,7 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
     if (old) {
       deleteSession(db, old);
     }
-    const { token } = createSession(db, userId, 'cookie', 'apple');
+    const { token } = createSession(db, userId, 'cookie');
     setSessionCookie(c, token);
   };
 
@@ -488,12 +507,18 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
         return c.json({ error: 'identityToken required' }, 400);
       }
       const bundleId = appleConfig().bundleId;
+      // Backward compatible: clients that do not send a nonce yet keep signing
+      // in (no nonce expected); a present nonce must match the token exactly.
+      // The iOS client still needs to generate a random nonce per sign-in,
+      // pass its sha256 hex as ASAuthorizationAppleIDRequest.nonce, and send
+      // the raw value here.
+      const rawNonce = typeof body?.nonce === 'string' ? body.nonce.trim() : '';
       let identity;
       try {
         identity = await verifyAppleIdToken(
           identityToken,
           [bundleId],
-          typeof body?.nonce === 'string' ? sha256hex(body.nonce) : undefined,
+          rawNonce ? sha256hex(rawNonce) : undefined,
         );
       } catch (err) {
         console.error('Apple native sign-in failed', err);
@@ -526,7 +551,7 @@ export const createAuth = (db: DB, options: IAuthOptions = {}) => {
           : undefined,
         bundleId,
       );
-      const session = createSession(db, userId, 'bearer', 'apple');
+      const session = createSession(db, userId, 'bearer');
 
       return c.json({
         token: session.token,

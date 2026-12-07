@@ -1,5 +1,6 @@
 import { AiSettingsCard } from '@components/ai/AiSettingsCard';
 import { PageContainer } from '@components/PageContainer';
+import { PageHeader } from '@components/training/PageHeader';
 import {
   Card,
   CardContent,
@@ -25,15 +26,10 @@ export const PreferencesSettingsPage = () => {
 
   return (
     <PageContainer className={'gap-4 p-4 lg:gap-8 lg:p-6'}>
-      <div className={'space-y-1'}>
-        <h1 className={'text-3xl font-bold tracking-tight'}>
-          {t('settings.preferences.pageTitle')}
-        </h1>
-
-        <p className={'text-muted-foreground'}>
-          {t('settings.preferences.pageDescription')}
-        </p>
-      </div>
+      <PageHeader
+        description={t('settings.preferences.pageDescription')}
+        title={t('settings.preferences.pageTitle')}
+      />
 
       <Card>
         <CardHeader>

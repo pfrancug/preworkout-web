@@ -127,7 +127,7 @@ export interface ConfirmDeleteDialogProps {
 }
 
 export interface PageHeaderProps {
-  icon: ReactNode;
+  icon?: ReactNode;
   title: string;
   description?: string;
   actions?: ReactNode;

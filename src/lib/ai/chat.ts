@@ -97,7 +97,7 @@ export const streamAiSse = async (
 
     const reader = res.body?.getReader();
     if (!reader) {
-      throw new AiChatError('No response body');
+      throw new AiChatError('No response body', 'no_response_body');
     }
 
     const decoder = new TextDecoder();
@@ -182,6 +182,7 @@ export const streamAiSse = async (
     if (!fullText && !gotExtra) {
       throw new AiChatError(
         'The model did not produce an answer. Please try again.',
+        'empty_response',
       );
     }
 
