@@ -1,3 +1,4 @@
+import type { DataState } from './types';
 import type { IRow } from '@app-types/types';
 import type { IRowData } from '@lib/api';
 import type { IOutboxItem } from '@lib/outbox/outbox';
@@ -85,11 +86,6 @@ const snapshot = (rows: IRow[] | null, knownIds?: Set<number>): string =>
   JSON.stringify(
     rows ? toStorageFormat(persistableDiaryRows(rows, knownIds)) : [],
   );
-
-// Wrapper type to track loading state without separate setState
-type DataState =
-  | { status: 'loading' }
-  | { status: 'loaded'; data: IRow[] | null };
 
 export const DataProvider = ({ children }: { children: ReactNode }) => {
   const { activePersonId } = useActivePerson();

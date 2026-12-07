@@ -1,19 +1,9 @@
+import type { SettingsContextValue } from './types';
 import type { IUserPreferences, IUserSettings } from '@lib/api';
 
 import { createContext } from 'react';
 
 export type { IUserPreferences, IUserSettings };
-
-export interface SettingsContextValue {
-  settings: IUserSettings;
-  preferences: IUserPreferences;
-  updatePreference: (
-    field: keyof IUserPreferences,
-    value: boolean | string,
-  ) => void;
-  saveSettings: (newSettings: IUserSettings) => Promise<void>;
-  changeLanguage: (lang: string) => void;
-}
 
 export const defaultSettings: IUserSettings = {
   name: '',

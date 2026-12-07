@@ -1,5 +1,5 @@
+import type { QuickLogState } from './types';
 import type { IQuickLogResult } from '@lib/api';
-import type { QuickLogPick } from '@lib/quickLog';
 
 import { AiDisabledBanner } from '@components/ai/AiDisabledBanner';
 import { AiProviderSelect } from '@components/ai/AiProviderSelect';
@@ -24,13 +24,6 @@ import { ArrowLeft, ArrowRight, Loader2, Sparkles, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-
-interface QuickLogState {
-  text: string;
-  result: IQuickLogResult | null;
-  picks: Record<string, QuickLogPick>;
-  aliases: Record<string, boolean>;
-}
 
 const EMPTY: QuickLogState = { text: '', result: null, picks: {}, aliases: {} };
 

@@ -1,4 +1,5 @@
 import type { IUserPreferences, IUserSettings } from './SettingsContext';
+import type { SettingsState } from './types';
 import type { AiProvider, IBootstrap } from '@lib/api';
 import type { ReactNode } from 'react';
 
@@ -121,11 +122,6 @@ const fetchPreferences = async (): Promise<{
   isNew: boolean;
   persistProvider?: boolean;
 }> => refinePreferences(await loadPreferences());
-
-type SettingsState = {
-  settings: IUserSettings;
-  preferences: IUserPreferences;
-};
 
 export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   const { i18n } = useTranslation();
