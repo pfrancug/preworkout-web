@@ -263,9 +263,20 @@ export const createDataRoutes = (
     const input = parsed.data as unknown as repo.IDiaryPatch;
     input.date = input.date.split('T')[0];
 
-    return c.json(
-      await repo.upsertDiaryEntry(client, c.get('personId'), input),
-    );
+    try {
+      const row = await retryIfBusy(() =>
+        repo.upsertDiaryEntry(client, c.get('personId'), input),
+      );
+
+      return c.json(row);
+    } catch (error) {
+      if (isTransientDbError(error)) {
+        c.header('Retry-After', '1');
+
+        return c.json({ error: TRANSIENT_DB_MESSAGE }, 503);
+      }
+      throw error;
+    }
   });
   person.delete('/diary/entries/:entryId', async (c) => {
     const id = Number(c.req.param('entryId'));
@@ -333,17 +344,27 @@ export const createDataRoutes = (
       return c.json({ error: errorMessageOf(parsed.error) }, 400);
     }
 
-    return c.json(
-      await repo.createCalendarEntry(
-        client,
-        c.get('personId'),
-        parsed.data.date,
-        parsed.data.entry as unknown as Omit<ICalendarEntry, 'id'> & {
-          id?: string;
-        },
-      ),
-      201,
-    );
+    try {
+      const entry = await retryIfBusy(() =>
+        repo.createCalendarEntry(
+          client,
+          c.get('personId'),
+          parsed.data.date,
+          parsed.data.entry as unknown as Omit<ICalendarEntry, 'id'> & {
+            id?: string;
+          },
+        ),
+      );
+
+      return c.json(entry, 201);
+    } catch (error) {
+      if (isTransientDbError(error)) {
+        c.header('Retry-After', '1');
+
+        return c.json({ error: TRANSIENT_DB_MESSAGE }, 503);
+      }
+      throw error;
+    }
   });
   person.patch('/calendar/entries/:entryId', async (c) => {
     const parsed = calendarEntryPatchSchema.safeParse(await jsonBody(c));

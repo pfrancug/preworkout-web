@@ -20,7 +20,9 @@ import { retryIfTransient } from './sqliteErrors.ts';
  * Set `DATABASE_EMBEDDED_REPLICA=1` to opt back into a local replica file
  * (keep `DATABASE_REPLICA_PATH` on a persistent file); the client then reads
  * and writes the replica and `syncNow`/`sync` pull from the primary.
- * `file:` URLs open a plain local libSQL file (scripts and tests only).
+ * `file:` URLs open a plain local libSQL file (scripts and tests only),
+ * and `:memory:` opens an in-memory database through the same local
+ * client (tests and one-off scripts only).
  * The URL and token are never logged.
  *
  * Entry split: the remote branch uses `createClient` from
@@ -123,6 +125,22 @@ export interface IOpenedDatabase {
 }
 
 const openLibsql = async (url: string): Promise<IOpenedDatabase> => {
+  if (url === ':memory:') {
+    const client = await createLocalClient({ url: ':memory:' });
+    await client.execute('PRAGMA foreign_keys = ON');
+
+    const { applied, seededLibrary } = await migrateAndSeed(client);
+
+    return {
+      client,
+      path: ':memory:',
+      applied,
+      seededLibrary,
+      sync: () => {},
+      syncNow: () => {},
+    };
+  }
+
   if (url.startsWith('file:')) {
     const file = url.slice('file:'.length);
     const path = isAbsolute(file) ? file : resolve(projectRoot, file);

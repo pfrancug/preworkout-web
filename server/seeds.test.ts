@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { migrate, openDatabase } from './db.ts';
 import {
@@ -230,6 +230,30 @@ describe('exercise library seeds (in-memory / file DB only)', () => {
     expect(await countRows(second.client, 'exercises')).toBe(count);
     second.client.close();
   }, 120_000);
+
+  test('missing seed files degrade to a warning and false (never throw)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'preworkout-seeds-missing-'));
+    fixtureDirs.push(dir);
+    process.env.SEEDS_DIR = dir;
+
+    const client = openMemory();
+    await client.executeMultiple(
+      'CREATE TABLE exercises (id TEXT PRIMARY KEY, source TEXT NOT NULL)',
+    );
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    let message = '';
+    try {
+      await expect(seedExerciseLibrary(client)).resolves.toBe(false);
+      expect(warn).toHaveBeenCalledTimes(1);
+      message = String(warn.mock.calls[0]?.[0]);
+    } finally {
+      warn.mockRestore();
+    }
+    expect(message).toContain('seed files missing');
+    expect(message).toContain('exercises_calisthenics.sql');
+    expect(await countRows(client, 'exercises')).toBe(0);
+  });
 
   test('empty MIGRATIONS_DIR (backup scripts) applies no seeding', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'preworkout-seed-empty-'));

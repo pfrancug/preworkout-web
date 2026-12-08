@@ -6,9 +6,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { migrate, migrationChecksum } from './db.ts';
+import { migrate, migrationChecksum, openDatabase } from './db.ts';
 
 interface IMigrationRow {
   name: string;
@@ -205,6 +205,43 @@ describe('migrate (in-memory libsql only)', () => {
     ]);
   });
 
+  test('warns on stored checksum mismatch without failing or rewriting it', async () => {
+    const contents = 'CREATE TABLE first_table (id TEXT);';
+    useMigrations({
+      '001_first.sql': contents,
+      '002_add_checksum.sql':
+        'ALTER TABLE schema_migrations ADD COLUMN checksum TEXT;',
+    });
+    const client = openMemory();
+    await migrate(client);
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      // Matching checksums: no warning.
+      expect(await migrate(client)).toEqual([]);
+      expect(warn).not.toHaveBeenCalled();
+
+      // Tamper with the stored checksum; the next startup must warn by
+      // migration name, apply nothing, and leave the stored value alone.
+      await client.execute({
+        sql: 'UPDATE schema_migrations SET checksum = ? WHERE name = ?',
+        args: ['tampered-checksum', '001_first.sql'],
+      });
+
+      expect(await migrate(client)).toEqual([]);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]?.[0])).toContain('001_first.sql');
+      expect(String(warn.mock.calls[0]?.[0])).toContain('checksum mismatch');
+
+      const rows = await migrationRows(client);
+      expect(rows.find((row) => row.name === '001_first.sql')?.checksum).toBe(
+        'tampered-checksum',
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   test('repairs the legacy schema_migrations shape (real 028 migration)', async () => {
     const repair = readFileSync(
       fileURLToPath(
@@ -257,5 +294,32 @@ describe('migrate (in-memory libsql only)', () => {
     expect(rows[1].checksum).toBe(sha256(repair));
     expect(rows[2].checksum).toBeNull();
     expect(rows[2].applied_at).toMatch(TIMESTAMP);
+  });
+});
+
+describe('openDatabase(":memory:")', () => {
+  test('opens an in-memory database through the local client branch', async () => {
+    useMigrations({
+      '001_first.sql': 'CREATE TABLE first_table (id TEXT);',
+    });
+    const savedDatabaseUrl = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = ':memory:';
+    let opened: Awaited<ReturnType<typeof openDatabase>> | undefined;
+    try {
+      opened = await openDatabase();
+      databases.push(opened.client);
+
+      expect(opened.path).toBe(':memory:');
+      expect(opened.applied).toEqual(['001_first.sql']);
+      expect(opened.seededLibrary).toBe(false);
+      expect(await hasTable(opened.client, 'first_table')).toBe(true);
+    } finally {
+      opened?.client.close();
+      if (savedDatabaseUrl === undefined) {
+        delete process.env.DATABASE_URL;
+      } else {
+        process.env.DATABASE_URL = savedDatabaseUrl;
+      }
+    }
   });
 });

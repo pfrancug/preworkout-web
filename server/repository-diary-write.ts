@@ -291,10 +291,11 @@ const upsertDiaryEntryTx = async (
 };
 
 export const upsertDiaryEntry = async (
-  client: Executor,
+  client: Client,
   personId: string,
   patch: IDiaryPatch,
-): Promise<IRowData> => await upsertDiaryEntryTx(client, personId, patch);
+): Promise<IRowData> =>
+  withWriteTx(client, (tx) => upsertDiaryEntryTx(tx, personId, patch));
 
 /** Save many diary patches in one transaction (Health import / outbox batch). */
 export const upsertDiaryEntries = async (

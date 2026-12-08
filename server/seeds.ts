@@ -83,16 +83,24 @@ export const seedExerciseLibrary = async (client: Client): Promise<boolean> => {
     return false;
   }
   const dir = seedsDir();
-  const files = EXERCISE_LIBRARY_SEED_FILES.map((file) => {
-    const path = resolve(dir, file);
-    if (!existsSync(path)) {
-      throw new Error(
-        `exercise library seed file missing: ${path} (set SEEDS_DIR to the db/seeds directory)`,
-      );
-    }
+  const missing = EXERCISE_LIBRARY_SEED_FILES.filter(
+    (file) => !existsSync(resolve(dir, file)),
+  );
+  if (missing.length > 0) {
+    // Cold start must never crash on missing seed files (e.g. a bundle
+    // without db/seeds): degrade to an unseeded library with a clear
+    // warning. Fresh databases still seed via migrations 003/009 today.
+    console.warn(
+      `[seeds] exercise library seed files missing in ${dir}: ${missing.join(', ')}; ` +
+        'skipping first-boot seeding (set SEEDS_DIR to the db/seeds directory)',
+    );
 
-    return { file, sql: readFileSync(path, 'utf8') };
-  });
+    return false;
+  }
+  const files = EXERCISE_LIBRARY_SEED_FILES.map((file) => ({
+    file,
+    sql: readFileSync(resolve(dir, file), 'utf8'),
+  }));
 
   await withWriteTx(client, async (tx) => {
     for (const { sql } of files) {

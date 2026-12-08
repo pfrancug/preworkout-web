@@ -87,9 +87,9 @@ const authSecret = (): string => process.env.SESSION_SECRET?.trim() || '';
 
 /**
  * Rejects obviously weak/short SESSION_SECRET values at startup (an unset
- * secret stays allowed: local dev without Apple config needs none). Key
- * derivation is intentionally unchanged; moving it to a KDF is a separate
- * migration decision because stored ciphertexts depend on the current scheme.
+ * secret stays allowed: local dev without Apple config needs none). Stored
+ * Apple refresh tokens are encrypted with HKDF-SHA256-derived keys (v2
+ * envelope in `apple.ts`, with dual-read of legacy `g1.` ciphertexts).
  */
 const assertStrongSessionSecret = (): void => {
   const secret = authSecret();

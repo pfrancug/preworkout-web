@@ -109,6 +109,27 @@ export const migrate = async (client: Client): Promise<string[]> => {
         );
       }
     }
+
+    // Warn (never fail, never rewrite) when an already-applied migration's
+    // stored checksum differs from the repo file: the migration body on
+    // disk no longer matches what was applied. NULL rows were backfilled
+    // above, so only genuine mismatches remain here.
+    const stored = await queryAll<{ name: string; checksum: string }>(
+      client,
+      'SELECT name, checksum FROM schema_migrations WHERE checksum IS NOT NULL ORDER BY name',
+    );
+    for (const row of stored) {
+      if (!files.includes(row.name)) {
+        continue;
+      }
+      const computed = migrationChecksum(readFileSync(resolve(dir, row.name)));
+      if (computed !== row.checksum) {
+        console.warn(
+          `[migrations] checksum mismatch for ${row.name}: stored ${row.checksum} != computed ${computed}; ` +
+            'the migration file differs from the applied migration (left unchanged)',
+        );
+      }
+    }
   }
 
   return newlyApplied;

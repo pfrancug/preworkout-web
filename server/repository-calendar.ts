@@ -6,10 +6,17 @@ import type {
   ICalendarNotes,
 } from '../shared/types.ts';
 import type { Executor } from './repository-db.ts';
+import type { Client } from '@libsql/client';
 
 import { randomUUID } from 'node:crypto';
 
-import { now, queryAll, queryOne, runSql } from './repository-db.ts';
+import {
+  now,
+  queryAll,
+  queryOne,
+  runSql,
+  withWriteTx,
+} from './repository-db.ts';
 import { calendarContentHash, normalizeClientUuid } from './syncConflict.ts';
 
 // Calendar entries
@@ -158,7 +165,7 @@ const getEntryRow = async (
  *   with sync_conflict_at instead of overwriting.
  * Without a client UUID the legacy server-generated id is used.
  */
-export const createCalendarEntry = async (
+const createCalendarEntryTx = async (
   client: Executor,
   personId: string,
   date: string,
@@ -266,6 +273,19 @@ export const createCalendarEntry = async (
 
   return saved ? toEntry(saved) : entry;
 };
+
+/**
+ * Check-then-insert-then-flag must be atomic: two concurrent divergent
+ * pushes for the same client UUID would otherwise race past the duplicate
+ * check and collide on the PK instead of flagging a sync conflict.
+ */
+export const createCalendarEntry = async (
+  client: Client,
+  personId: string,
+  date: string,
+  data: Omit<ICalendarEntry, 'id'> & { id?: string },
+): Promise<ICalendarEntry> =>
+  withWriteTx(client, (tx) => createCalendarEntryTx(tx, personId, date, data));
 
 export const updateCalendarEntry = async (
   client: Executor,

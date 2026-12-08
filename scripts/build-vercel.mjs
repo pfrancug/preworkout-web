@@ -3,7 +3,7 @@
  * Writes a Build Output API v3 tree to `.vercel/output/`:
  *   static/              Vite SPA (built with VITE_AI_ENABLED=false)
  *   functions/api.func/  the Hono API (server/vercel.ts bundled by esbuild)
- *                        + db/migrations + server/ai/coach-notes. The remote
+ *                        + db/migrations + db/seeds + server/ai/coach-notes. The remote
  *                        DB client is `@libsql/client/http` (pure JS, bundled);
  *                        the main `@libsql/client` node entry stays external
  *                        and is only reached by a lazy dynamic import in the
@@ -96,16 +96,36 @@ await build({
 // 003/009: 017 is not seed-only (it adds the muscles_primary column) and the
 // row-dependent 012 alias updates sit between 009 and 017 in migrate order.
 // A fresh production DB therefore gets the library from migrate-on-startup
-// exactly as before. The canonical seeds in db/seeds/ are the same rows in
-// idempotent form for first boots whose migration set lacks the seed
-// INSERTs; shipping them here too would duplicate ~1.6 MB for no gain, so
-// they stay out of the Vercel bundle (see docs/setup.md).
+// exactly as before. The canonical seeds in db/seeds/ ship too (as
+// `seeds/`, resolved via SEEDS_DIR in server/vercel.ts on Vercel): they are
+// the same rows in idempotent form for first boots whose migration set
+// lacks the seed INSERTs, and first-boot seeding must never crash a cold
+// start because the files are absent from the bundle.
 cpSync(join(root, 'db', 'migrations'), join(func, 'migrations'), {
+  recursive: true,
+});
+cpSync(join(root, 'db', 'seeds'), join(func, 'seeds'), {
   recursive: true,
 });
 cpSync(join(root, 'server', 'ai', 'coach-notes'), join(func, 'coach-notes'), {
   recursive: true,
 });
+
+// The first-boot seeder reads these at runtime; a bundle change must not
+// lose them silently.
+for (const seedFile of [
+  'exercises_calisthenics.sql',
+  'exercises_gym.sql',
+  'exercises_aliases.sql',
+  'exercises_muscles_primary.sql',
+]) {
+  const copied = join(func, 'seeds', seedFile);
+  if (!existsSync(copied) || statSync(copied).size === 0) {
+    throw new Error(
+      `db/seeds/${seedFile} missing or empty in the Vercel function bundle`,
+    );
+  }
+}
 
 // The AI reads these notes at runtime; a bundle change must not lose them silently.
 for (const topic of ['progressions', 'periodization', 'nutrition']) {
@@ -122,7 +142,7 @@ writeFileSync(
   JSON.stringify(
     {
       handler: 'index.mjs',
-      includeFiles: ['coach-notes/**', 'migrations/**'],
+      includeFiles: ['coach-notes/**', 'migrations/**', 'seeds/**'],
       launcherType: 'Nodejs',
       maxDuration: 300, // Hobby Fluid compute max (chat + tools can exceed 60s)
       // Turso primary is aws-eu-central-1; pin next to it (and to PL users).

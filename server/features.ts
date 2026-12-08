@@ -8,7 +8,7 @@
 import type { MiddlewareHandler } from 'hono';
 
 export const aiEnabled = (): boolean =>
-  (process.env.AI_ENABLED ?? 'false').trim().toLowerCase() !== 'false';
+  process.env.AI_ENABLED?.trim().toLowerCase() === 'true';
 
 /** `/api/ai/...`, `/api/people/:id/ai/...`, `/api/people/:id/plans/:id/ai/...`, `/api/system`. */
 const AI_PATH = /^\/api\/(?:system$|(?:.*\/)?ai(?:\/|$))/;

@@ -17,8 +17,8 @@ import { createApp } from './app.ts';
 import { openDatabase } from './db.ts';
 
 process.env.AI_ENABLED ??= 'false';
-process.env.DB_DRIVER ??= 'libsql';
 process.env.MIGRATIONS_DIR ??= join(import.meta.dirname, 'migrations');
+process.env.SEEDS_DIR ??= join(import.meta.dirname, 'seeds');
 
 type Listener = ReturnType<typeof getRequestListener>;
 
