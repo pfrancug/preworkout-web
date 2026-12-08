@@ -30,6 +30,9 @@ jobs:
       - name: Lint
         run: npm run lint:check
 
+      - name: Test
+        run: npm run test
+
       - name: Build
         run: npm run build
 
@@ -46,9 +49,14 @@ jobs:
         id: vercel-token
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
           if [ -z "$VERCEL_TOKEN" ]; then
-            echo "::warning::VERCEL_TOKEN secret is not set; skipping production deploy."
+            if [ "$REF_TYPE" = "tag" ]; then
+              echo "::error::VERCEL_TOKEN secret is not set; a tag push must deploy to production. Failing here so no GitHub Release is published without a deploy."
+              exit 1
+            fi
+            echo "::warning::VERCEL_TOKEN secret is not set; skipping production deploy (non-tag ref)."
             echo "has_token=false" >> "$GITHUB_OUTPUT"
           else
             echo "has_token=true" >> "$GITHUB_OUTPUT"

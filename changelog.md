@@ -5,7 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-08
+
+### Added
+
+- Sync foundations for diary and calendar entries (W10): identical content arriving from two devices deduplicates to one record, and divergent content keeps both records with an explicit conflict marker instead of silently overwriting, plus a conflict-resolution endpoint to settle flagged conflicts.
+- First-boot seeding of the exercise library from canonical seed files when a fresh database has no library yet; existing libraries are detected and left untouched.
+- Per-person exercise collections, stored with the person's data.
+- The API is also reachable under the `/api/v1` prefix, serving the same endpoints as `/api`.
+- Rate limiting on the public sign-in and remote-access endpoints, improved loading states, accessible controls, and phone adaptation across the app.
+- An automated Vitest test suite (144 tests in 15 files) covering migrations, sync conflicts, seeds and training paths, run as part of the release gates.
+- Weekly Dependabot dependency updates.
+
+### Changed
+
+- Production deploys only from version tags `v*.*.*` through the release workflow (gates, build, production deploy, then the GitHub Release); pushes to `main` no longer create a production deployment.
+- Local development binds to loopback by default: phone access over the local network requires the explicit `PREWORKOUT_LAN=1` opt-in, and the local owner bypass applies only to loopback (or Vite-proxied) requests or processes started with that opt-in.
+- The server data layer uses direct async libSQL against the Turso primary (the embedded replica remains opt-in), after splitting the database, OAuth, repository, chat and live-workout modules behind facades with no intended behaviour change.
+- Encrypted Apple refresh tokens use HKDF-SHA256 key derivation, with dual-read of legacy ciphertexts so existing sessions keep working without a forced sign-out.
+- AI stays off by default everywhere (local defaults equal production: off), with all AI routes mounted through a single gated point; training plans remain gated as before.
+- Dependency versions are pinned exactly, Node 26 and npm 12 are required, and the release gates run on Node 26; dependencies were updated (lucide-react, recharts, react-router-dom, FullCalendar, esbuild, GitHub Actions).
+- The unused workouts export endpoint was removed.
+
+### Fixed
+
+- The linked plan day is now always persisted when a workout is saved, independently of the plans gate.
+- An in-progress web live workout draft stays on the device and is no longer persisted to the server before an explicit save.
+- Migration integrity: applied migrations record content checksums, so the applied set can be verified against the migration files.
 
 ## [0.1.0] - 2026-12-06
 
