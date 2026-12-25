@@ -4,6 +4,7 @@ import type { Client } from '@libsql/client';
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
+import { deletePeopleRows } from './person-data.ts';
 import { queryAll, queryOne, runSql, withWriteTx } from './sql.ts';
 
 /** Account that owns all data from before accounts existed. */
@@ -218,23 +219,7 @@ export const deleteSession = async (
 
 // Account deletion
 
-/** Tables reached through people.id (deleted explicitly: the Turso primary may not cascade). */
-const PERSON_TABLES = [
-  'workout_sources',
-  'ai_jobs',
-  'ai_reports',
-  'plan_proposals',
-  'drafts',
-  'nutrition_goal_history',
-  'nutrition_goals',
-  'chat_messages',
-  'calendar_notes',
-  'calendar_entries',
-  'activity_categories',
-  'diary_entries',
-];
-
-/** Deletes an account and everything it owns (profiles, logs, custom exercises, sessions). */
+/** Deletes an account and everything it owns (profiles, logs, Health data, custom exercises, sessions). */
 export const deleteUserData = async (
   client: Client,
   userId: string,
@@ -247,53 +232,10 @@ export const deleteUserData = async (
         [userId],
       )
     ).map((p) => p.id);
-    for (const personId of people) {
-      await runSql(
-        tx,
-        `DELETE FROM workout_sets WHERE workout_exercise_id IN (
-           SELECT we.id FROM workout_exercises we
-           JOIN workout_sessions ws ON ws.id = we.session_id WHERE ws.person_id = ?)`,
-        [personId],
-      );
-      await runSql(
-        tx,
-        `DELETE FROM workout_exercises WHERE session_id IN (
-           SELECT id FROM workout_sessions WHERE person_id = ?)`,
-        [personId],
-      );
-      await runSql(tx, 'DELETE FROM workout_sessions WHERE person_id = ?', [
-        personId,
-      ]);
-      await runSql(tx, 'DELETE FROM plan_proposals WHERE person_id = ?', [
-        personId,
-      ]);
-      await runSql(
-        tx,
-        `DELETE FROM plan_exercises WHERE day_id IN (
-           SELECT d.id FROM plan_days d JOIN training_plans p ON p.id = d.plan_id
-           WHERE p.person_id = ?)`,
-        [personId],
-      );
-      await runSql(
-        tx,
-        `DELETE FROM plan_days WHERE plan_id IN (
-           SELECT id FROM training_plans WHERE person_id = ?)`,
-        [personId],
-      );
-      await runSql(tx, 'DELETE FROM training_plans WHERE person_id = ?', [
-        personId,
-      ]);
-    }
-    // The person row goes first: workout_sources rows may only be deleted
-    // once their person (or workout) is gone (trigger in 014).
-    await runSql(tx, 'DELETE FROM people WHERE user_id = ?', [userId]);
-    for (const personId of people) {
-      for (const table of PERSON_TABLES) {
-        await runSql(tx, `DELETE FROM ${table} WHERE person_id = ?`, [
-          personId,
-        ]);
-      }
-    }
+    await deletePeopleRows(tx, people);
+    await runSql(tx, 'DELETE FROM user_hidden_exercises WHERE user_id = ?', [
+      userId,
+    ]);
     await runSql(tx, 'DELETE FROM exercises WHERE user_id = ?', [userId]);
     await runSql(tx, 'DELETE FROM user_preferences WHERE user_id = ?', [
       userId,

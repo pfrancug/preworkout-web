@@ -184,6 +184,7 @@
     "scopeTitle": "Dostęp tylko do odczytu:",
     "scopeWorkouts": "historia treningów",
     "scopeDiary": "sumy z dziennika żywieniowego i waga",
+    "scopeHealth": "dane zsynchronizowane z Apple Health: waga, żywienie, kroki i treningi (z tętnem i dystansem)",
     "scopeGoals": "cele i podstawowe dane profilu",
     "scopeExercises": "biblioteka ćwiczeń",
     "readOnly": "Aplikacja nie może niczego zmieniać ani usuwać i widzi tylko Twoje konto.",

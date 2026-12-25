@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `POST /api/exercises` accepts an optional `clientId` used as the exercise id, so a repeated offline create returns the existing exercise instead of a duplicate.
+
+### Changed
+
+- Diary patches that fill different fields of the same day merge into one record instead of being flagged as a sync conflict.
+- The privacy policy and the AI app consent screen describe Apple Health data, app diagnostics and AI app access in full.
+
+### Fixed
+
+- The calendar opens in iOS 0.2.0 for accounts without saved activity categories: the server saves the default ones on the first read instead of answering `null`.
+- A stored birth date that is outside the accepted age range no longer blocks saving the rest of the profile.
+- Account deletion explicitly removes synced Apple Health data and hidden exercises, and logs every failed Apple token revocation.
+- Deleting a person explicitly removes all their data instead of relying on database cascades.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added

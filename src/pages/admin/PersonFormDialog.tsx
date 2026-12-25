@@ -51,9 +51,11 @@ export const PersonFormDialog = ({
   const [isSaving, setIsSaving] = useState(false);
 
   const isEdit = !!person;
-  const birthDateIssue = values.birthDate
-    ? birthDateError(values.birthDate)
-    : null;
+  // An unchanged stored date never blocks saving the other fields.
+  const birthDateIssue =
+    values.birthDate && values.birthDate !== person?.birthDate
+      ? birthDateError(values.birthDate)
+      : null;
   const canSave =
     values.name.trim().length > 0 && !isSaving && birthDateIssue === null;
   const computedAge = values.birthDate

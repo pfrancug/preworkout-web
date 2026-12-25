@@ -101,6 +101,60 @@ const applyDiaryPatch = (
   return { ...row, content_hash: rowContentHash(row) };
 };
 
+/**
+ * Drops "not entered" values from a patch by a client that did not know the
+ * day already has a row: null / false there is a default, not a clear.
+ */
+const withoutEmptyFields = (patch: IDiaryPatch): IDiaryPatch => {
+  const filled: IDiaryPatch = { ...patch };
+  for (const field of [
+    'weight',
+    'healthWeight',
+    'kcal',
+    'protein',
+    'fat',
+    'carbs',
+  ] as const) {
+    if (filled[field] === null) {
+      delete filled[field];
+    }
+  }
+  if (filled.completed === false) {
+    delete filled.completed;
+  }
+
+  return filled;
+};
+
+/** `source: 'app'` describes the weight; without one it must not touch it. */
+const withoutIdleSource = (patch: IDiaryPatch): IDiaryPatch => {
+  if (patch.source !== 'app' || patch.weight !== undefined) {
+    return patch;
+  }
+  const rest: IDiaryPatch = { ...patch };
+  delete rest.source;
+
+  return rest;
+};
+
+/** True when no value stored in `current` is lost or changed in `merged`. */
+const keepsStoredValues = (current: DiaryRow, merged: DiaryRow): boolean => {
+  // An app weight goes beside a Health weight, which stays in health_weight.
+  const weightKept =
+    current.weight === null ||
+    merged.weight === current.weight ||
+    (current.source === 'health' && merged.health_weight === current.weight);
+
+  return (
+    weightKept &&
+    current.date === merged.date &&
+    !(current.completed === 1 && merged.completed === 0) &&
+    (['health_weight', 'kcal', 'protein', 'fat', 'carbs'] as const).every(
+      (field) => current[field] === null || merged[field] === current[field],
+    )
+  );
+};
+
 const writeDiaryRow = async (
   exec: Executor,
   personId: string,
@@ -186,6 +240,8 @@ const saveAndReturn = async (
  * of the client UUID when one is supplied:
  * - same client UUID + identical content hash: no-op, existing row returned
  *   (updated_at untouched);
+ * - a patch that only fills fields the stored row has empty (e.g. weight on a
+ *   day with nutrition) merges into that row: nothing is lost, so no conflict;
  * - same client UUID but different content, or a new client UUID for a date
  *   that already has divergent content: BOTH rows are kept (new integer id)
  *   and both are flagged with sync_conflict_at instead of overwriting;
@@ -218,6 +274,16 @@ const upsertDiaryEntryTx = async (
     if (duplicate) {
       return toDiary(duplicate);
     }
+    if (byUuid.length === 1) {
+      const merged = applyDiaryPatch(
+        base,
+        withoutIdleSource({ ...patch, clientUuid }),
+        base.id,
+      );
+      if (keepsStoredValues(base, merged)) {
+        return await saveAndReturn(exec, personId, merged);
+      }
+    }
     const stamp = now();
     const row: DiaryRow = {
       ...prospective,
@@ -242,8 +308,9 @@ const upsertDiaryEntryTx = async (
   const current = byId ?? (await getDiaryRowByDate(exec, personId, date));
 
   // A new client UUID claiming an already-logged date is a distinct record
-  // from another device: identical content deduplicates, divergent content
-  // keeps both rows and flags the conflict (person+date identity).
+  // from another device: identical content deduplicates, non-overlapping
+  // fields merge, divergent content keeps both rows and flags the conflict
+  // (person+date identity).
   if (clientUuid && current && !byId) {
     const prospective = applyDiaryPatch(
       undefined,
@@ -256,6 +323,26 @@ const upsertDiaryEntryTx = async (
     );
     if (duplicate) {
       return toDiary(duplicate);
+    }
+    // Days already holding several rows are left to conflict resolution.
+    if (sameDateRows.length === 1) {
+      const merged = applyDiaryPatch(
+        current,
+        withoutIdleSource(
+          withoutEmptyFields({
+            ...patch,
+            date,
+            clientUuid: current.client_uuid ?? clientUuid,
+          }),
+        ),
+        current.id,
+      );
+      if (keepsStoredValues(current, merged)) {
+        // A replay of an already merged patch changes nothing: no write.
+        return rowContentHash(current) === merged.content_hash
+          ? toDiary(current)
+          : await saveAndReturn(exec, personId, merged);
+      }
     }
     const stamp = now();
     const saved = await saveAndReturn(exec, personId, {

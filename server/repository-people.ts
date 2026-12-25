@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 
 import { resolveAge, saneLegacyAge } from '../shared/age.ts';
 import { EXERCISE_DATASETS } from '../shared/exerciseTokens.ts';
+import { deletePeopleRows } from './person-data.ts';
 import {
   now,
   queryAll,
@@ -284,14 +285,21 @@ export const updatePerson = async (
   return await getPerson(client, personId);
 };
 
-/** Deletes a non-owner person; their data goes with them (ON DELETE CASCADE). */
+/** Deletes a non-owner person with all their data. */
 export const deletePerson = async (
-  client: Executor,
+  client: Client,
   personId: string,
 ): Promise<void> => {
-  await runSql(client, 'DELETE FROM people WHERE id = ? AND is_owner = 0', [
-    personId,
-  ]);
+  await withWriteTx(client, async (tx) => {
+    const person = await queryOne(
+      tx,
+      'SELECT 1 FROM people WHERE id = ? AND is_owner = 0',
+      [personId],
+    );
+    if (person) {
+      await deletePeopleRows(tx, [personId]);
+    }
+  });
 };
 
 interface PersonRow {

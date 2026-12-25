@@ -22,6 +22,7 @@
  *                                   -> { token, expiresAt, user }
  *   DELETE /api/auth/account        { confirm: true, authorizationCode? } -> 204
  */
+import type { IUserRow } from './users.ts';
 import type { Client } from '@libsql/client';
 import type { Context, Hono, MiddlewareHandler } from 'hono';
 
@@ -287,6 +288,61 @@ export const createAuth = (client: Client, options: IAuthOptions = {}) => {
     } catch (err) {
       // Only needed to revoke on account deletion; sign-in still succeeds.
       console.error('Apple code exchange failed', err);
+    }
+  };
+
+  /**
+   * Revokes the account's Apple tokens before deletion: one from a fresh
+   * authorization code (native app) and the one stored at sign-in. Deletion
+   * goes on when this fails, so every failure is logged (no token values).
+   */
+  const revokeAppleAccess = async (
+    user: IUserRow,
+    authorizationCode: string,
+  ): Promise<void> => {
+    const fail = (reason: string, err?: unknown) =>
+      console.error(
+        `Apple token revocation failed for account ${user.id}: ${reason}`,
+        ...(err === undefined ? [] : [err]),
+      );
+    if (!appleKeyConfigured()) {
+      fail('Sign in with Apple key is not configured');
+
+      return;
+    }
+    const tokens: { refresh: string; clientId: string }[] = [];
+    const bundleId = appleConfig().bundleId;
+    if (authorizationCode && bundleId) {
+      try {
+        const refresh = await exchangeAppleCode(authorizationCode, bundleId);
+        if (refresh) {
+          tokens.push({ refresh, clientId: bundleId });
+        } else {
+          fail('no refresh token for the authorization code');
+        }
+      } catch (err) {
+        fail('authorization code exchange', err);
+      }
+    }
+    if (user.apple_refresh_token) {
+      const refresh = authSecret()
+        ? decryptSecret(user.apple_refresh_token, authSecret())
+        : null;
+      if (refresh && user.apple_client_id) {
+        tokens.push({ refresh, clientId: user.apple_client_id });
+      } else {
+        fail('stored refresh token is unreadable');
+      }
+    }
+    if (tokens.length === 0) {
+      fail('no token to revoke');
+    }
+    for (const { refresh, clientId } of tokens) {
+      try {
+        await revokeAppleToken(refresh, clientId);
+      } catch (err) {
+        fail('revoke request', err);
+      }
     }
   };
 
@@ -619,25 +675,13 @@ export const createAuth = (client: Client, options: IAuthOptions = {}) => {
       if (body?.confirm !== true) {
         return c.json({ error: 'confirm: true required' }, 400);
       }
-      if (appleKeyConfigured()) {
-        try {
-          let refresh =
-            user.apple_refresh_token && authSecret()
-              ? decryptSecret(user.apple_refresh_token, authSecret())
-              : null;
-          let clientId = user.apple_client_id ?? '';
-          if (!refresh && typeof body.authorizationCode === 'string') {
-            clientId = appleConfig().bundleId;
-            refresh = clientId
-              ? await exchangeAppleCode(body.authorizationCode, clientId)
-              : null;
-          }
-          if (refresh && clientId) {
-            await revokeAppleToken(refresh, clientId);
-          }
-        } catch (err) {
-          console.error('Apple revoke failed', err);
-        }
+      if (user.apple_sub) {
+        await revokeAppleAccess(
+          user,
+          typeof body.authorizationCode === 'string'
+            ? body.authorizationCode
+            : '',
+        );
       }
       await deleteUserData(client, user.id);
       deleteCookie(c, COOKIE, { path: '/' });

@@ -68,9 +68,11 @@ export const ProfileSettingsPage = () => {
   };
 
   const today = isoToday();
-  const birthDateIssue = formData.birthDate
-    ? birthDateError(formData.birthDate)
-    : null;
+  // An unchanged stored date never blocks saving the other fields.
+  const birthDateIssue =
+    formData.birthDate && formData.birthDate !== settings.birthDate
+      ? birthDateError(formData.birthDate)
+      : null;
   const computedAge = formData.birthDate
     ? ageFromBirthDate(formData.birthDate)
     : null;

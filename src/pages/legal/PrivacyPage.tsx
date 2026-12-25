@@ -39,6 +39,10 @@ export const PrivacyPage = () => {
         <p>{t('legal.privacy.healthBody')}</p>
       </LegalSection>
 
+      <LegalSection title={t('legal.privacy.diagnosticsTitle')}>
+        <p>{t('legal.privacy.diagnosticsBody')}</p>
+      </LegalSection>
+
       <LegalSection title={t('legal.privacy.noAdsTitle')}>
         <p>{t('legal.privacy.noAdsBody')}</p>
       </LegalSection>

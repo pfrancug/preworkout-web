@@ -16,6 +16,7 @@ import { Hono as HonoApp } from 'hono';
 
 import {
   exerciseAliasesSchema,
+  exerciseCreateSchema,
   exerciseHiddenSchema,
   exerciseInputSchema,
   planInputSchema,
@@ -142,11 +143,25 @@ export const createExerciseRoutes = (client: Client) => {
   });
 
   app.post('/exercises', async (c) => {
-    const parsed = await parseBody(c, exerciseInputSchema);
+    const parsed = await parseBody(c, exerciseCreateSchema);
     if ('response' in parsed) {
       return parsed.response;
     }
-    const { prevExerciseId, nextExerciseId } = parsed.data;
+    const { clientId, ...input } = parsed.data;
+    const idTaken = () => c.json({ error: 'clientId is already in use' }, 409);
+    // A replayed create returns the stored exercise before any other check:
+    // its name or links may have changed since the first attempt.
+    if (clientId) {
+      const existing = await exercisesRepo.findByClientId(
+        client,
+        c.get('userId'),
+        clientId,
+      );
+      if (existing) {
+        return existing === 'taken' ? idTaken() : c.json(existing);
+      }
+    }
+    const { prevExerciseId, nextExerciseId } = input;
     const missing = await exercisesRepo.missingExerciseIds(
       client,
       c.get('userId'),
@@ -159,19 +174,22 @@ export const createExerciseRoutes = (client: Client) => {
     const owner = await exercisesRepo.findNameOwner(
       client,
       c.get('userId'),
-      parsed.data.name,
+      input.name,
     );
     if (owner?.asAlias) {
       return c.json(
-        { error: `"${parsed.data.name}" is already an alias of ${owner.name}` },
+        { error: `"${input.name}" is already an alias of ${owner.name}` },
         409,
       );
     }
-
-    return c.json(
-      await exercisesRepo.createExercise(client, c.get('userId'), parsed.data),
-      201,
+    const created = await exercisesRepo.createExercise(
+      client,
+      c.get('userId'),
+      input,
+      clientId,
     );
+
+    return created === 'taken' ? idTaken() : c.json(created, 201);
   });
 
   app.put('/exercises/:id', async (c) => {

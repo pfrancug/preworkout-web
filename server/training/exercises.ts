@@ -256,23 +256,52 @@ const exerciseParams = (input: IExerciseInput) => {
   };
 };
 
+/**
+ * Looks up a client-chosen exercise id: the account's own exercise (also a
+ * soft-deleted one, so a replayed create never brings it back), 'taken' when
+ * the id belongs to someone else or the shared library, null when free.
+ */
+export const findByClientId = async (
+  client: Executor,
+  userId: string,
+  id: string,
+): Promise<IExercise | 'taken' | null> => {
+  const row = await queryOne<ExerciseRow & { user_id: string | null }>(
+    client,
+    'SELECT * FROM exercises WHERE id = ?',
+    [id],
+  );
+  if (!row) {
+    return null;
+  }
+
+  return row.user_id === userId ? toExercise(row) : 'taken';
+};
+
+/**
+ * Creates a custom exercise. With `clientId` it never overwrites an existing
+ * row: a concurrent replay gets the stored exercise, another account's id
+ * gives 'taken'.
+ */
 export const createExercise = async (
   client: Executor,
   userId: string,
   input: IExerciseInput,
-): Promise<IExercise> => {
-  const id = `custom-${randomUUID()}`;
+  clientId?: string | null,
+): Promise<IExercise | 'taken'> => {
+  const id = clientId ?? `custom-${randomUUID()}`;
   await runSql(
     client,
     `INSERT INTO exercises (id, name, modality, category, muscles, muscles_primary, equipment, family,
        difficulty, measurement, description, variants, prev_exercise_id, next_exercise_id,
        archived, source, is_custom, user_id)
      VALUES (@id, @name, @modality, @category, @muscles, @musclesPrimary, @equipment, @family, @difficulty,
-       @measurement, @description, @variants, @prev, @next, @archived, 'custom', 1, @userId)`,
+       @measurement, @description, @variants, @prev, @next, @archived, 'custom', 1, @userId)
+     ON CONFLICT(id) DO NOTHING`,
     { id, userId, ...exerciseParams(input) },
   );
 
-  return (await getExercise(client, id, userId)) as IExercise;
+  return (await findByClientId(client, userId, id)) ?? 'taken';
 };
 
 /** Null when missing or not editable by this account. */

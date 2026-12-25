@@ -72,6 +72,14 @@ export const exerciseInputSchema = z.object({
 
 export type IExerciseInput = z.infer<typeof exerciseInputSchema>;
 
+/** Id a client may choose for a new custom exercise (offline create, idempotent replay). */
+export const EXERCISE_CLIENT_ID_RE = /^custom-[0-9a-fA-F-]{36}$/;
+
+/** POST /api/exercises: the exercise plus an optional client-chosen id. */
+export const exerciseCreateSchema = exerciseInputSchema.extend({
+  clientId: z.string().regex(EXERCISE_CLIENT_ID_RE).nullish(),
+});
+
 /** PUT /api/exercises/:id/aliases (alternative names, matched like the name). */
 export const exerciseAliasesSchema = z.object({
   aliases: z.array(text(80).min(1)).max(30),

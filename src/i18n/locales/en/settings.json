@@ -184,6 +184,7 @@
     "scopeTitle": "Read-only access to:",
     "scopeWorkouts": "your workout history",
     "scopeDiary": "food diary totals and weight",
+    "scopeHealth": "data synced from Apple Health: weight, nutrition, steps and workouts (with heart rate and distance)",
     "scopeGoals": "goals and basic profile details",
     "scopeExercises": "the exercise library",
     "readOnly": "The app cannot change or delete anything, and sees only your account.",

@@ -91,6 +91,7 @@ export const OAuthConsentPage = () => {
               >
                 <li>{t('oauth.scopeWorkouts')}</li>
                 <li>{t('oauth.scopeDiary')}</li>
+                <li>{t('oauth.scopeHealth')}</li>
                 <li>{t('oauth.scopeGoals')}</li>
                 <li>{t('oauth.scopeExercises')}</li>
               </ul>

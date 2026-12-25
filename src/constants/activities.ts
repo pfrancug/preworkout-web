@@ -1,4 +1,3 @@
-import type { IActivityCategory } from '@lib/api';
 import type { TFunction } from 'i18next';
 
 import {
@@ -162,26 +161,7 @@ export const getIconComponent = (iconId: string) => {
   return ICON_MAP[iconId] ?? Dumbbell;
 };
 
-export const DEFAULT_CATEGORIES: IActivityCategory[] = [
-  {
-    id: 'run',
-    icon: 'footprints',
-    name: 'Run',
-    color: 'green',
-  },
-  {
-    id: 'workout',
-    icon: 'dumbbell',
-    name: 'Workout',
-    color: 'orange',
-  },
-  {
-    id: 'personal-training',
-    icon: 'heart-pulse',
-    name: 'Personal Training',
-    color: 'sky',
-  },
-];
+export { DEFAULT_CATEGORIES } from '../../shared/activities';
 
 // Stored names of the default categories above stay in the database as-is;
 // only the display name is localized, keyed by the stored value.

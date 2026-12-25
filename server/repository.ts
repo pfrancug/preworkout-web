@@ -6,6 +6,7 @@ import type {
 import type { Executor } from './repository-db.ts';
 import type { Client } from '@libsql/client';
 
+import { DEFAULT_CATEGORIES } from '../shared/activities.ts';
 import { insertEntry, saveCalendarNote } from './repository-calendar.ts';
 import {
   now,
@@ -79,7 +80,7 @@ interface CategoryRow {
   archived: number;
 }
 
-/** Returns null while categories were never saved (client seeds defaults). */
+/** Returns null while categories were never saved. */
 export const getCategories = async (
   client: Executor,
   personId: string,
@@ -129,6 +130,33 @@ const replaceCategoriesTx = async (
     'UPDATE people SET categories_initialized = 1, updated_at = ? WHERE id = ?',
     [now(), personId],
   );
+};
+
+/**
+ * Saves the default categories of a person who never had any, so reads never
+ * answer null (iOS 0.2.0 fails on it) and statistics can name the activities.
+ */
+export const seedCategories = async (
+  client: Client,
+  personId: string,
+): Promise<void> => {
+  const isNew = async (exec: Executor) =>
+    (
+      await queryOne<{ categories_initialized: number }>(
+        exec,
+        'SELECT categories_initialized FROM people WHERE id = ?',
+        [personId],
+      )
+    )?.categories_initialized === 0;
+  if (!(await isNew(client))) {
+    return;
+  }
+  await withWriteTx(client, async (tx) => {
+    // Checked again under the write lock: another client may have saved some.
+    if (await isNew(tx)) {
+      await replaceCategoriesTx(tx, personId, DEFAULT_CATEGORIES);
+    }
+  });
 };
 
 export const replaceCategories = async (

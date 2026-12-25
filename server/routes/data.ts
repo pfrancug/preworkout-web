@@ -56,6 +56,33 @@ const jsonBody = async (c: { req: { json: () => Promise<unknown> } }) =>
   c.req.json().catch(() => null);
 
 /**
+ * Validates a profile body. A birth date equal to the stored one is accepted
+ * even when a new one would not be (age limits), so that it cannot block
+ * saving the other fields.
+ */
+const parseProfile = async <T extends { birthDate?: string | null }>(
+  client: Client,
+  personId: string,
+  schema: z.ZodType<T>,
+  body: unknown,
+) => {
+  const parsed = schema.safeParse(body);
+  const birthDate = (body as { birthDate?: unknown } | null)?.birthDate;
+  if (parsed.success || typeof birthDate !== 'string' || !birthDate) {
+    return parsed;
+  }
+  if ((await repo.getPerson(client, personId))?.birthDate !== birthDate) {
+    return parsed;
+  }
+  const rest = schema.safeParse({ ...(body as object), birthDate: undefined });
+  if (rest.success) {
+    rest.data.birthDate = birthDate;
+  }
+
+  return rest;
+};
+
+/**
  * REST CRUD for the app data, all scoped to one person of the signed-in
  * account: `/api/people/:personId/...` (404 for another account's person).
  */
@@ -146,7 +173,12 @@ export const createDataRoutes = (
     return c.json(await repo.getPerson(client, personId));
   });
   person.patch('/', async (c) => {
-    const parsed = updatePersonInputSchema.safeParse(await jsonBody(c));
+    const parsed = await parseProfile(
+      client,
+      c.get('personId'),
+      updatePersonInputSchema,
+      await jsonBody(c),
+    );
     if (!parsed.success) {
       return c.json({ error: errorMessageOf(parsed.error) }, 400);
     }
@@ -175,7 +207,12 @@ export const createDataRoutes = (
     return c.json(await repo.getSettings(client, personId));
   });
   person.put('/settings', async (c) => {
-    const parsed = userSettingsSchema.safeParse(await jsonBody(c));
+    const parsed = await parseProfile(
+      client,
+      c.get('personId'),
+      userSettingsSchema,
+      await jsonBody(c),
+    );
     if (!parsed.success) {
       return c.json({ error: errorMessageOf(parsed.error) }, 400);
     }
@@ -293,6 +330,8 @@ export const createDataRoutes = (
   // Activity categories
   person.get('/categories', async (c) => {
     const personId = c.get('personId');
+    // Before the ETag: seeding changes it, so a cached null is not reused.
+    await retryIfBusy(() => repo.seedCategories(client, personId));
     const fresh = ifFresh(c, await categoriesStamp(client, personId));
     if (fresh) {
       return fresh;

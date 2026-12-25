@@ -524,6 +524,109 @@ describe('repository (direct async libsql client)', () => {
     expect(await getDiary(client, person.id)).toHaveLength(3);
   });
 
+  test('diary sync: non-overlapping fields for one date merge, either order', async () => {
+    const { client } = opened!;
+    const person = await createPerson(client, 'user-1', { name: 'A' });
+    const weight = (date: string) => ({
+      clientUuid: `w-${date}`,
+      date,
+      weight: 80,
+      source: 'app' as const,
+    });
+    // Shipped iOS builds always send all four macros, null when empty.
+    const nutrition = (date: string) => ({
+      clientUuid: `n-${date}`,
+      date,
+      kcal: 2000,
+      protein: 150,
+      fat: null,
+      carbs: null,
+    });
+
+    for (const [date, first, second] of [
+      ['2026-05-01', weight, nutrition],
+      ['2026-05-02', nutrition, weight],
+    ] as const) {
+      const a = await upsertDiaryEntry(client, person.id, first(date));
+      const b = await upsertDiaryEntry(client, person.id, second(date));
+      expect(b).toMatchObject({
+        id: a.id,
+        weight: 80,
+        source: 'app',
+        kcal: 2000,
+        protein: 150,
+      });
+      expect(b.syncConflictAt).toBeUndefined();
+
+      // Outbox replays of both bodies change nothing.
+      for (const body of [first(date), second(date)]) {
+        const replay = await upsertDiaryEntry(client, person.id, body);
+        expect(replay.id).toBe(a.id);
+        expect(replay.updatedAt).toBe(b.updatedAt);
+      }
+    }
+    expect(await getDiary(client, person.id)).toHaveLength(2);
+  });
+
+  test('diary sync: same client UUID adds fields, but a changed or cleared one conflicts', async () => {
+    const { client } = opened!;
+    const person = await createPerson(client, 'user-1', { name: 'A' });
+    const base = { clientUuid: 'u-1', date: '2026-05-03' };
+    const first = await upsertDiaryEntry(client, person.id, {
+      ...base,
+      weight: 80,
+    });
+    const added = await upsertDiaryEntry(client, person.id, {
+      ...base,
+      kcal: 2000,
+    });
+    expect(added).toMatchObject({ id: first.id, weight: 80, kcal: 2000 });
+    expect(added.syncConflictAt).toBeUndefined();
+
+    const cleared = await upsertDiaryEntry(client, person.id, {
+      ...base,
+      kcal: null,
+    });
+    expect(cleared.id).not.toBe(first.id);
+    expect(cleared.syncConflictAt).toEqual(expect.any(String));
+  });
+
+  test('diary sync: app weight joins a Health weight; a partly divergent patch conflicts', async () => {
+    const { client } = opened!;
+    const person = await createPerson(client, 'user-1', { name: 'A' });
+    const health = await upsertDiaryEntry(client, person.id, {
+      date: '2026-05-04',
+      weight: 79.5,
+      healthWeight: 79.5,
+      source: 'health',
+    });
+    const app = await upsertDiaryEntry(client, person.id, {
+      clientUuid: 'u-2',
+      date: '2026-05-04',
+      weight: 80,
+      source: 'app',
+    });
+    expect(app).toMatchObject({
+      id: health.id,
+      weight: 80,
+      healthWeight: 79.5,
+      source: 'app',
+    });
+    expect(app.syncConflictAt).toBeUndefined();
+
+    // New kcal, but a different weight: real divergence, nothing overwritten.
+    const divergent = await upsertDiaryEntry(client, person.id, {
+      clientUuid: 'u-3',
+      date: '2026-05-04',
+      weight: 82,
+      kcal: 1800,
+    });
+    expect(divergent.id).not.toBe(app.id);
+    const rows = await getDiary(client, person.id);
+    expect(rows.map((r) => r.weight)).toEqual([80, 82]);
+    expect(rows.every((r) => r.syncConflictAt)).toBe(true);
+  });
+
   test('diary soft delete: hidden by default, visible when requested', async () => {
     const { client } = opened!;
     const person = await createPerson(client, 'user-1', { name: 'A' });
