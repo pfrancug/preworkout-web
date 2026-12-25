@@ -17,11 +17,9 @@ const storePersonId = (personId: string) => {
   localStorage.setItem(ACTIVE_PERSON_STORAGE_KEY, personId);
 };
 
-/** Keep the requested id if that person exists, otherwise fall back to the account's own profile. */
-const resolvePersonId = (people: IPerson[], personId: string): string =>
-  people.some((p) => p.id === personId)
-    ? personId
-    : (people.find((p) => p.isOwner)?.id ?? people[0]?.id ?? OWNER_ID);
+/** An account is one person: always its own profile, whatever was stored before. */
+const ownerIdOf = (people: IPerson[]): string =>
+  people.find((p) => p.isOwner)?.id ?? people[0]?.id ?? OWNER_ID;
 
 export const ActivePersonProvider = ({ children }: { children: ReactNode }) => {
   const [people, setPeople] = useState<IPerson[]>(
@@ -32,12 +30,9 @@ export const ActivePersonProvider = ({ children }: { children: ReactNode }) => {
 
   const applyPeople = useCallback((loaded: IPerson[]) => {
     setPeople(loaded);
-    setActiveId((current) => {
-      const resolved = resolvePersonId(loaded, current);
-      storePersonId(resolved);
-
-      return resolved;
-    });
+    const ownerId = ownerIdOf(loaded);
+    storePersonId(ownerId);
+    setActiveId(ownerId);
   }, []);
 
   useEffect(() => {
@@ -67,15 +62,6 @@ export const ActivePersonProvider = ({ children }: { children: ReactNode }) => {
     applyPeople(await listPeople());
   }, [applyPeople]);
 
-  const setActivePersonId = useCallback(
-    (personId: string) => {
-      const resolved = resolvePersonId(people, personId);
-      storePersonId(resolved);
-      setActiveId(resolved);
-    },
-    [people],
-  );
-
   const reloadActivePerson = useCallback(() => {
     setRevision((r) => r + 1);
   }, []);
@@ -86,18 +72,10 @@ export const ActivePersonProvider = ({ children }: { children: ReactNode }) => {
       activePersonId,
       activePerson: people.find((p) => p.id === activePersonId) ?? null,
       revision,
-      setActivePersonId,
       refreshPeople,
       reloadActivePerson,
     }),
-    [
-      people,
-      activePersonId,
-      revision,
-      setActivePersonId,
-      refreshPeople,
-      reloadActivePerson,
-    ],
+    [people, activePersonId, revision, refreshPeople, reloadActivePerson],
   );
 
   return (

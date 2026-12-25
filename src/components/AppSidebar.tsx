@@ -1,5 +1,4 @@
 import { AiDisabledNotice } from '@components/ai/AiDisabledNotice';
-import { PersonSwitcher } from '@components/PersonSwitcher';
 import {
   Sidebar,
   SidebarContent,
@@ -35,7 +34,6 @@ import {
   Tags,
   Timer,
   User,
-  Users,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
@@ -198,10 +196,6 @@ export const AppSidebar = () => {
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
-
-          <SidebarMenuItem>
-            <PersonSwitcher />
-          </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
 
@@ -319,31 +313,6 @@ export const AppSidebar = () => {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <SidebarGroup>
-          <SidebarGroupLabel>{t('nav.administration')}</SidebarGroupLabel>
-
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  isActive={location.pathname === '/admin'}
-                  tooltip={t('nav.admin')}
-                >
-                  <Link
-                    onClick={() => isMobile && setOpenMobile(false)}
-                    to={'/admin'}
-                  >
-                    <Users />
-
-                    <span>{t('nav.admin')}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

@@ -1,5 +1,4 @@
 import { AppLayout } from '@components/AppLayout';
-import { AdminPage } from '@pages/AdminPage';
 import { CalculatorPage } from '@pages/Calculator';
 import { CalendarPage } from '@pages/CalendarPage';
 import { ChatPage } from '@pages/ChatPage';
@@ -90,8 +89,6 @@ const PageRoutes = () => (
     <Route element={<AccountSettingsPage />} path={'/settings/account'} />
 
     <Route element={<McpSettingsPage />} path={'/settings/mcp'} />
-
-    <Route element={<AdminPage />} path={'/admin'} />
 
     <Route element={<Navigate replace to={'/'} />} path={'*'} />
   </Routes>

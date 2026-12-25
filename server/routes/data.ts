@@ -15,7 +15,6 @@ import {
   calendarEntryCreateSchema,
   calendarEntryPatchSchema,
   calendarNoteSchema,
-  createPersonInputSchema,
   diaryEntriesBatchSchema,
   diaryPatchSchema,
   jsonArraySchema,
@@ -137,17 +136,10 @@ export const createDataRoutes = (
 
     return jsonWithEtag(c, await peopleStamp(client, userId), people);
   });
-  app.post('/people', async (c) => {
-    const parsed = createPersonInputSchema.safeParse(await jsonBody(c));
-    if (!parsed.success) {
-      return c.json({ error: errorMessageOf(parsed.error) }, 400);
-    }
-
-    return c.json(
-      await repo.createPerson(client, c.get('userId'), parsed.data),
-      201,
-    );
-  });
+  // An account is one person: the owner, created on the first read above.
+  app.post('/people', (c) =>
+    c.json({ error: 'An account can have only one person' }, 403),
+  );
 
   const person = new Hono<{ Variables: { personId: string } }>();
 

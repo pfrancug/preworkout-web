@@ -1,4 +1,3 @@
-import admin from './admin.json';
 import calculator from './calculator.json';
 import calendar from './calendar.json';
 import chat from './chat.json';
@@ -14,7 +13,6 @@ import training from './training.json';
 
 export const en = {
   ...common,
-  ...admin,
   ...dashboard,
   ...diary,
   ...legal,

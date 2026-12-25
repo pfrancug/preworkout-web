@@ -112,3 +112,20 @@ describe('profile birth date', () => {
     expect((await getSettings(client, id))?.birthDate).toBeNull();
   });
 });
+
+describe('POST /people', () => {
+  test('refuses to add a second person', async () => {
+    const count = async () =>
+      (await client.execute('SELECT COUNT(*) AS n FROM people')).rows[0]?.n;
+    const before = await count();
+
+    const response = await app.request('/people', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Second' }),
+    });
+
+    expect(response.status).toBe(403);
+    expect(await count()).toBe(before);
+  });
+});

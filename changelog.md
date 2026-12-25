@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- Adding more people to an account: `POST /api/people` answers 403, and the People page and person switcher are gone from the website. Existing data is kept, and no released iOS version creates people.
+
 ### Added
 
 - `POST /api/exercises` accepts an optional `clientId` used as the exercise id, so a repeated offline create returns the existing exercise instead of a duplicate.
