@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
 ### Removed
 
 - Adding more people to an account: `POST /api/people` answers 403, and the People page and person switcher are gone from the website. Existing data is kept, and no released iOS version creates people.
