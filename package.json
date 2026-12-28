@@ -37,7 +37,7 @@
     "@fullcalendar/react": "6.1.22",
     "@fullcalendar/timegrid": "6.1.22",
     "@hono/node-server": "2.1.6",
-    "@hookform/resolvers": "5.2.2",
+    "@hookform/resolvers": "7.0.29",
     "@libsql/client": "0.18.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@react-three/drei": "10.7.9",
