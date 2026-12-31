@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
 ### Added
 
 - `PATCH /api/people/:id/calendar/entries/:entryId` accepts an optional `date` that moves the activity to another day. An activity linked to a workout cannot be moved (400). Requests without `date` work as before.
