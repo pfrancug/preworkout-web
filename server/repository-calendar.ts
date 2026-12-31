@@ -287,12 +287,22 @@ export const createCalendarEntry = async (
 ): Promise<ICalendarEntry> =>
   withWriteTx(client, (tx) => createCalendarEntryTx(tx, personId, date, data));
 
+/**
+ * Patches one entry; `date` moves it to another day under the same id.
+ * False when the entry does not exist, 'linked' when a move is refused
+ * because a workout belongs to the entry (the workout has its own date).
+ */
 export const updateCalendarEntry = async (
   client: Executor,
   personId: string,
   entryId: string,
-  patch: { note?: string; time?: string | null; timeEnd?: string | null },
-): Promise<boolean> => {
+  patch: {
+    date?: string;
+    note?: string;
+    time?: string | null;
+    timeEnd?: string | null;
+  },
+): Promise<boolean | 'linked'> => {
   const current = await getEntryRow(client, personId, entryId);
   if (!current) {
     return false;
@@ -300,6 +310,20 @@ export const updateCalendarEntry = async (
 
   const sets: string[] = [];
   const values: (string | null)[] = [];
+
+  if (patch.date !== undefined && patch.date !== current.date) {
+    const workout = await queryOne(
+      client,
+      `SELECT 1 FROM workout_sessions
+       WHERE person_id = ? AND calendar_entry_id = ? LIMIT 1`,
+      [personId, entryId],
+    );
+    if (workout) {
+      return 'linked';
+    }
+    sets.push('date = ?');
+    values.push(patch.date);
+  }
 
   if (patch.note !== undefined) {
     sets.push('note = ?');
@@ -319,6 +343,7 @@ export const updateCalendarEntry = async (
 
   const patched: EntryRow = {
     ...current,
+    date: patch.date ?? current.date,
     note:
       patch.note !== undefined
         ? patch.note.trim()

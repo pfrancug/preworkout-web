@@ -402,18 +402,28 @@ export const createDataRoutes = (
     if (!parsed.success) {
       return c.json({ error: errorMessageOf(parsed.error) }, 400);
     }
-    const ok = await repo.updateCalendarEntry(
+    const result = await repo.updateCalendarEntry(
       client,
       c.get('personId'),
       c.req.param('entryId'),
       parsed.data as unknown as {
+        date?: string;
         note?: string;
         time?: string | null;
         timeEnd?: string | null;
       },
     );
 
-    return ok ? c.body(null, 204) : c.json({ error: 'Entry not found' }, 404);
+    if (result === 'linked') {
+      return c.json(
+        { error: 'This activity belongs to a workout and cannot be moved' },
+        400,
+      );
+    }
+
+    return result
+      ? c.body(null, 204)
+      : c.json({ error: 'Entry not found' }, 404);
   });
   person.delete('/calendar/entries/:entryId', async (c) => {
     await repo.deleteCalendarEntry(

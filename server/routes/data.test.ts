@@ -129,3 +129,88 @@ describe('POST /people', () => {
     expect(await count()).toBe(before);
   });
 });
+
+describe('PATCH /calendar/entries/:entryId with a date', () => {
+  const setup = async () => {
+    const person = await createPerson(client, 'user-1', { name: 'Mover' });
+    const created = await send('POST', `${person.id}/calendar/entries`, {
+      date: '2026-05-01',
+      entry: { type: 'custom', name: 'Run', time: '07:00', id: 'move-1' },
+    });
+    const entry = (await created.json()) as {
+      id: string;
+      contentHash: string;
+    };
+    const list = async () =>
+      (await (await send('GET', `${person.id}/calendar/entries`)).json()) as {
+        [date: string]: {
+          [id: string]: { note?: string; contentHash: string };
+        };
+      };
+
+    return { person, entry, list };
+  };
+
+  test('moves the entry under the same id and refreshes its hash', async () => {
+    const { person, entry, list } = await setup();
+    const path = `${person.id}/calendar/entries/${entry.id}`;
+    const moved = await send('PATCH', path, {
+      date: '2026-05-03',
+      note: 'easy',
+    });
+    expect(moved.status).toBe(204);
+    const days = await list();
+    expect(Object.keys(days)).toEqual(['2026-05-03']);
+    expect(days['2026-05-03'][entry.id].note).toBe('easy');
+    expect(days['2026-05-03'][entry.id].contentHash).not.toBe(
+      entry.contentHash,
+    );
+
+    // A client that sends no date leaves the entry where it is.
+    expect((await send('PATCH', path, { note: 'hard' })).status).toBe(204);
+    expect(Object.keys(await list())).toEqual(['2026-05-03']);
+  });
+
+  test('refuses a day that does not exist', async () => {
+    const { person, entry, list } = await setup();
+    for (const date of ['2026-02-30', 'tomorrow', '', null]) {
+      const answer = await send(
+        'PATCH',
+        `${person.id}/calendar/entries/${entry.id}`,
+        { date },
+      );
+      expect(answer.status).toBe(400);
+    }
+    expect(Object.keys(await list())).toEqual(['2026-05-01']);
+  });
+
+  test('does not move an entry of another person', async () => {
+    const { entry, list } = await setup();
+    const other = await createPerson(client, 'user-1', { name: 'Other' });
+    const answer = await send(
+      'PATCH',
+      `${other.id}/calendar/entries/${entry.id}`,
+      { date: '2026-05-03' },
+    );
+    expect(answer.status).toBe(404);
+    expect(Object.keys(await list())).toEqual(['2026-05-01']);
+  });
+
+  test('keeps an entry with a workout on its day', async () => {
+    const { person, entry, list } = await setup();
+    await client.execute({
+      sql: `INSERT INTO workout_sessions (id, person_id, date, title, calendar_entry_id)
+            VALUES (?, ?, ?, ?, ?)`,
+      args: [`w-${person.id}`, person.id, '2026-05-01', 'Run', entry.id],
+    });
+    const path = `${person.id}/calendar/entries/${entry.id}`;
+    expect((await send('PATCH', path, { date: '2026-05-03' })).status).toBe(
+      400,
+    );
+    // Sending the day it is already on is not a move.
+    expect(
+      (await send('PATCH', path, { date: '2026-05-01', note: 'x' })).status,
+    ).toBe(204);
+    expect(Object.keys(await list())).toEqual(['2026-05-01']);
+  });
+});

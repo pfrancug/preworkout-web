@@ -283,8 +283,24 @@ export const calendarEntryCreateSchema = z
     }
   });
 
-/** Calendar entry patch: note and time window only. */
+/** True for a `YYYY-MM-DD` that is a real calendar day. */
+const isCalendarDay = (value: string): boolean => {
+  if (!DATE_RE.test(value)) {
+    return false;
+  }
+  const day = new Date(`${value}T00:00:00Z`);
+
+  return (
+    !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === value
+  );
+};
+
+/** Calendar entry patch: note, time window and, to move the entry, its day. */
 export const calendarEntryPatchSchema = z.looseObject({
+  date: z
+    .string({ error: 'Invalid date' })
+    .refine(isCalendarDay, 'Invalid date')
+    .optional(),
   note: z.string({ error: 'Invalid note' }).optional(),
   time: z.string({ error: 'Invalid time' }).nullable().optional(),
   timeEnd: z.string({ error: 'Invalid timeEnd' }).nullable().optional(),
